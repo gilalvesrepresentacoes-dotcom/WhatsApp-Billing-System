@@ -255,7 +255,7 @@ export default function Configuracoes() {
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-4xl mx-auto">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-4xl mx-auto overflow-y-auto flex-1 min-h-0">
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Configurações</h2>
         <p className="text-muted-foreground">Gerencie as preferências da empresa, integração com WhatsApp e templates de mensagem.</p>

@@ -93,7 +93,7 @@ export default function Envios() {
   }, [envios]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0">
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Histórico de Envios</h2>
         <p className="text-muted-foreground">Registro de todas as mensagens de WhatsApp enviadas pelo sistema.</p>

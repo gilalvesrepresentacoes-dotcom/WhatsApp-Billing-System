@@ -315,7 +315,7 @@ export default function Clientes() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Clientes</h2>
