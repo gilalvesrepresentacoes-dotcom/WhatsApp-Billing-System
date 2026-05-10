@@ -48,6 +48,10 @@ export function DatePickerButton({ value, onChange, placeholder = "dd/mm/aaaa", 
           locale={ptBR}
           captionLayout="dropdown"
           initialFocus
+          formatters={{
+            formatWeekdayName: (date) =>
+              date.toLocaleDateString("pt-BR", { weekday: "narrow" }),
+          }}
         />
       </PopoverContent>
     </Popover>
