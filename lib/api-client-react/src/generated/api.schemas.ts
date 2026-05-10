@@ -301,4 +301,38 @@ export const ListFaturasStatus = {
 
 export type ListEnviosParams = {
   faturaId?: number;
+  tipoMensagem?: ListEnviosTipoMensagem;
+  status?: ListEnviosStatus;
+  /**
+   * Filter by client name
+   */
+  search?: string;
+  /**
+   * Filter messages sent on or after this date (ISO 8601)
+   */
+  dataInicio?: string;
+  /**
+   * Filter messages sent on or before this date (ISO 8601)
+   */
+  dataFim?: string;
 };
+
+export type ListEnviosTipoMensagem =
+  (typeof ListEnviosTipoMensagem)[keyof typeof ListEnviosTipoMensagem];
+
+export const ListEnviosTipoMensagem = {
+  preventiva: "preventiva",
+  dia_vencimento: "dia_vencimento",
+  atraso_curto: "atraso_curto",
+  negociacao: "negociacao",
+  formal: "formal",
+} as const;
+
+export type ListEnviosStatus =
+  (typeof ListEnviosStatus)[keyof typeof ListEnviosStatus];
+
+export const ListEnviosStatus = {
+  enviado: "enviado",
+  simulado: "simulado",
+  erro: "erro",
+} as const;

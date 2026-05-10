@@ -26,6 +26,8 @@ export * from "./importarExcelRequest";
 export * from "./importarExcelResult";
 export * from "./listClientesParams";
 export * from "./listEnviosParams";
+export * from "./listEnviosStatus";
+export * from "./listEnviosTipoMensagem";
 export * from "./listFaturasParams";
 export * from "./listFaturasStatus";
 export * from "./processarResult";

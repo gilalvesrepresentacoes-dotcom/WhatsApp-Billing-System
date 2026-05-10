@@ -280,6 +280,36 @@ paths:
           schema:
             type: integer
           required: false
+        - in: query
+          name: tipoMensagem
+          schema:
+            type: string
+            enum: [preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          required: false
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [enviado, simulado, erro]
+          required: false
+        - in: query
+          name: search
+          schema:
+            type: string
+            description: Filter by client name
+          required: false
+        - in: query
+          name: dataInicio
+          schema:
+            type: string
+            description: Filter messages sent on or after this date (ISO 8601)
+          required: false
+        - in: query
+          name: dataFim
+          schema:
+            type: string
+            description: Filter messages sent on or before this date (ISO 8601)
+          required: false
       responses:
         "200":
           description: Message history

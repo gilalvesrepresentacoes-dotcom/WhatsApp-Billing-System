@@ -5,7 +5,23 @@
  * CobraWhats - Sistema de Cobrança com WhatsApp
  * OpenAPI spec version: 0.1.0
  */
+import type { ListEnviosStatus } from "./listEnviosStatus";
+import type { ListEnviosTipoMensagem } from "./listEnviosTipoMensagem";
 
 export type ListEnviosParams = {
   faturaId?: number;
+  tipoMensagem?: ListEnviosTipoMensagem;
+  status?: ListEnviosStatus;
+  /**
+   * Filter by client name
+   */
+  search?: string;
+  /**
+   * Filter messages sent on or after this date (ISO 8601)
+   */
+  dataInicio?: string;
+  /**
+   * Filter messages sent on or before this date (ISO 8601)
+   */
+  dataFim?: string;
 };

@@ -290,6 +290,19 @@ export const PagarFaturaResponse = zod.object({
  */
 export const ListEnviosQueryParams = zod.object({
   faturaId: zod.coerce.number().optional(),
+  tipoMensagem: zod
+    .enum([
+      "preventiva",
+      "dia_vencimento",
+      "atraso_curto",
+      "negociacao",
+      "formal",
+    ])
+    .optional(),
+  status: zod.enum(["enviado", "simulado", "erro"]).optional(),
+  search: zod.coerce.string().optional(),
+  dataInicio: zod.coerce.string().optional(),
+  dataFim: zod.coerce.string().optional(),
 });
 
 export const ListEnviosResponseItem = zod.object({

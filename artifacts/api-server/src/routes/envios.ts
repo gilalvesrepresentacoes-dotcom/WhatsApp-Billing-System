@@ -28,7 +28,34 @@ router.get("/envios", async (req, res): Promise<void> => {
     rows = rows.filter((e) => e.faturaId === query.data.faturaId);
   }
 
-  res.json(rows.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })).reverse());
+  if (query.data.tipoMensagem) {
+    rows = rows.filter((e) => e.tipoMensagem === query.data.tipoMensagem);
+  }
+
+  if (query.data.status) {
+    rows = rows.filter((e) => e.status === query.data.status);
+  }
+
+  if (query.data.dataInicio) {
+    const ini = new Date(query.data.dataInicio + "T00:00:00");
+    rows = rows.filter((e) => e.criadoEm >= ini);
+  }
+
+  if (query.data.dataFim) {
+    const fim = new Date(query.data.dataFim + "T23:59:59");
+    rows = rows.filter((e) => e.criadoEm <= fim);
+  }
+
+  const enriched = rows.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })).reverse();
+
+  if (query.data.search) {
+    const q = query.data.search.toLowerCase();
+    const filtered = enriched.filter((e) => e.clienteNome.toLowerCase().includes(q));
+    res.json(filtered);
+    return;
+  }
+
+  res.json(enriched);
 });
 
 router.post("/envios/processar", async (req, res): Promise<void> => {
