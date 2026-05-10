@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { 
   LayoutDashboard, 
@@ -9,7 +9,9 @@ import {
   Upload,
   LogOut,
   Bell,
-  BarChart2
+  BarChart2,
+  Menu,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetDashboardStats } from "@workspace/api-client-react";
@@ -33,32 +35,132 @@ export function Layout({ children }: LayoutProps) {
   const { data: stats } = useGetDashboardStats();
   const atrasadas = stats?.faturasAtrasadas ?? 0;
 
+  const [expanded, setExpanded] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
     <div className="flex h-screen bg-background overflow-hidden">
-      <aside className="w-64 border-r bg-sidebar flex-shrink-0 flex flex-col">
-        <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/40 md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          "flex-shrink-0 flex flex-col border-r bg-sidebar z-30 transition-all duration-200 ease-in-out",
+          // Desktop: collapsible on hover
+          "hidden md:flex",
+          expanded ? "w-56" : "w-14",
+        )}
+        onMouseEnter={() => setExpanded(true)}
+        onMouseLeave={() => setExpanded(false)}
+      >
+        {/* Logo */}
+        <div className="h-16 flex items-center px-3 border-b border-sidebar-border overflow-hidden flex-shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded bg-primary flex items-center justify-center flex-shrink-0">
               <Send className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="font-bold text-lg text-sidebar-foreground">CobraWhats</span>
+            <span
+              className={cn(
+                "font-bold text-base text-sidebar-foreground whitespace-nowrap transition-all duration-200",
+                expanded ? "opacity-100 max-w-[120px]" : "opacity-0 max-w-0 overflow-hidden"
+              )}
+            >
+              CobraWhats
+            </span>
           </div>
         </div>
-        
-        <div className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
+
+        {/* Nav items */}
+        <div className="flex-1 py-4 px-2 space-y-1 overflow-y-auto overflow-x-hidden">
           {navItems.map((item) => {
             const isActive = location === item.href;
             return (
-              <Link 
-                key={item.href} 
+              <Link
+                key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium",
-                  isActive 
-                    ? "bg-primary text-primary-foreground" 
+                  "flex items-center gap-3 px-2 py-2 rounded-md transition-colors text-sm font-medium min-w-0",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
                     : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 )}
+                title={!expanded ? item.label : undefined}
                 data-testid={`nav-${item.label.toLowerCase()}`}
+              >
+                <item.icon className="w-4 h-4 flex-shrink-0" />
+                <span
+                  className={cn(
+                    "whitespace-nowrap transition-all duration-200 overflow-hidden",
+                    expanded ? "opacity-100 max-w-[140px]" : "opacity-0 max-w-0"
+                  )}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Footer */}
+        <div className="p-2 border-t border-sidebar-border flex-shrink-0">
+          <button
+            className="flex items-center gap-3 px-2 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors text-sm font-medium min-w-0"
+            title={!expanded ? "Sair" : undefined}
+          >
+            <LogOut className="w-4 h-4 flex-shrink-0" />
+            <span
+              className={cn(
+                "whitespace-nowrap transition-all duration-200 overflow-hidden",
+                expanded ? "opacity-100 max-w-[140px]" : "opacity-0 max-w-0"
+              )}
+            >
+              Sair
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile sidebar (drawer) */}
+      <aside
+        className={cn(
+          "fixed top-0 left-0 h-full w-56 flex flex-col border-r bg-sidebar z-30 transition-transform duration-200 ease-in-out md:hidden",
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="h-16 flex items-center px-4 border-b border-sidebar-border gap-2">
+          <div className="w-8 h-8 rounded bg-primary flex items-center justify-center flex-shrink-0">
+            <Send className="w-4 h-4 text-primary-foreground" />
+          </div>
+          <span className="font-bold text-base text-sidebar-foreground">CobraWhats</span>
+          <button
+            className="ml-auto p-1 rounded hover:bg-sidebar-accent text-sidebar-foreground"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const isActive = location === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+                data-testid={`nav-mobile-${item.label.toLowerCase()}`}
               >
                 <item.icon className="w-4 h-4" />
                 {item.label}
@@ -66,20 +168,29 @@ export function Layout({ children }: LayoutProps) {
             );
           })}
         </div>
-        
-        <div className="p-4 border-t border-sidebar-border">
-          <button className="flex items-center gap-3 px-3 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors text-sm font-medium">
+        <div className="p-2 border-t border-sidebar-border">
+          <button className="flex items-center gap-3 px-3 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent transition-colors text-sm font-medium">
             <LogOut className="w-4 h-4" />
             Sair
           </button>
         </div>
       </aside>
 
+      {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="h-16 border-b bg-card flex items-center justify-between px-8 flex-shrink-0">
+        <header className="h-16 border-b bg-card flex items-center justify-between px-4 md:px-8 flex-shrink-0">
+          {/* Mobile hamburger */}
+          <button
+            className="md:hidden p-2 rounded hover:bg-muted text-muted-foreground mr-2"
+            onClick={() => setMobileOpen(true)}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
           <h1 className="text-xl font-semibold text-foreground">
             {navItems.find(i => i.href === location)?.label || "CobraWhats"}
           </h1>
+
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate("/faturas?status=atrasado")}
@@ -99,7 +210,7 @@ export function Layout({ children }: LayoutProps) {
             </div>
           </div>
         </header>
-        
+
         <div className="flex-1 overflow-hidden flex flex-col min-h-0 p-8 pb-6">
           {children}
         </div>

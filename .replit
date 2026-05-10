@@ -37,4 +37,3 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.production]
-SEED_TOKEN = "bb4751d7f778e900fbe18f2711917e3786637b5276fc8112e54333462242f722"

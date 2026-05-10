@@ -7,7 +7,6 @@ import dashboardRouter from "./dashboard";
 import configuracoesRouter from "./configuracoes";
 import excelRouter from "./excel";
 import relatoriosRouter from "./relatorios";
-import seedRouter from "./seed";
 
 const router: IRouter = Router();
 
@@ -19,6 +18,5 @@ router.use(dashboardRouter);
 router.use(configuracoesRouter);
 router.use(excelRouter);
 router.use(relatoriosRouter);
-router.use(seedRouter);
 
 export default router;
