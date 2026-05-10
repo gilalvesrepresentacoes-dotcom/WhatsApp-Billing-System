@@ -413,7 +413,7 @@ export default function Faturas() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="h-full flex flex-col gap-3 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Faturas</h2>
@@ -445,8 +445,8 @@ export default function Faturas() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3 space-y-3">
+      <Card className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <CardHeader className="pb-3 space-y-3 flex-shrink-0">
           <div className="flex flex-col sm:flex-row justify-between gap-4">
             <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)} className="w-full sm:w-auto">
               <TabsList>
@@ -572,12 +572,12 @@ export default function Faturas() {
           </div>
         )}
 
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table className="text-xs min-w-[1200px]">
+        <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-auto min-h-0">
+            <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
-                <TableRow className="bg-muted/60 hover:bg-muted/60">
+                <TableRow className="bg-muted/90 hover:bg-muted/90 sticky top-0 z-20 shadow-sm">
                   <TableHead className="w-8 px-2">
                     <Checkbox
                       checked={allUnpaidSelected}
@@ -601,7 +601,7 @@ export default function Faturas() {
                   <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
                 </TableRow>
                 {/* Per-column filter inputs row */}
-                <TableRow className="bg-background hover:bg-background border-b">
+                <TableRow className="bg-background hover:bg-background border-b sticky top-[40px] z-10">
                   <TableHead className="px-2" />
                   <TableHead className="px-2" />
                   <TableHead className="px-2 py-1">
