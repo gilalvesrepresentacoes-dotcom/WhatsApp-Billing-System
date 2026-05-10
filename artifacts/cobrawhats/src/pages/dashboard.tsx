@@ -24,6 +24,7 @@ export default function Dashboard() {
   const { data: faturasStatus, isLoading: loadingStatus } = useGetFaturasPorStatus();
   const { data: enviosRecentes, isLoading: loadingEnvios } = useGetEnviosRecentes();
   const { data: maioresDevedores, isLoading: loadingDevedores } = useGetMaioresDevedores();
+  const [, navigate] = useLocation();
 
   const STATUS_COLORS = {
     pago: "hsl(142.1 76.2% 36.3%)", // Green
@@ -47,7 +48,10 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card
+          className="cursor-pointer hover:shadow-md transition-shadow hover:border-primary/40"
+          onClick={() => navigate("/faturas")}
+        >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total de Clientes</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
@@ -58,10 +62,16 @@ export default function Dashboard() {
             ) : (
               <div className="text-2xl font-bold">{stats?.totalClientes || 0}</div>
             )}
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              Ver todas as faturas <ArrowRight className="h-3 w-3" />
+            </p>
           </CardContent>
         </Card>
-        
-        <Card>
+
+        <Card
+          className="cursor-pointer hover:shadow-md transition-shadow hover:border-destructive/40"
+          onClick={() => navigate("/faturas?status=atrasado")}
+        >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Valor Atrasado</CardTitle>
             <AlertCircle className="h-4 w-4 text-destructive" />
@@ -74,13 +84,16 @@ export default function Dashboard() {
                 {formatCurrency(stats?.valorTotalAtrasado || 0)}
               </div>
             )}
-            <p className="text-xs text-muted-foreground mt-1">
-              {stats?.faturasAtrasadas || 0} faturas atrasadas
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              {stats?.faturasAtrasadas || 0} faturas atrasadas <ArrowRight className="h-3 w-3" />
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card
+          className="cursor-pointer hover:shadow-md transition-shadow hover:border-amber-400/40"
+          onClick={() => navigate("/faturas?status=pendente")}
+        >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Valor Pendente</CardTitle>
             <Clock className="h-4 w-4 text-amber-500" />
@@ -93,13 +106,16 @@ export default function Dashboard() {
                 {formatCurrency(stats?.valorTotalPendente || 0)}
               </div>
             )}
-            <p className="text-xs text-muted-foreground mt-1">
-              {stats?.faturasPendentes || 0} faturas a vencer
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              {stats?.faturasPendentes || 0} faturas a vencer <ArrowRight className="h-3 w-3" />
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card
+          className="cursor-pointer hover:shadow-md transition-shadow hover:border-primary/40"
+          onClick={() => navigate("/faturas?status=pago")}
+        >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total de Envios</CardTitle>
             <CheckCircle className="h-4 w-4 text-primary" />
@@ -110,8 +126,8 @@ export default function Dashboard() {
             ) : (
               <div className="text-2xl font-bold">{stats?.totalEnvios || 0}</div>
             )}
-            <p className="text-xs text-muted-foreground mt-1">
-              Mensagens WhatsApp enviadas
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              Mensagens WhatsApp enviadas <ArrowRight className="h-3 w-3" />
             </p>
           </CardContent>
         </Card>

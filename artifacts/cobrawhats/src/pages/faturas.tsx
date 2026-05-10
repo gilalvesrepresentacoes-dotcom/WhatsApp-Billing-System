@@ -66,7 +66,16 @@ const novaFaturaSchema = z.object({
 type NovaFaturaValues = z.infer<typeof novaFaturaSchema>;
 
 export default function Faturas() {
-  const [status, setStatus] = useState<ListFaturasStatus>(ListFaturasStatus.todos);
+  const searchString = useSearch();
+  const initialStatus = (() => {
+    const p = new URLSearchParams(searchString).get("status");
+    if (p === "atrasado") return ListFaturasStatus.atrasado;
+    if (p === "pendente") return ListFaturasStatus.pendente;
+    if (p === "pago") return ListFaturasStatus.pago;
+    return ListFaturasStatus.todos;
+  })();
+
+  const [status, setStatus] = useState<ListFaturasStatus>(initialStatus);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
@@ -74,6 +83,14 @@ export default function Faturas() {
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+
+  useEffect(() => {
+    const p = new URLSearchParams(searchString).get("status");
+    if (p === "atrasado") setStatus(ListFaturasStatus.atrasado);
+    else if (p === "pendente") setStatus(ListFaturasStatus.pendente);
+    else if (p === "pago") setStatus(ListFaturasStatus.pago);
+    else setStatus(ListFaturasStatus.todos);
+  }, [searchString]);
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
