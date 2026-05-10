@@ -594,6 +594,8 @@ components:
     ClienteUpdate:
       type: object
       properties:
+        codigoExterno:
+          type: string
         nome:
           type: string
         cnpj:

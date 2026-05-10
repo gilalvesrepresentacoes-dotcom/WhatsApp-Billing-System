@@ -130,6 +130,7 @@ export const UpdateClienteParams = zod.object({
 });
 
 export const UpdateClienteBody = zod.object({
+  codigoExterno: zod.string().optional(),
   nome: zod.string().optional(),
   cnpj: zod.string().optional(),
   telefone: zod.string().optional(),

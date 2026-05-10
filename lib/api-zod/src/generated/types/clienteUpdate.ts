@@ -7,6 +7,7 @@
  */
 
 export interface ClienteUpdate {
+  codigoExterno?: string;
   nome?: string;
   cnpj?: string;
   telefone?: string;

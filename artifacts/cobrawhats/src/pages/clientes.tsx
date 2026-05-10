@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User } from "lucide-react";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaCliente } from "@/lib/mensagens";
 import { useToast } from "@/hooks/use-toast";
@@ -44,21 +45,50 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 
 const clienteSchema = z.object({
+  codigoExterno: z.string().optional().or(z.literal("")),
   nome: z.string().min(2, "Nome é obrigatório"),
   telefone: z.string().min(10, "Telefone inválido"),
   cnpj: z.string().optional().or(z.literal("")),
+  cep: z.string().optional().or(z.literal("")),
+  logradouro: z.string().optional().or(z.literal("")),
+  numero: z.string().optional().or(z.literal("")),
+  complemento: z.string().optional().or(z.literal("")),
+  bairro: z.string().optional().or(z.literal("")),
   cidade: z.string().optional().or(z.literal("")),
+  estado: z.string().optional().or(z.literal("")),
+  pontoReferencia: z.string().optional().or(z.literal("")),
+  latitude: z.string().optional().or(z.literal("")),
+  longitude: z.string().optional().or(z.literal("")),
   consentimento: z.boolean().default(true),
 });
 
 type ClienteFormValues = z.infer<typeof clienteSchema>;
+
+const defaultValues: ClienteFormValues = {
+  codigoExterno: "",
+  nome: "",
+  telefone: "",
+  cnpj: "",
+  cep: "",
+  logradouro: "",
+  numero: "",
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
+  pontoReferencia: "",
+  latitude: "",
+  longitude: "",
+  consentimento: true,
+};
 
 const STATUS_LABEL: Record<string, string> = { pendente: "Pendente", atrasado: "Atrasado", pago: "Pago" };
 const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
@@ -66,6 +96,33 @@ const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "
   atrasado: "destructive",
   pendente: "secondary",
 };
+
+async function geocodeEndereco(logradouro: string, numero: string, bairro: string, cidade: string, estado: string, cep: string): Promise<{ lat: string; lon: string } | null> {
+  const parts = [logradouro, numero, bairro, cidade, estado, cep].filter(Boolean);
+  if (parts.length < 2) return null;
+  const q = encodeURIComponent(parts.join(", ") + ", Brasil");
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`, {
+      headers: { "Accept-Language": "pt-BR" },
+    });
+    const data = await res.json();
+    if (data && data.length > 0) {
+      return { lat: data[0].lat, lon: data[0].lon };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="pt-2">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">{children}</p>
+      <Separator className="mb-3" />
+    </div>
+  );
+}
 
 function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => void }) {
   const { data: faturas, isLoading } = useListFaturas({ clienteId: cliente.id });
@@ -81,13 +138,25 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
     };
   }, [faturas]);
 
+  const enderecoCompleto = [
+    cliente.logradouro,
+    cliente.numero && `nº ${cliente.numero}`,
+    cliente.complemento,
+    cliente.bairro,
+    cliente.cidade,
+    cliente.estado,
+    cliente.cep,
+  ].filter(Boolean).join(", ");
+
   return (
     <div className="flex flex-col h-full">
-      {/* Client header */}
       <div className="pb-4 border-b space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-lg font-semibold leading-tight">{cliente.nome}</h3>
+            {cliente.codigoExterno && (
+              <p className="text-xs text-muted-foreground mt-0.5">Código: {cliente.codigoExterno}</p>
+            )}
             {totals.atrasadas > 0 && (
               <Badge variant="destructive" className="mt-1 text-xs">
                 {totals.atrasadas} fatura{totals.atrasadas > 1 ? "s" : ""} atrasada{totals.atrasadas > 1 ? "s" : ""}
@@ -109,16 +178,34 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
               <span>{cliente.cnpj}</span>
             </div>
           )}
-          {cliente.cidade && (
-            <div className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span>{cliente.cidade}</span>
+          {enderecoCompleto && (
+            <div className="flex items-start gap-2">
+              <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>{enderecoCompleto}</span>
+            </div>
+          )}
+          {cliente.pontoReferencia && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground/70">Ref:</span>
+              <span>{cliente.pontoReferencia}</span>
+            </div>
+          )}
+          {(cliente.latitude && cliente.longitude) && (
+            <div className="flex items-center gap-2 text-xs">
+              <LocateFixed className="h-3 w-3 shrink-0" />
+              <a
+                href={`https://maps.google.com/?q=${cliente.latitude},${cliente.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-2"
+              >
+                {parseFloat(cliente.latitude).toFixed(6)}, {parseFloat(cliente.longitude).toFixed(6)}
+              </a>
             </div>
           )}
         </div>
       </div>
 
-      {/* Totals strip */}
       {!isLoading && faturas && faturas.length > 0 && (
         <div className="grid grid-cols-2 gap-3 py-4 border-b">
           <div>
@@ -140,7 +227,6 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
         </div>
       )}
 
-      {/* Invoice list */}
       <div className="flex-1 overflow-auto pt-4">
         <p className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
           <FileText className="h-3.5 w-3.5" /> Faturas
@@ -220,6 +306,375 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
   );
 }
 
+function ClienteFormDialog({
+  open,
+  onOpenChange,
+  clienteToEdit,
+  onSuccess,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  clienteToEdit: Cliente | null;
+  onSuccess: (updated?: Partial<Cliente>) => void;
+}) {
+  const { toast } = useToast();
+  const createCliente = useCreateCliente();
+  const updateCliente = useUpdateCliente();
+  const [geocoding, setGeocoding] = useState(false);
+
+  const form = useForm<ClienteFormValues>({
+    resolver: zodResolver(clienteSchema),
+    defaultValues,
+  });
+
+  const isEditing = !!clienteToEdit;
+
+  const resetForCreate = () => form.reset(defaultValues);
+  const resetForEdit = (c: Cliente) => form.reset({
+    codigoExterno: c.codigoExterno ?? "",
+    nome: c.nome,
+    telefone: c.telefone,
+    cnpj: c.cnpj ?? "",
+    cep: c.cep ?? "",
+    logradouro: c.logradouro ?? "",
+    numero: c.numero ?? "",
+    complemento: c.complemento ?? "",
+    bairro: c.bairro ?? "",
+    cidade: c.cidade ?? "",
+    estado: c.estado ?? "",
+    pontoReferencia: c.pontoReferencia ?? "",
+    latitude: c.latitude ?? "",
+    longitude: c.longitude ?? "",
+    consentimento: c.consentimento ?? true,
+  });
+
+  const handleOpenChange = (v: boolean) => {
+    if (v) {
+      if (clienteToEdit) resetForEdit(clienteToEdit);
+      else resetForCreate();
+    }
+    onOpenChange(v);
+  };
+
+  const handleGeocode = async () => {
+    const v = form.getValues();
+    setGeocoding(true);
+    const result = await geocodeEndereco(v.logradouro ?? "", v.numero ?? "", v.bairro ?? "", v.cidade ?? "", v.estado ?? "", v.cep ?? "");
+    setGeocoding(false);
+    if (result) {
+      form.setValue("latitude", result.lat);
+      form.setValue("longitude", result.lon);
+      toast({ title: "Localização encontrada", description: `Lat: ${parseFloat(result.lat).toFixed(6)}, Lon: ${parseFloat(result.lon).toFixed(6)}` });
+    } else {
+      toast({ title: "Localização não encontrada", description: "Preencha mais campos de endereço e tente novamente.", variant: "destructive" });
+    }
+  };
+
+  const onSubmit = (values: ClienteFormValues) => {
+    const clean = Object.fromEntries(
+      Object.entries(values).map(([k, v]) => [k, v === "" ? undefined : v])
+    );
+    if (isEditing) {
+      updateCliente.mutate(
+        { id: clienteToEdit!.id, data: clean as Parameters<typeof updateCliente.mutate>[0]["data"] },
+        {
+          onSuccess: () => {
+            toast({ title: "Cliente atualizado com sucesso." });
+            onSuccess(clean as Partial<Cliente>);
+            onOpenChange(false);
+          },
+          onError: () => toast({ title: "Erro", description: "Não foi possível atualizar.", variant: "destructive" }),
+        }
+      );
+    } else {
+      createCliente.mutate(
+        { data: clean as unknown as Parameters<typeof createCliente.mutate>[0]["data"] },
+        {
+          onSuccess: () => {
+            toast({ title: "Cliente cadastrado com sucesso." });
+            onSuccess();
+            onOpenChange(false);
+          },
+          onError: () => toast({ title: "Erro", description: "Não foi possível cadastrar.", variant: "destructive" }),
+        }
+      );
+    }
+  };
+
+  const isSaving = createCliente.isPending || updateCliente.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+        <DialogHeader className="shrink-0">
+          <DialogTitle className="flex items-center gap-2">
+            <User className="h-4 w-4" />
+            {isEditing ? "Editar Cliente" : "Novo Cliente"}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="overflow-y-auto flex-1 pr-1">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-1 pb-2" id="cliente-form">
+
+              <SectionTitle>Identificação</SectionTitle>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="codigoExterno"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Código</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Hash className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                          <Input className="pl-7 h-8 text-sm" placeholder="Código externo" {...field} />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="cnpj"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">CPF / CNPJ</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <CreditCard className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                          <Input className="pl-7 h-8 text-sm" placeholder="Apenas números" {...field} data-testid="input-cliente-cnpj" />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={form.control}
+                name="nome"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Nome <span className="text-destructive">*</span></FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Building2 className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input className="pl-7 h-8 text-sm" placeholder="Nome completo ou razão social" {...field} data-testid="input-cliente-nome" />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="telefone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Telefone (WhatsApp) <span className="text-destructive">*</span></FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Phone className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input className="pl-7 h-8 text-sm" placeholder="Ex: 11999999999" {...field} data-testid="input-cliente-telefone" />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <SectionTitle>Endereço</SectionTitle>
+              <div className="grid grid-cols-3 gap-3">
+                <FormField
+                  control={form.control}
+                  name="cep"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">CEP</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="00000-000" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="estado"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Estado (UF)</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="SP" maxLength={2} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="cidade"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Cidade</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Cidade" {...field} data-testid="input-cliente-cidade" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={form.control}
+                name="bairro"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Bairro</FormLabel>
+                    <FormControl>
+                      <Input className="h-8 text-sm" placeholder="Bairro" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <FormField
+                    control={form.control}
+                    name="logradouro"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Logradouro</FormLabel>
+                        <FormControl>
+                          <Input className="h-8 text-sm" placeholder="Rua / Av. / Travessa..." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="numero"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Número</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Nº" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={form.control}
+                name="complemento"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Complemento</FormLabel>
+                    <FormControl>
+                      <Input className="h-8 text-sm" placeholder="Apto, Bloco, Sala..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="pontoReferencia"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Ponto de Referência</FormLabel>
+                    <FormControl>
+                      <Input className="h-8 text-sm" placeholder="Próximo à..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <SectionTitle>Geolocalização</SectionTitle>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="latitude"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Latitude</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm font-mono" placeholder="-23.550520" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="longitude"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Longitude</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm font-mono" placeholder="-46.633309" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full h-8 text-xs gap-1.5"
+                onClick={handleGeocode}
+                disabled={geocoding}
+              >
+                {geocoding ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <LocateFixed className="h-3.5 w-3.5" />
+                )}
+                {geocoding ? "Buscando localização..." : "Buscar Coordenadas pelo Endereço"}
+              </Button>
+
+              <SectionTitle>Configurações</SectionTitle>
+              <FormField
+                control={form.control}
+                name="consentimento"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between rounded-lg border p-3 gap-4">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-sm">Consentimento LGPD</FormLabel>
+                      <FormDescription className="text-xs">
+                        Cliente autorizou o envio de mensagens via WhatsApp.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </form>
+          </Form>
+        </div>
+
+        <DialogFooter className="shrink-0 pt-2 border-t">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>Cancelar</Button>
+          <Button type="submit" form="cliente-form" disabled={isSaving} data-testid="button-salvar-cliente">
+            {isSaving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Salvando...</> : "Salvar Cliente"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Clientes() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -230,18 +685,10 @@ export default function Clientes() {
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const deleteCliente = useDeleteCliente();
 
   const { data: clientes, isLoading } = useListClientes({
     search: debouncedSearch || undefined,
-  });
-
-  const createCliente = useCreateCliente();
-  const updateCliente = useUpdateCliente();
-  const deleteCliente = useDeleteCliente();
-
-  const form = useForm<ClienteFormValues>({
-    resolver: zodResolver(clienteSchema),
-    defaultValues: { nome: "", telefone: "", cnpj: "", cidade: "", consentimento: true },
   });
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -251,50 +698,18 @@ export default function Clientes() {
 
   const openCreateDialog = () => {
     setClienteToEdit(null);
-    form.reset({ nome: "", telefone: "", cnpj: "", cidade: "", consentimento: true });
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (cliente: Cliente) => {
     setClienteToEdit(cliente);
-    form.reset({
-      nome: cliente.nome,
-      telefone: cliente.telefone,
-      cnpj: cliente.cnpj || "",
-      cidade: cliente.cidade || "",
-      consentimento: cliente.consentimento ?? true,
-    });
     setIsDialogOpen(true);
   };
 
-  const onSubmit = (values: ClienteFormValues) => {
-    if (clienteToEdit) {
-      updateCliente.mutate(
-        { id: clienteToEdit.id, data: values },
-        {
-          onSuccess: () => {
-            toast({ title: "Sucesso", description: "Cliente atualizado." });
-            queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
-            setIsDialogOpen(false);
-            if (selectedCliente?.id === clienteToEdit.id) {
-              setSelectedCliente({ ...selectedCliente, ...values });
-            }
-          },
-          onError: () => toast({ title: "Erro", description: "Não foi possível atualizar.", variant: "destructive" }),
-        }
-      );
-    } else {
-      createCliente.mutate(
-        { data: values },
-        {
-          onSuccess: () => {
-            toast({ title: "Sucesso", description: "Cliente cadastrado." });
-            queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
-            setIsDialogOpen(false);
-          },
-          onError: () => toast({ title: "Erro", description: "Não foi possível cadastrar.", variant: "destructive" }),
-        }
-      );
+  const handleFormSuccess = (updated?: Partial<Cliente>) => {
+    queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
+    if (updated && selectedCliente && clienteToEdit?.id === selectedCliente.id) {
+      setSelectedCliente({ ...selectedCliente, ...updated });
     }
   };
 
@@ -304,7 +719,7 @@ export default function Clientes() {
       { id: clienteToDelete.id },
       {
         onSuccess: () => {
-          toast({ title: "Sucesso", description: "Cliente removido." });
+          toast({ title: "Cliente removido." });
           queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
           if (selectedCliente?.id === clienteToDelete.id) setSelectedCliente(null);
           setClienteToDelete(null);
@@ -345,10 +760,11 @@ export default function Clientes() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-20">Código</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Telefone</TableHead>
                   <TableHead>CNPJ/CPF</TableHead>
-                  <TableHead>Cidade</TableHead>
+                  <TableHead>Cidade / UF</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -356,6 +772,7 @@ export default function Clientes() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-[50px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
@@ -375,6 +792,9 @@ export default function Clientes() {
                       onClick={() => setSelectedCliente(cliente)}
                       data-testid={`row-cliente-${cliente.id}`}
                     >
+                      <TableCell className="text-muted-foreground text-xs font-mono">
+                        {cliente.codigoExterno || "—"}
+                      </TableCell>
                       <TableCell className="font-medium" data-testid={`text-cliente-nome-${cliente.id}`}>
                         <div className="flex items-center gap-1.5">
                           {cliente.nome}
@@ -387,8 +807,10 @@ export default function Clientes() {
                           <span>{cliente.telefone}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{cliente.cnpj || "-"}</TableCell>
-                      <TableCell className="text-muted-foreground">{cliente.cidade || "-"}</TableCell>
+                      <TableCell className="text-muted-foreground">{cliente.cnpj || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {[cliente.cidade, cliente.estado].filter(Boolean).join(" / ") || "—"}
+                      </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end items-center gap-1 flex-wrap">
                           <MensagemButtons
@@ -420,7 +842,7 @@ export default function Clientes() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground">
                         <AlertTriangle className="h-8 w-8 mb-2 opacity-20" />
                         <p>Nenhum cliente encontrado.</p>
@@ -444,87 +866,19 @@ export default function Clientes() {
           {selectedCliente && (
             <ClienteDetail
               cliente={selectedCliente}
-              onEdit={() => {
-                openEditDialog(selectedCliente);
-              }}
+              onEdit={() => openEditDialog(selectedCliente)}
             />
           )}
         </SheetContent>
       </Sheet>
 
       {/* Create / Edit Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{clienteToEdit ? "Editar Cliente" : "Novo Cliente"}</DialogTitle>
-          </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="nome"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nome</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Nome do cliente" {...field} data-testid="input-cliente-nome" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="telefone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Telefone (WhatsApp)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ex: 11999999999" {...field} data-testid="input-cliente-telefone" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="cnpj"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>CNPJ/CPF (Opcional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Apenas números" {...field} data-testid="input-cliente-cnpj" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="cidade"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Cidade (Opcional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Cidade" {...field} data-testid="input-cliente-cidade" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button
-                  type="submit"
-                  disabled={createCliente.isPending || updateCliente.isPending}
-                  data-testid="button-salvar-cliente"
-                >
-                  {createCliente.isPending || updateCliente.isPending ? "Salvando..." : "Salvar"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <ClienteFormDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        clienteToEdit={clienteToEdit}
+        onSuccess={handleFormSuccess}
+      />
 
       {/* Delete confirmation */}
       <AlertDialog open={!!clienteToDelete} onOpenChange={(open) => !open && setClienteToDelete(null)}>
