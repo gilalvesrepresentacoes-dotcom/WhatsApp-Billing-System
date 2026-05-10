@@ -422,7 +422,7 @@ export default function Faturas() {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 animate-in fade-in duration-500 max-w-[900px] w-full">
+    <div className="flex-1 min-h-0 flex flex-col gap-3 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Faturas</h2>
