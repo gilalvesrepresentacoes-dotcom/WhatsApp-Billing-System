@@ -19,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Search, MessageSquare, Check, AlertTriangle, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { MensagemButtons } from "@/components/MensagemDialog";
+import { gerarMensagemParaFatura } from "@/lib/mensagens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -189,7 +191,15 @@ export default function Faturas() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end items-center gap-1 flex-wrap">
+                          <MensagemButtons
+                            mensagem={gerarMensagemParaFatura(fatura).mensagem}
+                            destinatario={fatura.clienteNome}
+                            telefone={fatura.clienteTelefone}
+                            tipo={gerarMensagemParaFatura(fatura).tipo}
+                            titulo="Pré-visualização da Mensagem"
+                            disabled={fatura.status === 'pago'}
+                          />
                           {fatura.status !== 'pago' && (
                             <Button 
                               variant="outline" 

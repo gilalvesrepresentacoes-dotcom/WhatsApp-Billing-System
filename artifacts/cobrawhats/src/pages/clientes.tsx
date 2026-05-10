@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle } from "lucide-react";
+import { MensagemButtons } from "@/components/MensagemDialog";
+import { gerarMensagemParaCliente } from "@/lib/mensagens";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
@@ -207,7 +209,13 @@ export default function Clientes() {
                       <TableCell className="text-muted-foreground">{cliente.cnpj || "-"}</TableCell>
                       <TableCell className="text-muted-foreground">{cliente.cidade || "-"}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end items-center gap-1 flex-wrap">
+                          <MensagemButtons
+                            mensagem={gerarMensagemParaCliente(cliente.nome, cliente.telefone)}
+                            destinatario={cliente.nome}
+                            telefone={cliente.telefone}
+                            titulo="Mensagem de Lembrete"
+                          />
                           <Button 
                             variant="ghost" 
                             size="icon"

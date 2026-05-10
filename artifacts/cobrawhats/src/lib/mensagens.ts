@@ -1,0 +1,82 @@
+import { Fatura } from "@workspace/api-client-react";
+
+export type TipoMensagem = "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
+
+export function formatMoeda(valor: number): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+}
+
+export function formatDataPtBR(data: string): string {
+  const d = new Date(data + "T00:00:00");
+  return d.toLocaleDateString("pt-BR");
+}
+
+export function determinaTipoMensagem(
+  diasAtraso: number,
+  diasParaVencer: number | null
+): TipoMensagem | null {
+  if (diasParaVencer !== null && diasParaVencer >= 3 && diasParaVencer <= 5) return "preventiva";
+  if (diasParaVencer === 0) return "dia_vencimento";
+  if (diasAtraso >= 1 && diasAtraso <= 2) return "atraso_curto";
+  if (diasAtraso >= 5 && diasAtraso <= 7) return "negociacao";
+  if (diasAtraso >= 15) return "formal";
+  return null;
+}
+
+export function gerarMensagemPreventiva(
+  nome: string, valor: number, vencimento: string, link: string, descricao: string, nomeEmpresa = "Minha Empresa"
+): string {
+  return `PREVISAO DE VENCIMENTO\n\nOla ${nome},\n\nLembramos que sua fatura ${descricao} no valor de ${formatMoeda(valor)} vence em ${formatDataPtBR(vencimento)}.\n\nPague antecipadamente:\n${link}\n\nDica: Pagamento antecipado evita esquecimentos e multas.\n\nQualquer duvida, estamos aqui!\n\n---\n${nomeEmpresa} - Cuidando do seu credito`;
+}
+
+export function gerarMensagemDiaVencimento(
+  nome: string, valor: number, link: string, descricao: string, nomeEmpresa = "Minha Empresa"
+): string {
+  return `HOJE E O DIA DO VENCIMENTO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} vence HOJE!\n\nPague agora:\n${link}\n\nAgradecemos pela preferencia!\n\n---\n${nomeEmpresa}`;
+}
+
+export function gerarMensagemAtrasoCurto(
+  nome: string, valor: number, dias: number, link: string, descricao: string, nomeEmpresa = "Minha Empresa"
+): string {
+  const multa = valor * 0.02;
+  return `FATURA EM ATRASO\n\n${nome}, identificamos que sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dia(s) em atraso.\n\nRegularize agora:\n${link}\n\nMulta atual: ${formatMoeda(multa)} (2%)\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n${nomeEmpresa} - Evite juros`;
+}
+
+export function gerarMensagemNegociacao(
+  nome: string, valor: number, dias: number, link: string, descricao: string, nomeEmpresa = "Minha Empresa"
+): string {
+  const desconto = valor * 0.1;
+  const parcelas = valor / 3;
+  return `OPORTUNIDADE DE RENEGOCIACAO\n\nOla ${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - ${formatMoeda(valor - desconto)}\nOPCAO 2: Parcelamento em 3x - ${formatMoeda(parcelas)}/mes\n\nRenegocie agora: ${link}\n\n---\n${nomeEmpresa} - Boa fe sempre`;
+}
+
+export function gerarMensagemFormal(
+  nome: string, valor: number, dias: number, descricao: string, nomeEmpresa = "Minha Empresa"
+): string {
+  const valorAtualizado = valor * 1.15;
+  return `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) ${nome},\n\nSua divida referente a ${descricao} no valor original de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: ${formatMoeda(valorAtualizado)}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n${nomeEmpresa} - Recuperacao de Credito`;
+}
+
+export function gerarMensagemParaFatura(fatura: Fatura, nomeEmpresa = "Minha Empresa"): { tipo: TipoMensagem | null; mensagem: string } {
+  if (fatura.status === "pago") {
+    return { tipo: null, mensagem: "" };
+  }
+
+  const tipo = determinaTipoMensagem(fatura.diasAtraso, fatura.diasParaVencer ?? null);
+  const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+  const descricao = fatura.descricao ?? "Fatura";
+
+  let mensagem = "";
+  if (tipo === "preventiva") mensagem = gerarMensagemPreventiva(fatura.clienteNome, fatura.valor, fatura.vencimento, link, descricao, nomeEmpresa);
+  else if (tipo === "dia_vencimento") mensagem = gerarMensagemDiaVencimento(fatura.clienteNome, fatura.valor, link, descricao, nomeEmpresa);
+  else if (tipo === "atraso_curto") mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso, link, descricao, nomeEmpresa);
+  else if (tipo === "negociacao") mensagem = gerarMensagemNegociacao(fatura.clienteNome, fatura.valor, fatura.diasAtraso, link, descricao, nomeEmpresa);
+  else if (tipo === "formal") mensagem = gerarMensagemFormal(fatura.clienteNome, fatura.valor, fatura.diasAtraso, descricao, nomeEmpresa);
+  else mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso || 1, link, descricao, nomeEmpresa);
+
+  return { tipo, mensagem };
+}
+
+export function gerarMensagemParaCliente(nome: string, telefone: string, nomeEmpresa = "Minha Empresa"): string {
+  return `LEMBRETE DE COBRANCA\n\nOla ${nome},\n\nEntramos em contato para informar que existem faturas em aberto vinculadas ao seu cadastro.\n\nPor favor, acesse o portal do cliente ou entre em contato conosco para regularizar sua situacao e evitar multas e juros.\n\nAgradecemos sua atencao.\n\n---\n${nomeEmpresa}`;
+}

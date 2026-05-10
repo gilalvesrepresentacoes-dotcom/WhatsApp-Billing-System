@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MessageSquare, AlertTriangle, Info } from "lucide-react";
+import { MensagemButtons } from "@/components/MensagemDialog";
 import { cn } from "@/lib/utils";
 
 export default function Envios() {
@@ -45,6 +46,7 @@ export default function Envios() {
                   <TableHead>Telefone</TableHead>
                   <TableHead>Tipo</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -56,6 +58,7 @@ export default function Envios() {
                       <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
                       <TableCell><Skeleton className="h-6 w-[80px] rounded-full" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-[140px] ml-auto" /></TableCell>
                     </TableRow>
                   ))
                 ) : envios && envios.length > 0 ? (
@@ -92,11 +95,22 @@ export default function Envios() {
                           </Badge>
                         </div>
                       </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end items-center gap-1">
+                          <MensagemButtons
+                            mensagem={envio.mensagem ?? ""}
+                            destinatario={envio.clienteNome}
+                            telefone={envio.telefone}
+                            tipo={envio.tipoMensagem}
+                            titulo="Mensagem Enviada"
+                          />
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-32 text-center">
+                    <TableCell colSpan={6} className="h-32 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground">
                         <MessageSquare className="h-8 w-8 mb-2 opacity-20" />
                         <p>Nenhum envio registrado ainda.</p>
