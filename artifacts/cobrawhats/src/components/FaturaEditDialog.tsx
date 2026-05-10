@@ -489,8 +489,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               </div>
             </div>
 
-            {/* Forma de pagamento + Detalhe do pagamento + Status */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* Forma de pagamento + Status */}
+            <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Forma de Pagamento</Label>
                 <Select value={form.formaPagamento} onValueChange={set("formaPagamento")}>
@@ -508,18 +508,6 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 </Select>
               </div>
               <div className="flex flex-col gap-0.5">
-                <Label className="text-[11px] text-muted-foreground">
-                  Detalhe do Pagamento ({form.detalhePagamento.length}/100)
-                </Label>
-                <Input
-                  value={form.detalhePagamento}
-                  onChange={(e) => set("detalhePagamento")(e.target.value)}
-                  maxLength={100}
-                  className="h-7 text-xs px-2"
-                  placeholder="Detalhe..."
-                />
-              </div>
-              <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Status</Label>
                 <Select value={form.status} onValueChange={(v) => setForm(prev => ({ ...prev, status: v as "pendente" | "atrasado" | "pago" }))}>
                   <SelectTrigger className="h-7 text-xs">
@@ -532,6 +520,20 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            {/* Detalhe do pagamento */}
+            <div className="flex flex-col gap-0.5">
+              <Label className="text-[11px] text-muted-foreground">
+                Detalhe do Pagamento ({form.detalhePagamento.length}/100)
+              </Label>
+              <Input
+                value={form.detalhePagamento}
+                onChange={(e) => set("detalhePagamento")(e.target.value)}
+                maxLength={100}
+                className="h-7 text-xs px-2"
+                placeholder="Detalhe do pagamento..."
+              />
             </div>
 
             {/* Observação */}
