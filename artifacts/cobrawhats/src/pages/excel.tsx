@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function ExcelImport() {
@@ -52,23 +52,36 @@ export default function ExcelImport() {
     }
   };
 
+  const isXls = file?.name.toLowerCase().endsWith(".xls") && !file?.name.toLowerCase().endsWith(".xlsx");
+
   const handleUpload = () => {
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const base64Data = e.target?.result?.toString().split(',')[1];
-      if (!base64Data) {
+      const arrayBuffer = e.target?.result as ArrayBuffer;
+      if (!arrayBuffer) {
         toast({ title: "Erro", description: "Falha ao ler o arquivo.", variant: "destructive" });
         return;
       }
 
+      // Read with SheetJS — handles both .xls and .xlsx transparently
+      const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array" });
+
+      // Always re-write as .xlsx so the backend receives a consistent format
+      const xlsxBase64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" }) as string;
+      const nomeArquivo = file.name.replace(/\.xls$/i, ".xlsx");
+
+      if (isXls) {
+        toast({ title: "Arquivo convertido", description: "O formato .xls foi convertido para .xlsx automaticamente." });
+      }
+
       importarExcel.mutate(
-        { data: { dados: base64Data, nomeArquivo: file.name } },
+        { data: { dados: xlsxBase64, nomeArquivo } },
         {
           onSuccess: (data) => {
             setResult(data);
-            queryClient.invalidateQueries(); // Invalidate all queries to refresh dashboard, list, etc.
+            queryClient.invalidateQueries();
             if (data.erros.length === 0) {
               toast({ title: "Importação concluída", description: `${data.importados} registros importados com sucesso.` });
             } else {
@@ -81,7 +94,7 @@ export default function ExcelImport() {
         }
       );
     };
-    reader.readAsDataURL(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const resetForm = () => {
@@ -153,7 +166,7 @@ export default function ExcelImport() {
           <div>
             <CardTitle>Upload de Planilha</CardTitle>
             <CardDescription>
-              Arraste um arquivo .xlsx ou .csv com as colunas corretas. Use o modelo para garantir o formato certo.
+              Aceita <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong>. Arquivos <strong>.xls</strong> são convertidos automaticamente para <strong>.xlsx</strong> ao importar.
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={handleDownloadModelo} className="shrink-0 mt-0.5">
@@ -190,6 +203,12 @@ export default function ExcelImport() {
                   <div className="text-center">
                     <p className="font-medium text-lg">{file.name}</p>
                     <p className="text-sm text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                    {isXls && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 dark:bg-amber-900/30 dark:text-amber-400">
+                        <RefreshCw className="h-3 w-3" />
+                        Será convertido para .xlsx
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-3 mt-4">
                     <Button variant="outline" onClick={(e) => { e.stopPropagation(); resetForm(); }} data-testid="button-remover-arquivo">
@@ -212,7 +231,7 @@ export default function ExcelImport() {
                   </div>
                   <p className="text-lg font-medium mb-1">Clique ou arraste um arquivo</p>
                   <p className="text-sm text-muted-foreground max-w-sm">
-                    Suporta arquivos Excel (.xlsx) e CSV com até 5MB.
+                    Suporta <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong> com até 5MB. Arquivos .xls são convertidos automaticamente.
                   </p>
                   <Button variant="outline" className="mt-6 pointer-events-none">
                     Selecionar Arquivo
