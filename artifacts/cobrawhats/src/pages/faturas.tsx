@@ -481,8 +481,9 @@ export default function Faturas() {
                 type="date"
                 value={dataInicio}
                 onChange={(e) => setDataInicio(e.target.value)}
-                className="h-7 w-32 text-xs"
+                className="h-7 w-8 p-0 cursor-pointer [&::-webkit-datetime-edit]:hidden [&::-webkit-calendar-picker-indicator]:mx-auto [&::-webkit-calendar-picker-indicator]:cursor-pointer"
                 lang="pt-BR"
+                title={dataInicio || "Data início"}
                 data-testid="input-data-inicio"
               />
               <span className="text-muted-foreground text-xs">até</span>
@@ -490,8 +491,9 @@ export default function Faturas() {
                 type="date"
                 value={dataFim}
                 onChange={(e) => setDataFim(e.target.value)}
-                className="h-7 w-32 text-xs"
+                className="h-7 w-8 p-0 cursor-pointer [&::-webkit-datetime-edit]:hidden [&::-webkit-calendar-picker-indicator]:mx-auto [&::-webkit-calendar-picker-indicator]:cursor-pointer"
                 lang="pt-BR"
+                title={dataFim || "Data fim"}
                 data-testid="input-data-fim"
               />
               {hasDateFilter && (
