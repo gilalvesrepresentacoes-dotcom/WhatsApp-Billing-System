@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as XLSX from "xlsx";
 import { db, clientesTable, faturasTable } from "@workspace/db";
 import { ImportarExcelBody } from "@workspace/api-zod";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -205,18 +205,14 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
       }
     }
 
-    const [{ count: totalClientes }] = await db
-      .select({ count: clientesTable.id })
-      .from(clientesTable);
-    const [{ count: totalFaturas }] = await db
-      .select({ count: faturasTable.id })
-      .from(faturasTable);
+    const countClientes = await db.select({ n: sql<number>`count(*)` }).from(clientesTable);
+    const countFaturas = await db.select({ n: sql<number>`count(*)` }).from(faturasTable);
 
     res.json({
       importados,
       erros,
-      totalClientes: typeof totalClientes === "number" ? totalClientes : 0,
-      totalFaturas: typeof totalFaturas === "number" ? totalFaturas : 0,
+      totalClientes: Number(countClientes[0]?.n ?? 0),
+      totalFaturas: Number(countFaturas[0]?.n ?? 0),
       nomeArquivo: nomeArquivo ?? null,
     });
   } catch (e) {
