@@ -32,11 +32,16 @@ export default function Dashboard() {
     atrasado: "hsl(0 84.2% 60.2%)", // Red
   };
 
-  const chartData = faturasStatus?.map((status) => ({
-    name: status.status.charAt(0).toUpperCase() + status.status.slice(1),
-    value: status.valor,
-    color: STATUS_COLORS[status.status as keyof typeof STATUS_COLORS] || STATUS_COLORS.pendente,
+  const chartData = faturasStatus?.map((s) => ({
+    name: s.status.charAt(0).toUpperCase() + s.status.slice(1),
+    status: s.status,
+    value: s.valor,
+    color: STATUS_COLORS[s.status as keyof typeof STATUS_COLORS] || STATUS_COLORS.pendente,
   })) || [];
+
+  function handleSliceClick(data: { status?: string }) {
+    if (data?.status) navigate(`/faturas?status=${data.status}`);
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -138,7 +143,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle>Status das Faturas (Valores)</CardTitle>
             <CardDescription>
-              Distribuição do montante financeiro por status.
+              Clique em uma fatia para ver as faturas daquele status.
             </CardDescription>
           </CardHeader>
           <CardContent className="h-[300px] flex items-center justify-center">
@@ -155,15 +160,28 @@ export default function Dashboard() {
                     outerRadius={100}
                     paddingAngle={2}
                     dataKey="value"
+                    onClick={handleSliceClick}
+                    cursor="pointer"
                   >
                     {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={entry.color}
+                        stroke="transparent"
+                        className="outline-none focus:outline-none hover:opacity-80 transition-opacity"
+                      />
                     ))}
                   </Pie>
-                  <RechartsTooltip 
+                  <RechartsTooltip
                     formatter={(value: number) => formatCurrency(value)}
+                    cursor={{ fill: "transparent" }}
                   />
-                  <Legend />
+                  <Legend
+                    formatter={(value) => (
+                      <span className="text-sm cursor-pointer">{value}</span>
+                    )}
+                    onClick={(e) => handleSliceClick({ status: (e as { value?: string }).value?.toLowerCase() })}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
