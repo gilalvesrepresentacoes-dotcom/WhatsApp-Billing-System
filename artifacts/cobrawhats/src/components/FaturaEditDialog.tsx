@@ -479,7 +479,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 <Input
                   value={form.caixaConta}
                   onChange={(e) => set("caixaConta")(e.target.value)}
-                  className="h-7 text-xs px-2"
+                  className="h-7 !text-xs px-2"
                   placeholder="Ex: Caixa, Bradesco..."
                 />
               </div>
