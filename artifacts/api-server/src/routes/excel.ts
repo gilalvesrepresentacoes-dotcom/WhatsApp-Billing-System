@@ -32,16 +32,70 @@ function converterFloatStr(valor: unknown): string | null {
 
 function parseData(valor: unknown): string | null {
   if (valor == null || valor === "") return null;
+
+  // JS Date object (comes from SheetJS when cellDates:true, or as object cells)
+  if (valor instanceof Date) {
+    if (isNaN(valor.getTime())) return null;
+    const y = valor.getUTCFullYear();
+    const m = String(valor.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(valor.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   if (typeof valor === "string") {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor;
-    const partes = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (partes) return `${partes[3]}-${partes[2]}-${partes[1]}`;
+    const s = valor.trim();
+    if (!s) return null;
+
+    // ISO datetime: "2026-05-15T00:00:00.000Z" or "2026-05-15T03:00:00Z"
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+    if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+
+    // yyyy-mm-dd
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+    // dd/mm/yyyy or d/m/yyyy
+    const dmY = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmY) {
+      const dd = dmY[1].padStart(2, "0");
+      const mm = dmY[2].padStart(2, "0");
+      return `${dmY[3]}-${mm}-${dd}`;
+    }
+
+    // dd/mm/yy (2-digit year: 00-29 → 2000-2029, 30-99 → 1930-1999)
+    const dmY2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+    if (dmY2) {
+      const yy = parseInt(dmY2[3], 10);
+      const yyyy = yy <= 29 ? 2000 + yy : 1900 + yy;
+      const dd = dmY2[1].padStart(2, "0");
+      const mm = dmY2[2].padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // dd-mm-yyyy with dashes
+    const dmYdash = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (dmYdash) {
+      const dd = dmYdash[1].padStart(2, "0");
+      const mm = dmYdash[2].padStart(2, "0");
+      return `${dmYdash[3]}-${mm}-${dd}`;
+    }
+
     return null;
   }
+
+  // Excel date serial number
   if (typeof valor === "number") {
-    const d = new Date(Math.round((valor - 25569) * 86400 * 1000));
-    return d.toISOString().split("T")[0];
+    // Excel serial: days since Dec 30 1899 (UTC)
+    const MS_PER_DAY = 86400000;
+    const EXCEL_EPOCH_DIFF = 25569; // days between 1900-01-01 and 1970-01-01 (+1 for Excel's leap year bug)
+    const ms = Math.round((valor - EXCEL_EPOCH_DIFF) * MS_PER_DAY);
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return null;
+    const y = d.getUTCFullYear();
+    const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return `${y}-${mo}-${day}`;
   }
+
   return null;
 }
 
