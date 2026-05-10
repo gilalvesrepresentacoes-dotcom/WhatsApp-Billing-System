@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useUpdateFatura, useListClientes, Fatura } from "@workspace/api-client-react";
+import { useState, useEffect, useCallback } from "react";
+import { useUpdateFatura, Fatura } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X } from "lucide-react";
+import { Save, X, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 interface FaturaEditDialogProps {
   fatura: Fatura | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+}
+
+function p(v: string): number {
+  const n = parseFloat(v.replace(",", "."));
+  return isNaN(n) ? 0 : n;
 }
 
 function numStr(v: number | null | undefined): string {
@@ -28,25 +34,8 @@ function parseNum(v: string): number | undefined {
   return isNaN(n) ? undefined : n;
 }
 
-function NumericInput({ label, prefix, value, onChange }: {
-  label: string;
-  prefix?: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <div className="flex items-center gap-1">
-        {prefix && <span className="text-xs text-muted-foreground shrink-0">{prefix}</span>}
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-7 text-xs px-2 w-full"
-        />
-      </div>
-    </div>
-  );
+function fmt2(v: number): string {
+  return v.toFixed(2);
 }
 
 export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialogProps) {
@@ -76,9 +65,21 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     status: "pendente" as "pendente" | "atrasado" | "pago",
   });
 
+  const [pagoRManual, setPagoRManual] = useState(false);
+
+  const calcTotal = useCallback((f: typeof form): string => {
+    const val = p(f.valor);
+    const desc = p(f.descontoR);
+    const abat = p(f.abatimentoR);
+    const multa = p(f.multaR);
+    const juros = p(f.jurosR);
+    const acres = p(f.acrescimoR);
+    return fmt2(Math.max(0, val - desc - abat + multa + juros + acres));
+  }, []);
+
   useEffect(() => {
     if (!fatura) return;
-    setForm({
+    const baseForm = {
       descricao: fatura.descricao ?? "",
       numeroPedido: fatura.numeroPedido ?? "",
       numeroNfe: fatura.numeroNfe ?? "",
@@ -98,11 +99,63 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       categoria: fatura.categoria ?? "",
       observacao: fatura.observacao ?? "",
       status: fatura.status,
-    });
+    };
+    setForm(baseForm);
+    setPagoRManual(false);
   }, [fatura]);
 
   const set = (key: keyof typeof form) => (val: string) =>
     setForm((p) => ({ ...p, [key]: val }));
+
+  const setMultaPercent = (pct: string) => {
+    setForm(prev => {
+      const val = p(prev.valor);
+      const multaR = pct && val ? fmt2(val * p(pct) / 100) : prev.multaR;
+      const next = { ...prev, multaPercent: pct, multaR };
+      if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
+      return next;
+    });
+  };
+
+  const setMultaR = (v: string) => {
+    setForm(prev => {
+      const next = { ...prev, multaR: v };
+      if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
+      return next;
+    });
+  };
+
+  const setJurosMensalPercent = (pct: string) => {
+    setForm(prev => {
+      const val = p(prev.valor);
+      const jurosR = pct && val ? fmt2(val * p(pct) / 100) : prev.jurosR;
+      const next = { ...prev, jurosMensalPercent: pct, jurosR };
+      if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
+      return next;
+    });
+  };
+
+  const setJurosR = (v: string) => {
+    setForm(prev => {
+      const next = { ...prev, jurosR: v };
+      if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
+      return next;
+    });
+  };
+
+  const makeAutoCalcSetter = (key: "valor" | "descontoR" | "abatimentoR" | "acrescimoR") =>
+    (v: string) => {
+      setForm(prev => {
+        const next = { ...prev, [key]: v };
+        if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
+        return next;
+      });
+    };
+
+  const recalcular = () => {
+    setPagoRManual(false);
+    setForm(prev => ({ ...prev, pagoR: calcTotal(prev) }));
+  };
 
   const handleSave = () => {
     if (!fatura) return;
@@ -146,15 +199,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
 
   if (!fatura) return null;
 
+  const valorCalc = calcTotal(form);
+  const isOverridden = pagoRManual && form.pagoR !== valorCalc;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden">
-        {/* Header */}
         <DialogHeader className="px-4 py-2 border-b bg-muted/40">
           <DialogTitle className="text-sm font-semibold">Cadastro da Cobrança</DialogTitle>
         </DialogHeader>
 
-        {/* Action buttons */}
         <div className="flex gap-2 px-4 py-2 border-b bg-background">
           <Button size="sm" className="h-7 px-3 gap-1.5 text-xs" onClick={handleSave} disabled={updateMutation.isPending}>
             <Save className="h-3.5 w-3.5" />
@@ -221,40 +275,132 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 <Label className="text-[11px] text-muted-foreground">Valor do documento *</Label>
                 <div className="flex items-center gap-1">
                   <span className="text-xs text-muted-foreground">R$</span>
-                  <Input value={form.valor} onChange={(e) => set("valor")(e.target.value)} className="h-7 text-xs px-2" />
+                  <Input
+                    value={form.valor}
+                    onChange={(e) => makeAutoCalcSetter("valor")(e.target.value)}
+                    className="h-7 text-xs px-2"
+                  />
                 </div>
               </div>
             </div>
 
             {/* Descontos / Acréscimos */}
             <div className="border rounded-md p-3 space-y-2">
+              {/* Desconto + Abatimento */}
               <div className="grid grid-cols-2 gap-3">
-                <NumericInput label="(-) Desconto" prefix="R$" value={form.descontoR} onChange={set("descontoR")} />
-                <NumericInput label="(-) Abatimento" prefix="R$" value={form.abatimentoR} onChange={set("abatimentoR")} />
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground">(-) Desconto</Label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <Input
+                      value={form.descontoR}
+                      onChange={(e) => makeAutoCalcSetter("descontoR")(e.target.value)}
+                      className="h-7 text-xs px-2 w-full"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground">(-) Abatimento</Label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <Input
+                      value={form.abatimentoR}
+                      onChange={(e) => makeAutoCalcSetter("abatimentoR")(e.target.value)}
+                      className="h-7 text-xs px-2 w-full"
+                    />
+                  </div>
+                </div>
               </div>
+
+              {/* Multa + Juros Mensal */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground">(+) Multa</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">%</span>
-                    <Input value={form.multaPercent} onChange={(e) => set("multaPercent")(e.target.value)} className="h-7 text-xs px-2 w-20" />
+                    <Input
+                      value={form.multaPercent}
+                      onChange={(e) => setMultaPercent(e.target.value)}
+                      className="h-7 text-xs px-2 w-20"
+                      placeholder="0"
+                    />
                     <span className="text-xs text-muted-foreground">R$</span>
-                    <Input value={form.multaR} onChange={(e) => set("multaR")(e.target.value)} className="h-7 text-xs px-2 flex-1" />
+                    <Input
+                      value={form.multaR}
+                      onChange={(e) => setMultaR(e.target.value)}
+                      className="h-7 text-xs px-2 flex-1"
+                    />
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground">(+) Juros Mensal</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">%</span>
-                    <Input value={form.jurosMensalPercent} onChange={(e) => set("jurosMensalPercent")(e.target.value)} className="h-7 text-xs px-2 w-20" />
+                    <Input
+                      value={form.jurosMensalPercent}
+                      onChange={(e) => setJurosMensalPercent(e.target.value)}
+                      className="h-7 text-xs px-2 w-20"
+                      placeholder="0"
+                    />
                     <span className="text-xs text-muted-foreground">R$</span>
-                    <Input value={form.jurosR} onChange={(e) => set("jurosR")(e.target.value)} className="h-7 text-xs px-2 flex-1" />
+                    <Input
+                      value={form.jurosR}
+                      onChange={(e) => setJurosR(e.target.value)}
+                      className="h-7 text-xs px-2 flex-1"
+                    />
                   </div>
                 </div>
               </div>
+
+              {/* Acréscimo + Valor a Receber */}
               <div className="grid grid-cols-2 gap-3">
-                <NumericInput label="(+) Acréscimo" prefix="R$" value={form.acrescimoR} onChange={set("acrescimoR")} />
-                <NumericInput label="(=) Valor Recebido" prefix="R$" value={form.pagoR} onChange={set("pagoR")} />
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground">(+) Acréscimo</Label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <Input
+                      value={form.acrescimoR}
+                      onChange={(e) => makeAutoCalcSetter("acrescimoR")(e.target.value)}
+                      className="h-7 text-xs px-2 w-full"
+                    />
+                  </div>
+                </div>
+
+                {/* (=) Valor a Receber — auto-calculado, editável */}
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    (=) Valor a Receber
+                    {isOverridden && (
+                      <button
+                        type="button"
+                        onClick={recalcular}
+                        title={`Recalcular (calculado: R$ ${valorCalc})`}
+                        className="ml-1 text-amber-500 hover:text-amber-600"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                  </Label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <Input
+                      value={form.pagoR}
+                      onChange={(e) => {
+                        setPagoRManual(true);
+                        set("pagoR")(e.target.value);
+                      }}
+                      className={cn(
+                        "h-7 text-xs px-2 w-full font-medium",
+                        !isOverridden && "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
+                      )}
+                    />
+                  </div>
+                  {isOverridden && (
+                    <span className="text-[10px] text-amber-500">
+                      calculado: R$ {valorCalc}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -282,7 +428,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               </div>
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm(p => ({ ...p, status: v as "pendente" | "atrasado" | "pago" }))}>
+                <Select value={form.status} onValueChange={(v) => setForm(prev => ({ ...prev, status: v as "pendente" | "atrasado" | "pago" }))}>
                   <SelectTrigger className="h-7 text-xs">
                     <SelectValue />
                   </SelectTrigger>
