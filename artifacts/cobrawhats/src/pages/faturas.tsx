@@ -830,33 +830,33 @@ export default function Faturas() {
           </div>
 
           {/* Pagination bar */}
-          <div className="flex items-center justify-between px-4 py-1 border-t text-xs text-muted-foreground bg-muted/30">
+          <div className="flex items-center justify-between px-3 border-t text-[11px] text-muted-foreground bg-muted/30 h-6">
             <span>
               {filteredFaturas.length === 0
                 ? "Nenhuma cobrança"
                 : `${safePage * PAGE_SIZE + 1}–${Math.min((safePage + 1) * PAGE_SIZE, filteredFaturas.length)} de ${filteredFaturas.length}`}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0"
+                className="h-5 w-5 p-0"
                 onClick={() => setPage(p => Math.max(0, p - 1))}
                 disabled={safePage === 0}
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3 w-3" />
               </Button>
-              <span className="px-2 tabular-nums">
+              <span className="px-1 tabular-nums">
                 {safePage + 1} / {totalPages}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0"
+                className="h-5 w-5 p-0"
                 onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
                 disabled={safePage >= totalPages - 1}
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3 w-3" />
               </Button>
             </div>
           </div>
