@@ -457,7 +457,7 @@ export default function Faturas() {
         </div>
       </div>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden flex-1 flex flex-col min-h-0">
         <CardHeader className="py-2 flex-shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {/* Tabs */}
@@ -581,8 +581,8 @@ export default function Faturas() {
           </div>
         )}
 
-        <CardContent className="p-0">
-          <div className="overflow-auto" style={{ height: '405px' }}>
+        <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+          <div className="overflow-auto flex-1 min-h-0">
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
