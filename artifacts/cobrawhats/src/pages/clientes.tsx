@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListClientes, 
@@ -329,30 +329,33 @@ function ClienteFormDialog({
 
   const isEditing = !!clienteToEdit;
 
-  const resetForCreate = () => form.reset(defaultValues);
-  const resetForEdit = (c: Cliente) => form.reset({
-    codigoExterno: c.codigoExterno ?? "",
-    nome: c.nome,
-    telefone: c.telefone,
-    cnpj: c.cnpj ?? "",
-    cep: c.cep ?? "",
-    logradouro: c.logradouro ?? "",
-    numero: c.numero ?? "",
-    complemento: c.complemento ?? "",
-    bairro: c.bairro ?? "",
-    cidade: c.cidade ?? "",
-    estado: c.estado ?? "",
-    pontoReferencia: c.pontoReferencia ?? "",
-    latitude: c.latitude ?? "",
-    longitude: c.longitude ?? "",
-    consentimento: c.consentimento ?? true,
-  });
+  useEffect(() => {
+    if (open) {
+      if (clienteToEdit) {
+        form.reset({
+          codigoExterno: clienteToEdit.codigoExterno ?? "",
+          nome: clienteToEdit.nome,
+          telefone: clienteToEdit.telefone,
+          cnpj: clienteToEdit.cnpj ?? "",
+          cep: clienteToEdit.cep ?? "",
+          logradouro: clienteToEdit.logradouro ?? "",
+          numero: clienteToEdit.numero ?? "",
+          complemento: clienteToEdit.complemento ?? "",
+          bairro: clienteToEdit.bairro ?? "",
+          cidade: clienteToEdit.cidade ?? "",
+          estado: clienteToEdit.estado ?? "",
+          pontoReferencia: clienteToEdit.pontoReferencia ?? "",
+          latitude: clienteToEdit.latitude ?? "",
+          longitude: clienteToEdit.longitude ?? "",
+          consentimento: clienteToEdit.consentimento ?? true,
+        });
+      } else {
+        form.reset(defaultValues);
+      }
+    }
+  }, [open, clienteToEdit]);
 
   const handleOpenChange = (v: boolean) => {
-    if (v) {
-      if (clienteToEdit) resetForEdit(clienteToEdit);
-      else resetForCreate();
-    }
     onOpenChange(v);
   };
 
@@ -790,6 +793,7 @@ export default function Clientes() {
                       )}
                       style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
                       onClick={() => setSelectedCliente(cliente)}
+                      onDoubleClick={() => openEditDialog(cliente)}
                       data-testid={`row-cliente-${cliente.id}`}
                     >
                       <TableCell className="text-muted-foreground text-xs font-mono">
