@@ -16,7 +16,8 @@ import {
   Tooltip as RechartsTooltip, 
   Legend 
 } from "recharts";
-import { Users, FileText, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { Users, AlertCircle, CheckCircle, Clock, ArrowRight } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Dashboard() {
   const { data: stats, isLoading: loadingStats } = useGetDashboardStats();

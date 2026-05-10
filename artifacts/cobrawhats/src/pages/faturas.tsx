@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearch } from "wouter";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
