@@ -119,7 +119,7 @@ export default function Faturas() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 8;
+  const PAGE_SIZE = 9;
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -582,7 +582,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0">
-          <div className="overflow-auto" style={{ height: '377px' }}>
+          <div className="overflow-auto" style={{ height: '413px' }}>
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
