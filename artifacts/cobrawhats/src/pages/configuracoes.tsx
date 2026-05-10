@@ -16,65 +16,143 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { MensagemDialog } from "@/components/MensagemDialog";
+import { cn } from "@/lib/utils";
 
-const VARS_POR_TIPO: Record<string, { label: string; vars: string[]; cor: string }> = {
-  templatePreventiva: {
-    label: "Preventiva",
-    cor: "bg-blue-100 text-blue-800",
-    vars: ["{nome}", "{valor}", "{vencimento}", "{link}", "{descricao}", "{empresa}"],
+const VAR_GROUPS = [
+  {
+    id: "cliente",
+    label: "Cliente",
+    color: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+    vars: [
+      { key: "{nome}", desc: "Nome completo do cliente" },
+      { key: "{cnpj}", desc: "CPF / CNPJ" },
+      { key: "{codigo}", desc: "Código externo" },
+      { key: "{cidade}", desc: "Cidade" },
+      { key: "{estado}", desc: "Estado (UF)" },
+      { key: "{telefone}", desc: "Telefone" },
+    ],
   },
-  templateDiaVencimento: {
-    label: "Dia do Vencimento",
-    cor: "bg-amber-100 text-amber-800",
-    vars: ["{nome}", "{valor}", "{link}", "{descricao}", "{empresa}"],
+  {
+    id: "fatura",
+    label: "Fatura",
+    color: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
+    vars: [
+      { key: "{valor}", desc: "Valor da fatura (R$)" },
+      { key: "{descricao}", desc: "Descrição da fatura" },
+      { key: "{link}", desc: "Link de pagamento" },
+      { key: "{pedido}", desc: "Número do pedido" },
+      { key: "{nfe}", desc: "Número NF-e" },
+      { key: "{vendedor}", desc: "Vendedor responsável" },
+      { key: "{representada}", desc: "Empresa representada" },
+      { key: "{formaPagamento}", desc: "Forma de pagamento" },
+      { key: "{categoria}", desc: "Categoria" },
+      { key: "{parcelas}", desc: "Parcela atual/total (ex: 2/3)" },
+      { key: "{observacao}", desc: "Observação da fatura" },
+    ],
   },
-  templateAtrasoCurto: {
-    label: "Atraso Curto",
-    cor: "bg-orange-100 text-orange-800",
-    vars: ["{nome}", "{valor}", "{dias}", "{link}", "{descricao}", "{empresa}", "{multa}"],
+  {
+    id: "datas",
+    label: "Datas",
+    color: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100",
+    vars: [
+      { key: "{vencimento}", desc: "Data de vencimento" },
+      { key: "{emissao}", desc: "Data de emissão" },
+      { key: "{dias}", desc: "Dias em atraso" },
+      { key: "{diasParaVencer}", desc: "Dias até o vencimento" },
+    ],
   },
-  templateNegociacao: {
-    label: "Negociação",
-    cor: "bg-purple-100 text-purple-800",
-    vars: ["{nome}", "{valor}", "{dias}", "{link}", "{descricao}", "{empresa}", "{desconto}", "{parcela}"],
+  {
+    id: "financeiro",
+    label: "Financeiro",
+    color: "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100",
+    vars: [
+      { key: "{multa}", desc: "Multa (R$)" },
+      { key: "{multaPercent}", desc: "Percentual de multa" },
+      { key: "{juros}", desc: "Juros (R$)" },
+      { key: "{jurosMensalPercent}", desc: "Juros mensal (%)" },
+      { key: "{acrescimo}", desc: "Acréscimo (R$)" },
+      { key: "{abatimento}", desc: "Abatimento (R$)" },
+      { key: "{desconto}", desc: "Desconto à vista 10% (R$)" },
+      { key: "{parcela}", desc: "Valor de parcela em 3x (R$)" },
+      { key: "{valorAtualizado}", desc: "Total com multa e juros (R$)" },
+    ],
   },
-  templateFormal: {
-    label: "Formal",
-    cor: "bg-red-100 text-red-800",
-    vars: ["{nome}", "{valor}", "{dias}", "{descricao}", "{empresa}", "{valorAtualizado}"],
+  {
+    id: "empresa",
+    label: "Empresa",
+    color: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+    vars: [
+      { key: "{empresa}", desc: "Nome da empresa remetente" },
+    ],
   },
-};
+];
 
 const DEFAULTS_TEMPLATE: Record<string, string> = {
   templatePreventiva: `PREVISAO DE VENCIMENTO\n\nOla {nome},\n\nLembramos que sua fatura {descricao} no valor de {valor} vence em {vencimento}.\n\nPague antecipadamente:\n{link}\n\nDica: Pagamento antecipado evita esquecimentos e multas.\n\n---\n{empresa} - Cuidando do seu credito`,
   templateDiaVencimento: `HOJE E O DIA DO VENCIMENTO\n\n{nome}, sua fatura {descricao} de {valor} vence HOJE!\n\nPague agora:\n{link}\n\nAgradecemos pela preferencia!\n\n---\n{empresa}`,
-  templateAtrasoCurto: `FATURA EM ATRASO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dia(s) em atraso.\n\nRegularize agora:\n{link}\n\nMulta atual: {multa} (2%)\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n{empresa} - Evite juros`,
+  templateAtrasoCurto: `FATURA EM ATRASO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dia(s) em atraso.\n\nRegularize agora:\n{link}\n\nMulta atual: {multa} ({multaPercent})\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n{empresa} - Evite juros`,
   templateNegociacao: `OPORTUNIDADE DE RENEGOCIACAO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - {desconto}\nOPCAO 2: Parcelamento em 3x - {parcela}/mes\n\nRenegocie agora: {link}\n\n---\n{empresa} - Boa fe sempre`,
   templateFormal: `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) {nome},\n\nSua divida referente a {descricao} no valor original de {valor} esta ha {dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: {valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n{empresa} - Recuperacao de Credito`,
 };
 
 const EXEMPLO_VARS: Record<string, string> = {
   nome: "João Silva",
+  cnpj: "123.456.789-00",
+  codigo: "CLI-2085",
+  cidade: "Montes Claros",
+  estado: "MG",
+  telefone: "5538991234567",
+  empresa: "Sabbath Distribuidora Ltda",
   valor: "R$ 1.250,00",
-  vencimento: "15/05/2026",
+  descricao: "Parcela 2/3 - Fornecimento Mensal",
   link: "https://pagamento.cobrawhats.com/pay/123",
-  descricao: "Fornecimento Mensal",
-  empresa: "Minha Empresa Ltda",
-  dias: "3",
+  pedido: "2085",
+  nfe: "NF-12345",
+  vendedor: "Gil Alves",
+  representada: "Sabbath Profissional Moc",
+  formaPagamento: "PIX",
+  categoria: "Revenda de mercadoria",
+  parcelas: "2/3",
+  observacao: "Cliente preferencial - aguarda contato",
+  vencimento: "15/05/2026",
+  emissao: "15/04/2026",
+  dias: "5",
+  diasParaVencer: "3",
   multa: "R$ 25,00",
+  multaPercent: "2%",
+  juros: "R$ 12,50",
+  jurosMensalPercent: "1%",
+  acrescimo: "R$ 5,00",
+  abatimento: "R$ 0,00",
   desconto: "R$ 1.125,00",
   parcela: "R$ 416,67",
-  valorAtualizado: "R$ 1.437,50",
+  valorAtualizado: "R$ 1.287,50",
 };
 
 function previewTemplate(template: string): string {
   return template.replace(/\{(\w+)\}/g, (_, key) => EXEMPLO_VARS[key] ?? `{${key}}`);
 }
+
+const TEMPLATE_LABELS: Record<string, string> = {
+  templatePreventiva: "Preventiva",
+  templateDiaVencimento: "Dia do Vencimento",
+  templateAtrasoCurto: "Atraso Curto",
+  templateNegociacao: "Negociação",
+  templateFormal: "Formal",
+};
+
+const TEMPLATE_COLORS: Record<string, string> = {
+  templatePreventiva: "bg-blue-100 text-blue-800",
+  templateDiaVencimento: "bg-amber-100 text-amber-800",
+  templateAtrasoCurto: "bg-orange-100 text-orange-800",
+  templateNegociacao: "bg-purple-100 text-purple-800",
+  templateFormal: "bg-red-100 text-red-800",
+};
 
 const configSchema = z.object({
   nomeEmpresa: z.string().min(2, "Nome da empresa é obrigatório"),
@@ -92,8 +170,49 @@ const configSchema = z.object({
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
-
 type TemplateKey = "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal";
+
+function VarGroupPicker({ onInsert }: { onInsert: (v: string) => void }) {
+  const [openGroup, setOpenGroup] = useState<string | null>("cliente");
+
+  return (
+    <div className="border rounded-md divide-y text-xs">
+      {VAR_GROUPS.map((group) => (
+        <div key={group.id}>
+          <button
+            type="button"
+            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-muted/50 transition-colors font-medium text-muted-foreground"
+            onClick={() => setOpenGroup(openGroup === group.id ? null : group.id)}
+          >
+            <span>{group.label}</span>
+            {openGroup === group.id
+              ? <ChevronUp className="w-3 h-3" />
+              : <ChevronDown className="w-3 h-3" />
+            }
+          </button>
+          {openGroup === group.id && (
+            <div className="px-3 pb-2 pt-1 flex flex-wrap gap-1.5">
+              {group.vars.map(({ key, desc }) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={desc}
+                  onClick={() => onInsert(key)}
+                  className={cn(
+                    "font-mono px-1.5 py-0.5 rounded border text-[11px] transition-colors cursor-pointer",
+                    group.color
+                  )}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function TemplateEditor({
   fieldKey,
@@ -105,24 +224,32 @@ function TemplateEditor({
   onChange: (v: string) => void;
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
-  const meta = VARS_POR_TIPO[fieldKey];
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const currentText = value || DEFAULTS_TEMPLATE[fieldKey];
+
+  const insertAtCursor = (varStr: string) => {
+    const textarea = textareaRef.current;
+    const base = value || DEFAULTS_TEMPLATE[fieldKey];
+    if (!textarea) {
+      onChange(base + varStr);
+      return;
+    }
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const newVal = base.substring(0, start) + varStr + base.substring(end);
+    onChange(newVal);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + varStr.length, start + varStr.length);
+    });
+  };
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-wrap gap-1">
-          {meta.vars.map((v) => (
-            <code
-              key={v}
-              className="text-xs bg-muted px-1 py-0.5 rounded cursor-pointer hover:bg-primary/10 hover:text-primary transition-colors"
-              onClick={() => onChange((value || DEFAULTS_TEMPLATE[fieldKey]) + v)}
-              title={`Inserir ${v}`}
-            >
-              {v}
-            </code>
-          ))}
-        </div>
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-xs text-muted-foreground">
+          Clique em uma variável para inserir no cursor. Passe o mouse para ver a descrição.
+        </p>
         <Button
           type="button"
           variant="ghost"
@@ -134,21 +261,25 @@ function TemplateEditor({
           Visualizar
         </Button>
       </div>
+
+      <VarGroupPicker onInsert={insertAtCursor} />
+
       <Textarea
+        ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={DEFAULTS_TEMPLATE[fieldKey]}
-        rows={7}
+        rows={8}
         className="font-mono text-xs resize-y"
       />
       <p className="text-xs text-muted-foreground">
-        Deixe em branco para usar o template padrão. Clique nas variáveis acima para inserir no cursor.
+        Deixe em branco para usar o template padrão.
       </p>
 
       <MensagemDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        titulo={`Pré-visualização — ${meta.label}`}
+        titulo={`Pré-visualização — ${TEMPLATE_LABELS[fieldKey]}`}
         destinatario="João Silva"
         telefone="5511987654321"
         mensagem={previewTemplate(currentText)}
@@ -288,7 +419,7 @@ export default function Configuracoes() {
                     <FormControl>
                       <Input placeholder="Minha Empresa LTDA" {...field} data-testid="input-config-nome" />
                     </FormControl>
-                    <FormDescription>Será usado como remetente nas mensagens.</FormDescription>
+                    <FormDescription>Será usado como remetente nas mensagens ({"{empresa}"}).</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -401,7 +532,6 @@ export default function Configuracoes() {
                 <Info className="h-5 w-5 text-primary flex-shrink-0" />
                 <p>
                   Para configurar o envio real, você precisa de uma conta de desenvolvedor do Meta (Facebook) e acesso à WhatsApp Business API.
-                  As mensagens só serão enviadas se os clientes tiverem optado por recebê-las.
                 </p>
               </div>
             </CardContent>
@@ -411,18 +541,17 @@ export default function Configuracoes() {
             <CardHeader>
               <CardTitle>Templates de Mensagem</CardTitle>
               <CardDescription>
-                Personalize o texto de cada tipo de mensagem. Use variáveis entre chaves para inserir dados dinâmicos. Clique em "Visualizar" para conferir o resultado com dados de exemplo.
+                Personalize cada tipo de mensagem. Clique nas variáveis para inserir no cursor. Hover para ver a descrição.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="templatePreventiva">
                 <TabsList className="flex flex-wrap h-auto gap-1 mb-4">
                   {TEMPLATE_KEYS.map((key) => {
-                    const meta = VARS_POR_TIPO[key];
                     const hasCustom = !!form.watch(key);
                     return (
                       <TabsTrigger key={key} value={key} className="gap-1.5 text-xs">
-                        {meta.label}
+                        {TEMPLATE_LABELS[key]}
                         {hasCustom && (
                           <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" title="Customizado" />
                         )}
@@ -435,8 +564,8 @@ export default function Configuracoes() {
                   <TabsContent key={key} value={key}>
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Badge variant="secondary" className={VARS_POR_TIPO[key].cor}>
-                          {VARS_POR_TIPO[key].label}
+                        <Badge variant="secondary" className={TEMPLATE_COLORS[key]}>
+                          {TEMPLATE_LABELS[key]}
                         </Badge>
                         {form.watch(key) && (
                           <Button

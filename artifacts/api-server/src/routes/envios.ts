@@ -97,16 +97,13 @@ router.post("/envios/fatura/:faturaId", async (req, res): Promise<void> => {
   const diasParaVencer = diffMs <= 0 ? Math.floor(-diffMs / (1000 * 60 * 60 * 24)) : null;
 
   const tipo = determinaTipoMensagem(diasAtraso, diasParaVencer) ?? "atraso_curto";
-  const valor = parseFloat(fatura.valor);
-  const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
-  const descricao = fatura.descricao ?? "Fatura";
 
   let mensagem = "";
-  if (tipo === "preventiva") mensagem = mensagemPreventiva(cliente.nome, valor, vencimento, link, descricao, nomeEmpresa);
-  else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(cliente.nome, valor, link, descricao, nomeEmpresa);
-  else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
-  else if (tipo === "negociacao") mensagem = mensagemNegociacao(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
-  else if (tipo === "formal") mensagem = mensagemFormal(cliente.nome, valor, diasAtraso, descricao, nomeEmpresa);
+  if (tipo === "preventiva") mensagem = mensagemPreventiva(fatura, cliente, nomeEmpresa, diasParaVencer, config?.templatePreventiva);
+  else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(fatura, cliente, nomeEmpresa, config?.templateDiaVencimento);
+  else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateAtrasoCurto);
+  else if (tipo === "negociacao") mensagem = mensagemNegociacao(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateNegociacao);
+  else if (tipo === "formal") mensagem = mensagemFormal(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateFormal);
 
   const statusEnvio = await enviarMensagemWhatsApp(cliente.telefone, mensagem, {
     whatsappToken: config?.whatsappToken,
