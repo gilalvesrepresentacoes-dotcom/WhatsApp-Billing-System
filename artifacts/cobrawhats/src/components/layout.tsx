@@ -11,6 +11,7 @@ import {
   Bell
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useGetDashboardStats } from "@workspace/api-client-react";
 
 interface LayoutProps {
   children: ReactNode;
@@ -26,7 +27,9 @@ const navItems = [
 ];
 
 export function Layout({ children }: LayoutProps) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
+  const { data: stats } = useGetDashboardStats();
+  const atrasadas = stats?.faturasAtrasadas ?? 0;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -76,8 +79,18 @@ export function Layout({ children }: LayoutProps) {
             {navItems.find(i => i.href === location)?.label || "CobraWhats"}
           </h1>
           <div className="flex items-center gap-4">
-            <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors">
-              <Bell className="w-5 h-5" />
+            <button
+              onClick={() => navigate("/faturas?status=atrasado")}
+              className="relative p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors"
+              title={atrasadas > 0 ? `${atrasadas} fatura${atrasadas > 1 ? "s" : ""} atrasada${atrasadas > 1 ? "s" : ""}` : "Nenhuma fatura atrasada"}
+              data-testid="button-bell-notification"
+            >
+              <Bell className={cn("w-5 h-5", atrasadas > 0 && "text-destructive")} />
+              {atrasadas > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 leading-none">
+                  {atrasadas > 99 ? "99+" : atrasadas}
+                </span>
+              )}
             </button>
             <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-medium text-sm">
               CW
