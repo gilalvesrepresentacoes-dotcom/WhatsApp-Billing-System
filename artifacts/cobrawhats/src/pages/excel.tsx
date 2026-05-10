@@ -66,7 +66,22 @@ export default function ExcelImport() {
       }
 
       // Read with SheetJS — handles both .xls and .xlsx transparently
-      const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array" });
+      // cellDates:true makes SheetJS parse date serials into JS Date objects (type 'd')
+      const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array", cellDates: true });
+
+      // Normalise every date cell to dd/mm/yyyy format so the backend always
+      // receives consistent, unambiguous date strings regardless of the
+      // original locale or number-format stored in the source file.
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        for (const addr of Object.keys(sheet)) {
+          if (addr.startsWith("!")) continue;
+          const cell = sheet[addr] as XLSX.CellObject;
+          if (cell.t === "d" || (cell.t === "n" && cell.z && XLSX.SSF.is_date(String(cell.z)))) {
+            cell.z = "dd/mm/yyyy";
+          }
+        }
+      }
 
       // Always re-write as .xlsx so the backend receives a consistent format
       const xlsxBase64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" }) as string;
