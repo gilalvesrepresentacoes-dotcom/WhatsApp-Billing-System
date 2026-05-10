@@ -117,6 +117,7 @@ export default function Faturas() {
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -149,6 +150,15 @@ export default function Faturas() {
     if (status !== A_VENCER_TAB) return faturas;
     return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   }, [faturas, status]);
+
+  // Client-side column filters applied on top of the server-filtered + sorted list
+  const filteredFaturas = useMemo(() => {
+    let list = displayFaturas ?? [];
+    if (colFilters.cliente) list = list.filter(f => f.clienteNome.toLowerCase().includes(colFilters.cliente.toLowerCase()));
+    if (colFilters.pedido) list = list.filter(f => (f.numeroPedido ?? "").toLowerCase().includes(colFilters.pedido.toLowerCase()));
+    if (colFilters.referente) list = list.filter(f => (f.descricao ?? "").toLowerCase().includes(colFilters.referente.toLowerCase()));
+    return list;
+  }, [displayFaturas, colFilters]);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -518,29 +528,20 @@ export default function Faturas() {
           </div>
         </CardHeader>
 
-        {/* Summary totals bar */}
+        {/* Summary totals bar — single-line, PedidoOK style */}
         {!isLoading && displayFaturas && (
-          <div className="px-6 py-3 border-t bg-muted/30 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Faturas</span>
-              <span className="text-lg font-semibold">{totals.count}</span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Total geral</span>
-              <span className="text-lg font-semibold">{formatCurrency(totals.total)}</span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Em aberto</span>
-              <span className="text-lg font-semibold text-amber-600 dark:text-amber-400">
-                {formatCurrency(totals.pendente + totals.atrasado)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Recebido</span>
-              <span className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                {formatCurrency(totals.pago)}
-              </span>
-            </div>
+          <div className="px-4 py-2 border-t bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span className="font-semibold text-foreground">{filteredFaturas.length} cobranças encontradas</span>
+            <span className="text-muted-foreground">|</span>
+            <span>A vencer <span className="font-semibold text-amber-600 dark:text-amber-400">{formatCurrency(totals.pendente)}</span></span>
+            <span className="text-muted-foreground">|</span>
+            <span>Vencido <span className="font-semibold text-destructive">{formatCurrency(totals.atrasado)}</span></span>
+            <span className="text-muted-foreground">|</span>
+            <span>Em aberto <span className="font-semibold text-orange-600 dark:text-orange-400">{formatCurrency(totals.pendente + totals.atrasado)}</span></span>
+            <span className="text-muted-foreground">|</span>
+            <span>Pago <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(totals.pago)}</span></span>
+            <span className="text-muted-foreground">|</span>
+            <span>Total <span className="font-semibold">{formatCurrency(totals.total)}</span></span>
           </div>
         )}
 
@@ -571,12 +572,13 @@ export default function Faturas() {
           </div>
         )}
 
-        <CardContent>
-          <div className="rounded-md border">
-            <Table>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table className="text-xs min-w-[1200px]">
               <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">
+                {/* Column names row */}
+                <TableRow className="bg-muted/60 hover:bg-muted/60">
+                  <TableHead className="w-8 px-2">
                     <Checkbox
                       checked={allUnpaidSelected}
                       onCheckedChange={toggleSelectAll}
@@ -584,39 +586,84 @@ export default function Faturas() {
                       data-testid="checkbox-select-all"
                     />
                   </TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
+                  <TableHead className="px-2 w-20 text-xs font-semibold">Emissão</TableHead>
+                  <TableHead className="px-2 min-w-[160px] text-xs font-semibold">Cliente</TableHead>
+                  <TableHead className="px-2 w-20 text-xs font-semibold">Pedido</TableHead>
+                  <TableHead className="px-2 w-24 text-xs font-semibold">Vencimento</TableHead>
+                  <TableHead className="px-2 w-24 text-xs font-semibold">Valor R$</TableHead>
+                  <TableHead className="px-2 w-24 text-xs font-semibold">Data Pag.</TableHead>
+                  <TableHead className="px-2 w-24 text-xs font-semibold">Pago R$</TableHead>
+                  <TableHead className="px-2 w-24 text-xs font-semibold">Status</TableHead>
+                  <TableHead className="px-2 w-20 text-xs font-semibold">Forma Pag.</TableHead>
+                  <TableHead className="px-2 min-w-[160px] text-xs font-semibold">Referente</TableHead>
+                  <TableHead className="px-2 w-20 text-xs font-semibold">Carteira</TableHead>
+                  <TableHead className="px-2 min-w-[120px] text-xs font-semibold">Representada</TableHead>
+                  <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
+                </TableRow>
+                {/* Per-column filter inputs row */}
+                <TableRow className="bg-background hover:bg-background border-b">
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2 py-1">
+                    <Input
+                      placeholder="Filtrar cliente…"
+                      value={colFilters.cliente}
+                      onChange={e => setColFilters(p => ({ ...p, cliente: e.target.value }))}
+                      className="h-6 text-xs px-1.5 border-muted"
+                    />
+                  </TableHead>
+                  <TableHead className="px-2 py-1">
+                    <Input
+                      placeholder="Pedido…"
+                      value={colFilters.pedido}
+                      onChange={e => setColFilters(p => ({ ...p, pedido: e.target.value }))}
+                      className="h-6 text-xs px-1.5 border-muted"
+                    />
+                  </TableHead>
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2 py-1">
+                    <Input
+                      placeholder="Referente…"
+                      value={colFilters.referente}
+                      onChange={e => setColFilters(p => ({ ...p, referente: e.target.value }))}
+                      className="h-6 text-xs px-1.5 border-muted"
+                    />
+                  </TableHead>
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
+                  <TableHead className="px-2" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell><Skeleton className="h-4 w-4" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[60px]" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-[120px] ml-auto" /></TableCell>
+                      {Array.from({ length: 14 }).map((_, j) => (
+                        <TableCell key={j} className="px-2 py-1.5"><Skeleton className="h-3 w-full" /></TableCell>
+                      ))}
                     </TableRow>
                   ))
-                ) : displayFaturas && displayFaturas.length > 0 ? (
-                  displayFaturas.map((fatura, i) => {
+                ) : filteredFaturas.length > 0 ? (
+                  filteredFaturas.map((fatura) => {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
+                    const isAtrasado = fatura.status === "atrasado";
                     return (
                       <TableRow
                         key={fatura.id}
                         className={cn(
-                          "animate-in fade-in slide-in-from-bottom-2",
-                          isSelected && "bg-primary/5"
+                          "h-9 hover:bg-muted/40",
+                          isSelected && "bg-primary/8",
+                          isAtrasado && !isSelected && "bg-destructive/3"
                         )}
-                        style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
                       >
-                        <TableCell>
+                        {/* Checkbox */}
+                        <TableCell className="px-2 py-1">
                           {!isPago ? (
                             <Checkbox
                               checked={isSelected}
@@ -624,42 +671,94 @@ export default function Faturas() {
                               aria-label={`Selecionar fatura ${fatura.id}`}
                               data-testid={`checkbox-fatura-${fatura.id}`}
                             />
-                          ) : (
-                            <div className="w-4" />
-                          )}
+                          ) : <div className="w-4" />}
                         </TableCell>
-                        <TableCell className="font-medium">
-                          <div className="flex flex-col">
-                            <span data-testid={`text-fatura-cliente-${fatura.id}`}>{fatura.clienteNome}</span>
-                            <span className="text-xs text-muted-foreground">{fatura.clienteTelefone}</span>
-                          </div>
+
+                        {/* Emissão */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap">
+                          {fatura.emissao ? formatDate(fatura.emissao) : "—"}
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span>{formatDate(fatura.vencimento)}</span>
-                            {fatura.status === 'atrasado' && fatura.diasAtraso > 0 && (
-                              <span className="text-xs text-destructive">{fatura.diasAtraso} dias de atraso</span>
+
+                        {/* Cliente */}
+                        <TableCell className="px-2 py-1">
+                          <span className="font-medium block truncate max-w-[180px]" data-testid={`text-fatura-cliente-${fatura.id}`}>
+                            {fatura.clienteNome}
+                          </span>
+                          <span className="text-muted-foreground text-[11px]">{fatura.clienteTelefone}</span>
+                        </TableCell>
+
+                        {/* Pedido */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap">
+                          {fatura.numeroPedido ?? "—"}
+                        </TableCell>
+
+                        {/* Vencimento */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap">
+                          <div>
+                            {formatDate(fatura.vencimento)}
+                            {isAtrasado && fatura.diasAtraso > 0 && (
+                              <div className="text-[10px] text-destructive leading-tight">({fatura.diasAtraso} dias)</div>
                             )}
-                            {status === A_VENCER_TAB && fatura.status === 'pendente' && (
+                            {status === A_VENCER_TAB && !isAtrasado && (
                               <BadgeVencer vencimento={fatura.vencimento} />
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="font-semibold">{formatCurrency(fatura.valor)}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={fatura.status === 'pago' ? 'default' : 'secondary'}
-                            className={cn(
-                              fatura.status === 'pendente' && "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-500",
-                              fatura.status === 'atrasado' && "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                            )}
-                            data-testid={`status-fatura-${fatura.id}`}
-                          >
-                            {fatura.status.toUpperCase()}
-                          </Badge>
+
+                        {/* Valor R$ */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap font-semibold tabular-nums">
+                          {formatCurrency(fatura.valor)}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end items-center gap-1 flex-wrap">
+
+                        {/* Data Pag. */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap text-muted-foreground">
+                          {fatura.dataPagamento ? formatDate(fatura.dataPagamento.split("T")[0]) : "—"}
+                        </TableCell>
+
+                        {/* Pago R$ */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap tabular-nums">
+                          {fatura.pagoR != null ? formatCurrency(fatura.pagoR) : "—"}
+                        </TableCell>
+
+                        {/* Status — texto colorido */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap" data-testid={`status-fatura-${fatura.id}`}>
+                          <span className={cn(
+                            "font-semibold",
+                            fatura.status === "atrasado" && "text-destructive",
+                            fatura.status === "pendente" && "text-amber-600 dark:text-amber-400",
+                            fatura.status === "pago" && "text-emerald-600 dark:text-emerald-400",
+                          )}>
+                            {fatura.status === "atrasado" ? "Vencido" : fatura.status === "pendente" ? "A Vencer" : "Pago"}
+                          </span>
+                        </TableCell>
+
+                        {/* Forma Pag. */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap">
+                          {fatura.formaPagamento ?? "—"}
+                        </TableCell>
+
+                        {/* Referente */}
+                        <TableCell className="px-2 py-1">
+                          <span className="block truncate max-w-[200px]" title={fatura.descricao ?? ""}>
+                            {fatura.descricao ?? "—"}
+                          </span>
+                        </TableCell>
+
+                        {/* Carteira CNAB */}
+                        <TableCell className="px-2 py-1 whitespace-nowrap">
+                          {fatura.carteiraCnab ?? "—"}
+                        </TableCell>
+
+                        {/* Representada */}
+                        <TableCell className="px-2 py-1">
+                          <span className="block truncate max-w-[140px]" title={fatura.representada ?? ""}>
+                            {fatura.representada ?? "—"}
+                          </span>
+                        </TableCell>
+
+                        {/* Ações */}
+                        <TableCell className="px-2 py-1 text-right">
+                          <div className="flex justify-end items-center gap-1">
                             <MensagemButtons
                               mensagem={gerarMensagemParaFatura(fatura).mensagem}
                               destinatario={fatura.clienteNome}
@@ -676,8 +775,9 @@ export default function Faturas() {
                                 disabled={pagarFatura.isPending}
                                 data-testid={`button-pagar-${fatura.id}`}
                                 title="Marcar como Pago"
+                                className="h-7 w-7 p-0"
                               >
-                                <Check className="h-4 w-4 text-green-600" />
+                                <Check className="h-3.5 w-3.5 text-green-600" />
                               </Button>
                             )}
                             <Button
@@ -687,8 +787,9 @@ export default function Faturas() {
                               disabled={enviarMensagem.isPending}
                               data-testid={`button-zap-${fatura.id}`}
                               title="Enviar WhatsApp"
+                              className="h-7 w-7 p-0"
                             >
-                              <MessageSquare className="h-4 w-4" />
+                              <MessageSquare className="h-3.5 w-3.5" />
                             </Button>
                             <Button
                               variant="ghost"
@@ -697,9 +798,9 @@ export default function Faturas() {
                               disabled={deleteFatura.isPending}
                               data-testid={`button-delete-fatura-${fatura.id}`}
                               title="Excluir fatura"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
                         </TableCell>
@@ -708,9 +809,9 @@ export default function Faturas() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
-                      <div className="flex flex-col items-center justify-center text-muted-foreground">
-                        <AlertTriangle className="h-8 w-8 mb-2 opacity-20" />
+                    <TableCell colSpan={14} className="h-24 text-center text-sm text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <AlertTriangle className="h-7 w-7 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>
                       </div>
                     </TableCell>
