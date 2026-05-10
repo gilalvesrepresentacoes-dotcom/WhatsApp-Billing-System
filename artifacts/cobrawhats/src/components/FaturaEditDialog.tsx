@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useUpdateFatura, Fatura } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +19,7 @@ interface FaturaEditDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function p(v: string): number {
+function pNum(v: string): number {
   const n = parseFloat(v.replace(",", "."));
   return isNaN(n) ? 0 : n;
 }
@@ -36,6 +36,64 @@ function parseNum(v: string): number | undefined {
 
 function fmt2(v: number): string {
   return v.toFixed(2);
+}
+
+function toBRL(dot: string): string {
+  if (!dot && dot !== "0") return "";
+  const n = parseFloat(dot.replace(",", "."));
+  if (isNaN(n)) return dot;
+  return n.toFixed(2).replace(".", ",");
+}
+
+function fromBRL(display: string): string {
+  const n = parseFloat(display.replace(",", "."));
+  return isNaN(n) ? "" : String(n);
+}
+
+function BRLInput({
+  value,
+  onChange,
+  className,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+  placeholder?: string;
+}) {
+  const isFocused = useRef(false);
+  const [display, setDisplay] = useState(() => toBRL(value));
+
+  useEffect(() => {
+    if (!isFocused.current) {
+      setDisplay(toBRL(value));
+    }
+  }, [value]);
+
+  return (
+    <Input
+      value={display}
+      placeholder={placeholder ?? "0,00"}
+      className={cn("h-7 text-xs px-2 w-full", className)}
+      onFocus={() => {
+        isFocused.current = true;
+      }}
+      onBlur={() => {
+        isFocused.current = false;
+        const n = parseFloat(display.replace(",", "."));
+        const formatted = isNaN(n) ? "" : n.toFixed(2).replace(".", ",");
+        setDisplay(formatted);
+        onChange(isNaN(n) ? "" : String(n));
+      }}
+      onChange={(e) => {
+        let raw = e.target.value.replace(/[^0-9,]/g, "");
+        const parts = raw.split(",");
+        if (parts.length > 2) raw = parts[0] + "," + parts.slice(1).join("");
+        setDisplay(raw);
+        onChange(fromBRL(raw));
+      }}
+    />
+  );
 }
 
 export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialogProps) {
@@ -68,12 +126,12 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const [pagoRManual, setPagoRManual] = useState(false);
 
   const calcTotal = useCallback((f: typeof form): string => {
-    const val = p(f.valor);
-    const desc = p(f.descontoR);
-    const abat = p(f.abatimentoR);
-    const multa = p(f.multaR);
-    const juros = p(f.jurosR);
-    const acres = p(f.acrescimoR);
+    const val = pNum(f.valor);
+    const desc = pNum(f.descontoR);
+    const abat = pNum(f.abatimentoR);
+    const multa = pNum(f.multaR);
+    const juros = pNum(f.jurosR);
+    const acres = pNum(f.acrescimoR);
     return fmt2(Math.max(0, val - desc - abat + multa + juros + acres));
   }, []);
 
@@ -109,8 +167,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
 
   const setMultaPercent = (pct: string) => {
     setForm(prev => {
-      const val = p(prev.valor);
-      const multaR = pct && val ? fmt2(val * p(pct) / 100) : prev.multaR;
+      const val = pNum(prev.valor);
+      const multaR = pct && val ? fmt2(val * pNum(pct) / 100) : prev.multaR;
       const next = { ...prev, multaPercent: pct, multaR };
       if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
       return next;
@@ -127,8 +185,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
 
   const setJurosMensalPercent = (pct: string) => {
     setForm(prev => {
-      const val = p(prev.valor);
-      const jurosR = pct && val ? fmt2(val * p(pct) / 100) : prev.jurosR;
+      const val = pNum(prev.valor);
+      const jurosR = pct && val ? fmt2(val * pNum(pct) / 100) : prev.jurosR;
       const next = { ...prev, jurosMensalPercent: pct, jurosR };
       if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
       return next;
@@ -274,12 +332,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Valor do documento *</Label>
                 <div className="flex items-center gap-1">
-                  <span className="text-xs text-muted-foreground">R$</span>
-                  <Input
-                    value={form.valor}
-                    onChange={(e) => makeAutoCalcSetter("valor")(e.target.value)}
-                    className="h-7 text-xs px-2"
-                  />
+                  <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                  <BRLInput value={form.valor} onChange={makeAutoCalcSetter("valor")} />
                 </div>
               </div>
             </div>
@@ -292,22 +346,14 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   <Label className="text-[11px] text-muted-foreground">(-) Desconto</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
-                    <Input
-                      value={form.descontoR}
-                      onChange={(e) => makeAutoCalcSetter("descontoR")(e.target.value)}
-                      className="h-7 text-xs px-2 w-full"
-                    />
+                    <BRLInput value={form.descontoR} onChange={makeAutoCalcSetter("descontoR")} />
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground">(-) Abatimento</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
-                    <Input
-                      value={form.abatimentoR}
-                      onChange={(e) => makeAutoCalcSetter("abatimentoR")(e.target.value)}
-                      className="h-7 text-xs px-2 w-full"
-                    />
+                    <BRLInput value={form.abatimentoR} onChange={makeAutoCalcSetter("abatimentoR")} />
                   </div>
                 </div>
               </div>
@@ -317,37 +363,29 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground">(+) Multa</Label>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-muted-foreground">%</span>
+                    <span className="text-xs text-muted-foreground shrink-0">%</span>
                     <Input
                       value={form.multaPercent}
                       onChange={(e) => setMultaPercent(e.target.value)}
                       className="h-7 text-xs px-2 w-20"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground">R$</span>
-                    <Input
-                      value={form.multaR}
-                      onChange={(e) => setMultaR(e.target.value)}
-                      className="h-7 text-xs px-2 flex-1"
-                    />
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <BRLInput value={form.multaR} onChange={setMultaR} />
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground">(+) Juros Mensal</Label>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-muted-foreground">%</span>
+                    <span className="text-xs text-muted-foreground shrink-0">%</span>
                     <Input
                       value={form.jurosMensalPercent}
                       onChange={(e) => setJurosMensalPercent(e.target.value)}
                       className="h-7 text-xs px-2 w-20"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground">R$</span>
-                    <Input
-                      value={form.jurosR}
-                      onChange={(e) => setJurosR(e.target.value)}
-                      className="h-7 text-xs px-2 flex-1"
-                    />
+                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <BRLInput value={form.jurosR} onChange={setJurosR} />
                   </div>
                 </div>
               </div>
@@ -358,11 +396,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   <Label className="text-[11px] text-muted-foreground">(+) Acréscimo</Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
-                    <Input
-                      value={form.acrescimoR}
-                      onChange={(e) => makeAutoCalcSetter("acrescimoR")(e.target.value)}
-                      className="h-7 text-xs px-2 w-full"
-                    />
+                    <BRLInput value={form.acrescimoR} onChange={makeAutoCalcSetter("acrescimoR")} />
                   </div>
                 </div>
 
@@ -374,7 +408,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                       <button
                         type="button"
                         onClick={recalcular}
-                        title={`Recalcular (calculado: R$ ${valorCalc})`}
+                        title={`Recalcular (calculado: R$ ${toBRL(valorCalc)})`}
                         className="ml-1 text-amber-500 hover:text-amber-600"
                       >
                         <RotateCcw className="h-3 w-3" />
@@ -383,21 +417,21 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </Label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
-                    <Input
+                    <BRLInput
                       value={form.pagoR}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         setPagoRManual(true);
-                        set("pagoR")(e.target.value);
+                        set("pagoR")(v);
                       }}
                       className={cn(
-                        "h-7 text-xs px-2 w-full font-medium",
+                        "font-medium",
                         !isOverridden && "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
                       )}
                     />
                   </div>
                   {isOverridden && (
                     <span className="text-[10px] text-amber-500">
-                      calculado: R$ {valorCalc}
+                      calculado: R$ {toBRL(valorCalc)}
                     </span>
                   )}
                 </div>
