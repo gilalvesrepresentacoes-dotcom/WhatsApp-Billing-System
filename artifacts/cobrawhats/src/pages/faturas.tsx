@@ -582,7 +582,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0">
-          <div className="overflow-auto" style={{ height: '413px' }}>
+          <div className="overflow-auto" style={{ height: '405px' }}>
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
@@ -610,37 +610,37 @@ export default function Faturas() {
                   <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
                 </TableRow>
                 {/* Per-column filter inputs row */}
-                <TableRow className="bg-background hover:bg-background border-b sticky top-[40px] z-10">
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2 py-1">
+                <TableRow className="bg-background hover:bg-background border-b sticky top-[36px] z-10 h-7">
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0">
                     <Input
                       placeholder="Filtrar cliente…"
                       value={colFilters.cliente}
                       onChange={e => setColFilters(p => ({ ...p, cliente: e.target.value }))}
-                      className="h-6 text-xs px-1.5 border-muted"
+                      className="h-5 text-xs px-1.5 border-muted"
                     />
                   </TableHead>
-                  <TableHead className="px-2 py-1">
+                  <TableHead className="px-2 py-0">
                     <Input
                       placeholder="Pedido…"
                       value={colFilters.pedido}
                       onChange={e => setColFilters(p => ({ ...p, pedido: e.target.value }))}
-                      className="h-6 text-xs px-1.5 border-muted"
+                      className="h-5 text-xs px-1.5 border-muted"
                     />
                   </TableHead>
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2 py-1">
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0" />
+                  <TableHead className="px-2 py-0">
                     <Input
                       placeholder="Referente…"
                       value={colFilters.referente}
                       onChange={e => setColFilters(p => ({ ...p, referente: e.target.value }))}
-                      className="h-6 text-xs px-1.5 border-muted"
+                      className="h-5 text-xs px-1.5 border-muted"
                     />
                   </TableHead>
                   <TableHead className="px-2" />
