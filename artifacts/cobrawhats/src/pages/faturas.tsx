@@ -122,7 +122,7 @@ export default function Faturas() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 9;
+  const PAGE_SIZE = 15;
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
