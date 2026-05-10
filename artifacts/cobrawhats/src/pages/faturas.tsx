@@ -482,6 +482,7 @@ export default function Faturas() {
                 value={dataInicio}
                 onChange={(e) => setDataInicio(e.target.value)}
                 className="h-7 w-32 text-xs"
+                lang="pt-BR"
                 data-testid="input-data-inicio"
               />
               <span className="text-muted-foreground text-xs">até</span>
@@ -490,6 +491,7 @@ export default function Faturas() {
                 value={dataFim}
                 onChange={(e) => setDataFim(e.target.value)}
                 className="h-7 w-32 text-xs"
+                lang="pt-BR"
                 data-testid="input-data-fim"
               />
               {hasDateFilter && (
