@@ -455,9 +455,10 @@ export default function Faturas() {
       </div>
 
       <Card className="overflow-hidden">
-        <CardHeader className="pb-2 space-y-2 flex-shrink-0">
-          <div className="flex flex-col sm:flex-row justify-between gap-2">
-            <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)} className="w-full sm:w-auto">
+        <CardHeader className="py-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Tabs */}
+            <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)}>
               <TabsList className="h-8">
                 <TabsTrigger value={ListFaturasStatus.todos} data-testid="tab-todos" className="text-xs px-3 h-7">Todas</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.pendente} data-testid="tab-pendentes" className="text-xs px-3 h-7">Pendentes</TabsTrigger>
@@ -466,7 +467,62 @@ export default function Faturas() {
                 <TabsTrigger value={ListFaturasStatus.pago} data-testid="tab-pagas" className="text-xs px-3 h-7">Pagas</TabsTrigger>
               </TabsList>
             </Tabs>
-            <div className="relative w-full sm:w-64">
+
+            {/* Divider */}
+            <div className="h-6 w-px bg-border shrink-0" />
+
+            {/* Date range */}
+            <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+              <CalendarRange className="h-3.5 w-3.5" />
+              <span>Vencimento:</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Input
+                type="date"
+                value={dataInicio}
+                onChange={(e) => setDataInicio(e.target.value)}
+                className="h-7 w-32 text-xs"
+                data-testid="input-data-inicio"
+              />
+              <span className="text-muted-foreground text-xs">até</span>
+              <Input
+                type="date"
+                value={dataFim}
+                onChange={(e) => setDataFim(e.target.value)}
+                className="h-7 w-32 text-xs"
+                data-testid="input-data-fim"
+              />
+              {hasDateFilter && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearDateFilter}
+                  className="h-7 px-1.5 text-muted-foreground hover:text-foreground"
+                  data-testid="button-limpar-filtro-data"
+                  title="Limpar filtro de data"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+
+            {/* Presets */}
+            <div className="flex gap-1">
+              {presets.map((p) => (
+                <Button key={p.label} variant="outline" size="sm" onClick={p.apply} className="h-6 px-2 text-xs">
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+
+            {hasDateFilter && (
+              <Badge variant="secondary" className="text-xs shrink-0 bg-primary/10 text-primary border-primary/20">
+                Filtro ativo
+              </Badge>
+            )}
+
+            {/* Search — pushed to the right */}
+            <div className="relative ml-auto w-52">
               <Search className="absolute left-2 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 type="search"
@@ -477,63 +533,6 @@ export default function Faturas() {
                 data-testid="input-search-faturas"
               />
             </div>
-          </div>
-
-          {/* Date range filter */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 border-t pt-1.5">
-            <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-              <CalendarRange className="h-3.5 w-3.5" />
-              <span>Vencimento:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 flex-1">
-              <div className="flex items-center gap-1">
-                <Input
-                  type="date"
-                  value={dataInicio}
-                  onChange={(e) => setDataInicio(e.target.value)}
-                  className="h-7 w-32 text-xs"
-                  data-testid="input-data-inicio"
-                />
-                <span className="text-muted-foreground text-xs">até</span>
-                <Input
-                  type="date"
-                  value={dataFim}
-                  onChange={(e) => setDataFim(e.target.value)}
-                  className="h-7 w-32 text-xs"
-                  data-testid="input-data-fim"
-                />
-                {hasDateFilter && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearDateFilter}
-                    className="h-7 px-1.5 text-muted-foreground hover:text-foreground"
-                    data-testid="button-limpar-filtro-data"
-                    title="Limpar filtro de data"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {presets.map((p) => (
-                  <Button
-                    key={p.label}
-                    variant="outline"
-                    size="sm"
-                    onClick={p.apply}
-                    className="h-6 px-2 text-xs"
-                  >
-                    {p.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            {hasDateFilter && (
-              <Badge variant="secondary" className="text-xs shrink-0 bg-primary/10 text-primary border-primary/20">
-                Filtro ativo
-              </Badge>
-            )}
           </div>
         </CardHeader>
 
