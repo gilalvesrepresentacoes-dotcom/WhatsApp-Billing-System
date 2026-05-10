@@ -498,6 +498,12 @@ components:
           type: ["string", "null"]
         cep:
           type: ["string", "null"]
+        pontoReferencia:
+          type: ["string", "null"]
+        latitude:
+          type: ["string", "null"]
+        longitude:
+          type: ["string", "null"]
         consentimento:
           type: boolean
         createdAt:
@@ -529,6 +535,12 @@ components:
           type: string
         cep:
           type: string
+        pontoReferencia:
+          type: string
+        latitude:
+          type: string
+        longitude:
+          type: string
         consentimento:
           type: boolean
 
@@ -554,6 +566,12 @@ components:
         estado:
           type: string
         cep:
+          type: string
+        pontoReferencia:
+          type: string
+        latitude:
+          type: string
+        longitude:
           type: string
         consentimento:
           type: boolean
@@ -597,10 +615,32 @@ components:
           type: ["string", "null"]
         observacao:
           type: ["string", "null"]
+        pagoR:
+          type: ["number", "null"]
+        descontoR:
+          type: ["number", "null"]
+        abatimentoR:
+          type: ["number", "null"]
         multaR:
+          type: ["number", "null"]
+        multaPercent:
           type: ["number", "null"]
         jurosR:
           type: ["number", "null"]
+        jurosMensalPercent:
+          type: ["number", "null"]
+        acrescimoR:
+          type: ["number", "null"]
+        formaPagamento:
+          type: ["string", "null"]
+        categoria:
+          type: ["string", "null"]
+        emissaoPedido:
+          type: ["string", "null"]
+        representada:
+          type: ["string", "null"]
+        carteiraCnab:
+          type: ["string", "null"]
         createdAt:
           type: string
 

@@ -14,15 +14,20 @@ function limparTelefone(telefone: string): string {
   return numeros;
 }
 
-function converterFloat(valor: unknown): number {
-  if (valor == null) return 0;
+function converterFloat(valor: unknown): number | null {
+  if (valor == null || valor === "") return null;
   if (typeof valor === "number") return valor;
   if (typeof valor === "string") {
     const clean = valor.replace(/R\$\s*/g, "").replace(/\./g, "").replace(",", ".").trim();
     const parsed = parseFloat(clean);
-    return isNaN(parsed) ? 0 : parsed;
+    return isNaN(parsed) ? null : parsed;
   }
-  return 0;
+  return null;
+}
+
+function converterFloatStr(valor: unknown): string | null {
+  const n = converterFloat(valor);
+  return n == null ? null : String(n);
 }
 
 function parseData(valor: unknown): string | null {
@@ -34,7 +39,6 @@ function parseData(valor: unknown): string | null {
     return null;
   }
   if (typeof valor === "number") {
-    // Excel serial date
     const d = new Date(Math.round((valor - 25569) * 86400 * 1000));
     return d.toISOString().split("T")[0];
   }
@@ -92,9 +96,26 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
           continue;
         }
 
-        const valor = converterFloat(row["Valor R$"] ?? row["Valor"]);
+        const valor = converterFloat(row["Valor R$"] ?? row["Valor"]) ?? 0;
 
-        // Find or create cliente
+        // Build client payload with all address + geo fields
+        const clientePayload = {
+          nome,
+          telefone,
+          cnpj: str(row["CNPJ cliente"]),
+          logradouro: str(row["Logradouro"]),
+          numero: str(row["Número"]),
+          complemento: str(row["Complemento"]),
+          bairro: str(row["Bairro"]),
+          cidade: str(row["Cidade"]),
+          estado: str(row["Estado"]),
+          cep: str(row["CEP"]),
+          pontoReferencia: str(row["Ponto de referência"] ?? row["Ponto de referencia"]),
+          latitude: str(row["Latitude"]),
+          longitude: str(row["Longitude"]),
+        };
+
+        // Find or create/update cliente
         let clienteId: number;
 
         if (codigoExterno) {
@@ -104,40 +125,50 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
             .where(eq(clientesTable.codigoExterno, codigoExterno));
 
           if (existing.length > 0) {
+            // Update existing client with latest data from the spreadsheet
+            await db
+              .update(clientesTable)
+              .set(clientePayload)
+              .where(eq(clientesTable.codigoExterno, codigoExterno));
             clienteId = existing[0].id;
           } else {
             const [c] = await db.insert(clientesTable).values({
               codigoExterno,
-              nome,
-              telefone,
-              cnpj: str(row["CNPJ cliente"]),
-              logradouro: str(row["Logradouro"]),
-              numero: str(row["Número"]),
-              bairro: str(row["Bairro"]),
-              cidade: str(row["Cidade"]),
-              estado: str(row["Estado"]),
-              cep: str(row["CEP"]),
+              ...clientePayload,
               consentimento: true,
             }).returning();
             clienteId = c.id;
           }
         } else {
-          const [c] = await db.insert(clientesTable).values({
-            nome,
-            telefone,
-            cnpj: str(row["CNPJ cliente"]),
-            cidade: str(row["Cidade"]),
-            consentimento: true,
-          }).returning();
-          clienteId = c.id;
+          // No external code — match by name + phone
+          const existing = await db
+            .select()
+            .from(clientesTable)
+            .where(eq(clientesTable.telefone, telefone));
+
+          if (existing.length > 0) {
+            await db
+              .update(clientesTable)
+              .set(clientePayload)
+              .where(eq(clientesTable.id, existing[0].id));
+            clienteId = existing[0].id;
+          } else {
+            const [c] = await db.insert(clientesTable).values({
+              ...clientePayload,
+              consentimento: true,
+            }).returning();
+            clienteId = c.id;
+          }
         }
 
         const emissao = parseData(row["Emissão"] ?? row["Emissao"]);
         const hoje = new Date();
         hoje.setHours(0, 0, 0, 0);
         const venc = new Date(vencimento + "T00:00:00");
-        const dataPagamento = parseData(row["Data pagamento"]);
-        const status = dataPagamento ? "pago" : venc.getTime() < hoje.getTime() ? "atrasado" : "pendente";
+        const dataPagamentoStr = parseData(row["Data pagamento"]);
+        const status = dataPagamentoStr ? "pago" : venc.getTime() < hoje.getTime() ? "atrasado" : "pendente";
+
+        const emissaoPedido = parseData(row["Emissão do pedido"] ?? row["Emissao do pedido"]);
 
         await db.insert(faturasTable).values({
           clienteId,
@@ -146,13 +177,25 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
           vencimento,
           emissao: emissao ?? undefined,
           status,
-          dataPagamento: dataPagamento ? new Date(dataPagamento + "T00:00:00") : undefined,
-          numeroNfe: str(row["Número da NF-e"]),
-          numeroPedido: str(row["Número do pedido"]),
+          dataPagamento: dataPagamentoStr ? new Date(dataPagamentoStr + "T00:00:00") : undefined,
+          pagoR: converterFloatStr(row["Pago R$"]),
+          descontoR: converterFloatStr(row["Desconto R$"]),
+          abatimentoR: converterFloatStr(row["Abatimento R$"]),
+          multaR: converterFloatStr(row["Multa R$"]),
+          multaPercent: converterFloatStr(row["Multa%"] ?? row["Multa %"]),
+          jurosR: converterFloatStr(row["Juros R$"]),
+          jurosMensalPercent: converterFloatStr(row["Juros Mensal %"] ?? row["Juros Mensal%"]),
+          acrescimoR: converterFloatStr(row["Acréscimo R$"] ?? row["Acrescimo R$"]),
+          formaPagamento: str(row["Forma de pagamento"]),
+          categoria: str(row["Categoria"]),
+          linkPagamento: undefined,
+          numeroPedido: str(row["Número do pedido"] ?? row["Numero do pedido"]),
+          emissaoPedido: emissaoPedido ?? undefined,
+          numeroNfe: str(row["Número da NF-e"] ?? row["Numero da NF-e"]),
           vendedor: str(row["Vendedor"]),
-          observacao: str(row["Observação"]),
-          multaR: row["Multa R$"] != null ? String(converterFloat(row["Multa R$"])) : null,
-          jurosR: row["Juros R$"] != null ? String(converterFloat(row["Juros R$"])) : null,
+          representada: str(row["Representada"]),
+          observacao: str(row["Observação"] ?? row["Observacao"]),
+          carteiraCnab: str(row["Carteira CNAB"]),
         });
 
         importados++;

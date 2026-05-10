@@ -31,6 +31,12 @@ export interface Cliente {
   estado?: string | null;
   /** @nullable */
   cep?: string | null;
+  /** @nullable */
+  pontoReferencia?: string | null;
+  /** @nullable */
+  latitude?: string | null;
+  /** @nullable */
+  longitude?: string | null;
   consentimento?: boolean;
   createdAt: string;
 }
@@ -47,6 +53,9 @@ export interface ClienteInput {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pontoReferencia?: string;
+  latitude?: string;
+  longitude?: string;
   consentimento?: boolean;
 }
 
@@ -61,6 +70,9 @@ export interface ClienteUpdate {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pontoReferencia?: string;
+  latitude?: string;
+  longitude?: string;
   consentimento?: boolean;
 }
 
@@ -100,9 +112,31 @@ export interface Fatura {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  pagoR?: number | null;
+  /** @nullable */
+  descontoR?: number | null;
+  /** @nullable */
+  abatimentoR?: number | null;
+  /** @nullable */
   multaR?: number | null;
   /** @nullable */
+  multaPercent?: number | null;
+  /** @nullable */
   jurosR?: number | null;
+  /** @nullable */
+  jurosMensalPercent?: number | null;
+  /** @nullable */
+  acrescimoR?: number | null;
+  /** @nullable */
+  formaPagamento?: string | null;
+  /** @nullable */
+  categoria?: string | null;
+  /** @nullable */
+  emissaoPedido?: string | null;
+  /** @nullable */
+  representada?: string | null;
+  /** @nullable */
+  carteiraCnab?: string | null;
   createdAt: string;
 }
 

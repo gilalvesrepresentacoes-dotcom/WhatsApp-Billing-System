@@ -28,6 +28,12 @@ export interface Cliente {
   estado?: string | null;
   /** @nullable */
   cep?: string | null;
+  /** @nullable */
+  pontoReferencia?: string | null;
+  /** @nullable */
+  latitude?: string | null;
+  /** @nullable */
+  longitude?: string | null;
   consentimento?: boolean;
   createdAt: string;
 }

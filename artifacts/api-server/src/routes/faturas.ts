@@ -137,8 +137,9 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const updateData: Partial<typeof faturasTable.$inferInsert> = { ...parsed.data };
-  if (parsed.data.valor != null) updateData.valor = String(parsed.data.valor);
+  const { valor: valorNum, ...rest } = parsed.data;
+  const updateData: Partial<typeof faturasTable.$inferInsert> = { ...rest };
+  if (valorNum != null) updateData.valor = String(valorNum);
 
   const [fatura] = await db
     .update(faturasTable)

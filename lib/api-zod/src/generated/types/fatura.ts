@@ -35,8 +35,30 @@ export interface Fatura {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  pagoR?: number | null;
+  /** @nullable */
+  descontoR?: number | null;
+  /** @nullable */
+  abatimentoR?: number | null;
+  /** @nullable */
   multaR?: number | null;
   /** @nullable */
+  multaPercent?: number | null;
+  /** @nullable */
   jurosR?: number | null;
+  /** @nullable */
+  jurosMensalPercent?: number | null;
+  /** @nullable */
+  acrescimoR?: number | null;
+  /** @nullable */
+  formaPagamento?: string | null;
+  /** @nullable */
+  categoria?: string | null;
+  /** @nullable */
+  emissaoPedido?: string | null;
+  /** @nullable */
+  representada?: string | null;
+  /** @nullable */
+  carteiraCnab?: string | null;
   createdAt: string;
 }

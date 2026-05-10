@@ -220,43 +220,83 @@ export default function ExcelImport() {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">Estrutura Esperada</CardTitle>
+          <CardDescription className="text-xs">
+            Todos os campos são lidos pelo nome exato da coluna no cabeçalho da planilha.
+            Clientes existentes são atualizados quando o <span className="font-mono font-medium">Código cliente</span> ou o telefone já cadastrado coincidem.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="rounded-md border overflow-hidden text-sm">
+            <table className="w-full">
               <thead className="bg-muted text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Coluna</th>
+                  <th className="px-4 py-2 text-left font-medium">Coluna na planilha</th>
                   <th className="px-4 py-2 text-left font-medium">Obrigatório</th>
                   <th className="px-4 py-2 text-left font-medium">Formato / Exemplo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                <tr>
-                  <td className="px-4 py-2 font-mono">nome</td>
-                  <td className="px-4 py-2 text-primary font-medium">Sim</td>
-                  <td className="px-4 py-2 text-muted-foreground">João da Silva</td>
+                {/* ── DADOS DO CLIENTE ── */}
+                <tr className="bg-muted/40">
+                  <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Dados do Cliente</td>
                 </tr>
-                <tr>
-                  <td className="px-4 py-2 font-mono">telefone</td>
-                  <td className="px-4 py-2 text-primary font-medium">Sim</td>
-                  <td className="px-4 py-2 text-muted-foreground">11999999999 (apenas números)</td>
+                {[
+                  ["Código cliente", "Não", "CLI-001 — chave de atualização do cadastro"],
+                  ["Nome cliente", "Sim", "Mercado Central Ltda"],
+                  ["Telefone", "Sim", "11999999999 (com ou sem +55)"],
+                  ["CNPJ cliente", "Não", "12.345.678/0001-99"],
+                  ["Logradouro", "Não", "Rua das Flores"],
+                  ["Número", "Não", "123"],
+                  ["Complemento", "Não", "Sala 4"],
+                  ["Bairro", "Não", "Centro"],
+                  ["Cidade", "Não", "São Paulo"],
+                  ["Estado", "Não", "SP"],
+                  ["CEP", "Não", "01310-100"],
+                  ["Ponto de referência", "Não", "Próximo ao mercado"],
+                  ["Latitude", "Não", "-23.5505"],
+                  ["Longitude", "Não", "-46.6333"],
+                ].map(([col, req, ex]) => (
+                  <tr key={col}>
+                    <td className="px-4 py-2 font-mono text-xs">{col}</td>
+                    <td className={`px-4 py-2 font-medium ${req === "Sim" ? "text-primary" : "text-muted-foreground"}`}>{req}</td>
+                    <td className="px-4 py-2 text-muted-foreground text-xs">{ex}</td>
+                  </tr>
+                ))}
+
+                {/* ── DADOS DA FATURA ── */}
+                <tr className="bg-muted/40">
+                  <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Dados da Fatura</td>
                 </tr>
-                <tr>
-                  <td className="px-4 py-2 font-mono">valor</td>
-                  <td className="px-4 py-2 text-primary font-medium">Sim</td>
-                  <td className="px-4 py-2 text-muted-foreground">150.50 (número decimal)</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2 font-mono">vencimento</td>
-                  <td className="px-4 py-2 text-primary font-medium">Sim</td>
-                  <td className="px-4 py-2 text-muted-foreground">DD/MM/YYYY ou AAAA-MM-DD</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2 font-mono">descricao</td>
-                  <td className="px-4 py-2 text-muted-foreground">Não</td>
-                  <td className="px-4 py-2 text-muted-foreground">Serviços de Manutenção</td>
-                </tr>
+                {[
+                  ["Vencimento", "Sim", "DD/MM/AAAA ou AAAA-MM-DD"],
+                  ["Valor R$", "Sim", "1.500,00 ou 1500.00"],
+                  ["Referente", "Não", "Serviços de manutenção — vira a descrição"],
+                  ["Emissão", "Não", "DD/MM/AAAA"],
+                  ["Data pagamento", "Não", "DD/MM/AAAA — marca como Pago automaticamente"],
+                  ["Pago R$", "Não", "1.500,00"],
+                  ["Desconto R$", "Não", "50,00"],
+                  ["Abatimento R$", "Não", "20,00"],
+                  ["Multa R$", "Não", "30,00"],
+                  ["Multa%", "Não", "2,00"],
+                  ["Juros R$", "Não", "15,00"],
+                  ["Juros Mensal %", "Não", "1,00"],
+                  ["Acréscimo R$", "Não", "10,00"],
+                  ["Forma de pagamento", "Não", "Boleto, PIX, Cartão…"],
+                  ["Categoria", "Não", "Mensalidade"],
+                  ["Número do pedido", "Não", "PED-2024-001"],
+                  ["Emissão do pedido", "Não", "DD/MM/AAAA"],
+                  ["Número da NF-e", "Não", "NFe-00001"],
+                  ["Vendedor", "Não", "Ana Costa"],
+                  ["Representada", "Não", "Distribuidora XYZ"],
+                  ["Observação", "Não", "Texto livre"],
+                  ["Carteira CNAB", "Não", "109"],
+                ].map(([col, req, ex]) => (
+                  <tr key={col}>
+                    <td className="px-4 py-2 font-mono text-xs">{col}</td>
+                    <td className={`px-4 py-2 font-medium ${req === "Sim" ? "text-primary" : "text-muted-foreground"}`}>{req}</td>
+                    <td className="px-4 py-2 text-muted-foreground text-xs">{ex}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

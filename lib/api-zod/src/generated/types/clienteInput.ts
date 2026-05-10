@@ -18,5 +18,8 @@ export interface ClienteInput {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pontoReferencia?: string;
+  latitude?: string;
+  longitude?: string;
   consentimento?: boolean;
 }
