@@ -481,7 +481,7 @@ export default function Faturas() {
                 type="date"
                 value={dataInicio}
                 onChange={(e) => setDataInicio(e.target.value)}
-                className="h-7 w-[130px] text-xs px-2 overflow-visible [&::-webkit-calendar-picker-indicator]:opacity-100 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                className="h-7 w-32 text-xs pl-2 pr-1 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-0.5"
                 lang="pt-BR"
                 data-testid="input-data-inicio"
               />
@@ -490,7 +490,7 @@ export default function Faturas() {
                 type="date"
                 value={dataFim}
                 onChange={(e) => setDataFim(e.target.value)}
-                className="h-7 w-[130px] text-xs px-2 overflow-visible [&::-webkit-calendar-picker-indicator]:opacity-100 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                className="h-7 w-32 text-xs pl-2 pr-1 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-0.5"
                 lang="pt-BR"
                 data-testid="input-data-fim"
               />
