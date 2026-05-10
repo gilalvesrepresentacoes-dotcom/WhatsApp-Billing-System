@@ -6,18 +6,21 @@ import {
   usePagarFatura,
   useEnviarMensagemFatura,
   useProcessarCobrancas,
+  useCreateFatura,
+  useListClientes,
   ListFaturasStatus,
   Fatura
 } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Search, MessageSquare, Check, AlertTriangle, Send } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -31,13 +34,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { cn } from "@/lib/utils";
+
+const novaFaturaSchema = z.object({
+  clienteId: z.string().min(1, "Selecione um cliente"),
+  descricao: z.string().optional().or(z.literal("")),
+  valor: z.string().min(1, "Valor é obrigatório").refine(
+    (v) => !isNaN(parseFloat(v.replace(",", "."))) && parseFloat(v.replace(",", ".")) > 0,
+    "Valor inválido"
+  ),
+  vencimento: z.string().min(1, "Data de vencimento é obrigatória"),
+  linkPagamento: z.string().url("URL inválida").optional().or(z.literal("")),
+  observacao: z.string().optional().or(z.literal("")),
+});
+
+type NovaFaturaValues = z.infer<typeof novaFaturaSchema>;
 
 export default function Faturas() {
   const [status, setStatus] = useState<ListFaturasStatus>(ListFaturasStatus.todos);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
+  const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -47,13 +77,27 @@ export default function Faturas() {
     search: debouncedSearch || undefined,
   });
 
+  const { data: clientes, isLoading: clientesLoading } = useListClientes();
+
   const pagarFatura = usePagarFatura();
   const enviarMensagem = useEnviarMensagemFatura();
   const processarCobrancas = useProcessarCobrancas();
+  const createFatura = useCreateFatura();
+
+  const form = useForm<NovaFaturaValues>({
+    resolver: zodResolver(novaFaturaSchema),
+    defaultValues: {
+      clienteId: "",
+      descricao: "",
+      valor: "",
+      vencimento: "",
+      linkPagamento: "",
+      observacao: "",
+    },
+  });
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
-    // Simple debounce simulation
     setTimeout(() => setDebouncedSearch(e.target.value), 500);
   };
 
@@ -96,6 +140,44 @@ export default function Faturas() {
     });
   };
 
+  const onSubmitNova = (values: NovaFaturaValues) => {
+    createFatura.mutate(
+      {
+        data: {
+          clienteId: parseInt(values.clienteId),
+          descricao: values.descricao || undefined,
+          valor: parseFloat(values.valor.replace(",", ".")),
+          vencimento: values.vencimento,
+          linkPagamento: values.linkPagamento || undefined,
+          observacao: values.observacao || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Fatura criada", description: "A nova fatura foi registrada com sucesso." });
+          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+          setNovaFaturaOpen(false);
+          form.reset();
+        },
+        onError: () => {
+          toast({ title: "Erro", description: "Não foi possível criar a fatura.", variant: "destructive" });
+        },
+      }
+    );
+  };
+
+  const openNovaFatura = () => {
+    form.reset({
+      clienteId: "",
+      descricao: "",
+      valor: "",
+      vencimento: new Date().toISOString().split("T")[0],
+      linkPagamento: "",
+      observacao: "",
+    });
+    setNovaFaturaOpen(true);
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
@@ -104,6 +186,13 @@ export default function Faturas() {
           <p className="text-muted-foreground">Gerencie cobranças e pagamentos.</p>
         </div>
         <div className="flex gap-2">
+          <Button 
+            variant="outline"
+            onClick={openNovaFatura}
+            data-testid="button-nova-fatura"
+          >
+            <Plus className="mr-2 h-4 w-4" /> Nova Fatura
+          </Button>
           <Button 
             onClick={() => setProcessDialogOpen(true)}
             data-testid="button-processar-cobrancas"
@@ -242,6 +331,153 @@ export default function Faturas() {
         </CardContent>
       </Card>
 
+      {/* Nova Fatura Dialog */}
+      <Dialog open={novaFaturaOpen} onOpenChange={setNovaFaturaOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              Nova Fatura
+            </DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmitNova)} className="space-y-4">
+
+              <FormField
+                control={form.control}
+                name="clienteId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cliente <span className="text-destructive">*</span></FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-fatura-cliente">
+                          <SelectValue placeholder={clientesLoading ? "Carregando..." : "Selecione um cliente"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {clientes?.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            <div className="flex flex-col">
+                              <span>{c.nome}</span>
+                              <span className="text-xs text-muted-foreground">{c.telefone}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="descricao"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Descrição</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: Fornecimento mensal — Maio" {...field} data-testid="input-fatura-descricao" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="valor"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Valor (R$) <span className="text-destructive">*</span></FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="0,00"
+                          {...field}
+                          data-testid="input-fatura-valor"
+                          onBlur={(e) => {
+                            const v = parseFloat(e.target.value.replace(",", "."));
+                            if (!isNaN(v)) field.onChange(v.toFixed(2).replace(".", ","));
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="vencimento"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Vencimento <span className="text-destructive">*</span></FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} data-testid="input-fatura-vencimento" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="linkPagamento"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Link de Pagamento</FormLabel>
+                    <FormControl>
+                      <Input placeholder="https://..." {...field} data-testid="input-fatura-link" />
+                    </FormControl>
+                    <FormDescription>Opcional — será enviado nas mensagens de cobrança.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="observacao"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Observação</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Informações adicionais..."
+                        rows={2}
+                        {...field}
+                        data-testid="input-fatura-observacao"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setNovaFaturaOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createFatura.isPending}
+                  data-testid="button-salvar-fatura"
+                >
+                  {createFatura.isPending ? "Salvando..." : "Criar Fatura"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Processar Cobranças Dialog */}
       <AlertDialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
