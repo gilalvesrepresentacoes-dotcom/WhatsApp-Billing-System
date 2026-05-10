@@ -304,6 +304,17 @@ export const DeleteFaturaParams = zod.object({
 });
 
 /**
+ * @summary Mark multiple invoices as paid
+ */
+export const MarcarPagoLoteBody = zod.object({
+  ids: zod.array(zod.number()),
+});
+
+export const MarcarPagoLoteResponse = zod.object({
+  atualizados: zod.number(),
+});
+
+/**
  * @summary Mark an invoice as paid
  */
 export const PagarFaturaParams = zod.object({

@@ -153,34 +153,61 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
           </div>
         ) : faturas && faturas.length > 0 ? (
           <div className="space-y-2">
-            {faturas.map((f) => (
-              <div
-                key={f.id}
-                className={cn(
-                  "flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm",
-                  f.status === "atrasado" && "border-destructive/30 bg-destructive/5"
-                )}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{f.descricao || "Sem descrição"}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Venc. {formatDate(f.vencimento)}
-                    {f.status === "atrasado" && f.diasAtraso > 0 && (
-                      <span className="text-destructive ml-1.5">· {f.diasAtraso}d de atraso</span>
-                    )}
-                    {f.status === "pago" && f.dataPagamento && (
-                      <span className="text-emerald-600 ml-1.5">· Pago em {formatDate(f.dataPagamento.split("T")[0])}</span>
-                    )}
-                  </p>
+            {faturas.map((f) => {
+              const extras: { label: string; value: string }[] = [];
+              if (f.categoria) extras.push({ label: "Categoria", value: f.categoria });
+              if (f.formaPagamento) extras.push({ label: "Pagamento", value: f.formaPagamento });
+              if (f.representada) extras.push({ label: "Representada", value: f.representada });
+              if (f.multaR != null && f.multaR > 0) extras.push({ label: "Multa", value: formatCurrency(f.multaR) });
+              if (f.jurosR != null && f.jurosR > 0) extras.push({ label: "Juros", value: formatCurrency(f.jurosR) });
+              if (f.descontoR != null && f.descontoR > 0) extras.push({ label: "Desconto", value: `-${formatCurrency(f.descontoR)}` });
+              if (f.pagoR != null && f.pagoR > 0 && f.status === "pago") extras.push({ label: "Pago", value: formatCurrency(f.pagoR) });
+              if (f.vendedor) extras.push({ label: "Vendedor", value: f.vendedor });
+              if (f.numeroNfe) extras.push({ label: "NF-e", value: f.numeroNfe });
+              if (f.numeroPedido) extras.push({ label: "Pedido", value: f.numeroPedido });
+              if (f.carteiraCnab) extras.push({ label: "CNAB", value: f.carteiraCnab });
+              if (f.observacao) extras.push({ label: "Obs.", value: f.observacao });
+
+              return (
+                <div
+                  key={f.id}
+                  className={cn(
+                    "rounded-lg border px-3 py-2.5 text-sm",
+                    f.status === "atrasado" && "border-destructive/30 bg-destructive/5"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium truncate">{f.descricao || "Sem descrição"}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Venc. {formatDate(f.vencimento)}
+                        {f.status === "atrasado" && f.diasAtraso > 0 && (
+                          <span className="text-destructive ml-1.5">· {f.diasAtraso}d de atraso</span>
+                        )}
+                        {f.status === "pago" && f.dataPagamento && (
+                          <span className="text-emerald-600 ml-1.5">· Pago em {formatDate(f.dataPagamento.split("T")[0])}</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-semibold">{formatCurrency(f.valor)}</span>
+                      <Badge variant={STATUS_VARIANT[f.status] ?? "outline"} className="text-[10px] px-1.5 py-0">
+                        {STATUS_LABEL[f.status] ?? f.status}
+                      </Badge>
+                    </div>
+                  </div>
+                  {extras.length > 0 && (
+                    <div className="mt-2 pt-2 border-t flex flex-wrap gap-x-3 gap-y-1">
+                      {extras.map((e) => (
+                        <span key={e.label} className="text-[11px] text-muted-foreground">
+                          <span className="font-medium text-foreground/70">{e.label}:</span> {e.value}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 ml-3 shrink-0">
-                  <span className="font-semibold">{formatCurrency(f.valor)}</span>
-                  <Badge variant={STATUS_VARIANT[f.status] ?? "outline"} className="text-[10px] px-1.5 py-0">
-                    {STATUS_LABEL[f.status] ?? f.status}
-                  </Badge>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">

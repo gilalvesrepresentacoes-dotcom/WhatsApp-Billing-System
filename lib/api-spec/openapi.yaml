@@ -250,6 +250,29 @@ paths:
         "204":
           description: Deleted
 
+  /faturas/marcar-pago-lote:
+    post:
+      operationId: marcarPagoLote
+      tags: [faturas]
+      summary: Mark multiple invoices as paid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarcarPagoLoteInput"
+      responses:
+        "200":
+          description: Marked as paid
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [atualizados]
+                properties:
+                  atualizados:
+                    type: integer
+
   /faturas/{id}/pagar:
     patch:
       operationId: pagarFatura
@@ -463,6 +486,15 @@ paths:
 
 components:
   schemas:
+    MarcarPagoLoteInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+
     HealthStatus:
       type: object
       required: [status]

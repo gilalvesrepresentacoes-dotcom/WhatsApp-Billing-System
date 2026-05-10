@@ -30,5 +30,7 @@ export * from "./listEnviosStatus";
 export * from "./listEnviosTipoMensagem";
 export * from "./listFaturasParams";
 export * from "./listFaturasStatus";
+export * from "./marcarPagoLote200";
+export * from "./marcarPagoLoteInput";
 export * from "./processarResult";
 export * from "./statusCount";

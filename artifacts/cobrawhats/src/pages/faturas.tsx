@@ -6,6 +6,7 @@ import {
   useListFaturas, 
   getListFaturasQueryKey,
   usePagarFatura,
+  useMarcarPagoLote,
   useEnviarMensagemFatura,
   useProcessarCobrancas,
   useCreateFatura,
@@ -23,7 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -83,6 +85,7 @@ export default function Faturas() {
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -199,6 +202,7 @@ export default function Faturas() {
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
 
   const pagarFatura = usePagarFatura();
+  const marcarPagoLote = useMarcarPagoLote();
   const enviarMensagem = useEnviarMensagemFatura();
   const processarCobrancas = useProcessarCobrancas();
   const createFatura = useCreateFatura();
@@ -231,6 +235,43 @@ export default function Faturas() {
         toast({ title: "Erro", description: "Não foi possível atualizar a fatura.", variant: "destructive" });
       }
     });
+  };
+
+  const handlePagarLote = () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    marcarPagoLote.mutate(
+      { data: { ids } },
+      {
+        onSuccess: (data) => {
+          toast({ title: "Faturas marcadas como pagas", description: `${data.atualizados} fatura(s) atualizadas.` });
+          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+          setSelectedIds(new Set());
+        },
+        onError: () => {
+          toast({ title: "Erro", description: "Não foi possível atualizar as faturas.", variant: "destructive" });
+        },
+      }
+    );
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const unpaidIds = (faturas ?? []).filter((f) => f.status !== "pago").map((f) => f.id);
+  const allUnpaidSelected = unpaidIds.length > 0 && unpaidIds.every((id) => selectedIds.has(id));
+
+  const toggleSelectAll = () => {
+    if (allUnpaidSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(unpaidIds));
+    }
   };
 
   const handleEnviarWhatsApp = (id: number) => {
@@ -457,11 +498,46 @@ export default function Faturas() {
           </div>
         )}
 
+        {/* Bulk action bar */}
+        {selectedIds.size > 0 && (
+          <div className="px-6 py-2.5 bg-primary/5 border-t flex items-center gap-3 flex-wrap">
+            <span className="text-sm font-medium text-primary">
+              {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
+            </span>
+            <Button
+              size="sm"
+              onClick={handlePagarLote}
+              disabled={marcarPagoLote.isPending}
+              className="h-8"
+              data-testid="button-pagar-lote"
+            >
+              <CheckCheck className="h-4 w-4 mr-1.5" />
+              {marcarPagoLote.isPending ? "Processando..." : "Marcar como Pago"}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-8 text-muted-foreground"
+            >
+              <X className="h-3.5 w-3.5 mr-1" /> Desmarcar
+            </Button>
+          </div>
+        )}
+
         <CardContent>
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allUnpaidSelected}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Selecionar todas não pagas"
+                      data-testid="checkbox-select-all"
+                    />
+                  </TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Vencimento</TableHead>
                   <TableHead>Valor</TableHead>
@@ -473,6 +549,7 @@ export default function Faturas() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-4" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
@@ -481,85 +558,108 @@ export default function Faturas() {
                     </TableRow>
                   ))
                 ) : faturas && faturas.length > 0 ? (
-                  faturas.map((fatura, i) => (
-                    <TableRow key={fatura.id} className="animate-in fade-in slide-in-from-bottom-2" style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}>
-                      <TableCell className="font-medium">
-                        <div className="flex flex-col">
-                          <span data-testid={`text-fatura-cliente-${fatura.id}`}>{fatura.clienteNome}</span>
-                          <span className="text-xs text-muted-foreground">{fatura.clienteTelefone}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span>{formatDate(fatura.vencimento)}</span>
-                          {fatura.status === 'atrasado' && fatura.diasAtraso > 0 && (
-                            <span className="text-xs text-destructive">{fatura.diasAtraso} dias de atraso</span>
+                  faturas.map((fatura, i) => {
+                    const isSelected = selectedIds.has(fatura.id);
+                    const isPago = fatura.status === "pago";
+                    return (
+                      <TableRow
+                        key={fatura.id}
+                        className={cn(
+                          "animate-in fade-in slide-in-from-bottom-2",
+                          isSelected && "bg-primary/5"
+                        )}
+                        style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
+                      >
+                        <TableCell>
+                          {!isPago ? (
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => toggleSelect(fatura.id)}
+                              aria-label={`Selecionar fatura ${fatura.id}`}
+                              data-testid={`checkbox-fatura-${fatura.id}`}
+                            />
+                          ) : (
+                            <div className="w-4" />
                           )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-semibold">{formatCurrency(fatura.valor)}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={fatura.status === 'pago' ? 'default' : 'secondary'}
-                          className={cn(
-                            fatura.status === 'pendente' && "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-500",
-                            fatura.status === 'atrasado' && "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                          )}
-                          data-testid={`status-fatura-${fatura.id}`}
-                        >
-                          {fatura.status.toUpperCase()}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end items-center gap-1 flex-wrap">
-                          <MensagemButtons
-                            mensagem={gerarMensagemParaFatura(fatura).mensagem}
-                            destinatario={fatura.clienteNome}
-                            telefone={fatura.clienteTelefone}
-                            tipo={gerarMensagemParaFatura(fatura).tipo}
-                            titulo="Pré-visualização da Mensagem"
-                            disabled={fatura.status === 'pago'}
-                          />
-                          {fatura.status !== 'pago' && (
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              onClick={() => handlePagar(fatura.id)}
-                              disabled={pagarFatura.isPending}
-                              data-testid={`button-pagar-${fatura.id}`}
-                              title="Marcar como Pago"
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          <div className="flex flex-col">
+                            <span data-testid={`text-fatura-cliente-${fatura.id}`}>{fatura.clienteNome}</span>
+                            <span className="text-xs text-muted-foreground">{fatura.clienteTelefone}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span>{formatDate(fatura.vencimento)}</span>
+                            {fatura.status === 'atrasado' && fatura.diasAtraso > 0 && (
+                              <span className="text-xs text-destructive">{fatura.diasAtraso} dias de atraso</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-semibold">{formatCurrency(fatura.valor)}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={fatura.status === 'pago' ? 'default' : 'secondary'}
+                            className={cn(
+                              fatura.status === 'pendente' && "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-500",
+                              fatura.status === 'atrasado' && "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                            )}
+                            data-testid={`status-fatura-${fatura.id}`}
+                          >
+                            {fatura.status.toUpperCase()}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end items-center gap-1 flex-wrap">
+                            <MensagemButtons
+                              mensagem={gerarMensagemParaFatura(fatura).mensagem}
+                              destinatario={fatura.clienteNome}
+                              telefone={fatura.clienteTelefone}
+                              tipo={gerarMensagemParaFatura(fatura).tipo}
+                              titulo="Pré-visualização da Mensagem"
+                              disabled={isPago}
+                            />
+                            {!isPago && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handlePagar(fatura.id)}
+                                disabled={pagarFatura.isPending}
+                                data-testid={`button-pagar-${fatura.id}`}
+                                title="Marcar como Pago"
+                              >
+                                <Check className="h-4 w-4 text-green-600" />
+                              </Button>
+                            )}
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleEnviarWhatsApp(fatura.id)}
+                              disabled={enviarMensagem.isPending}
+                              data-testid={`button-zap-${fatura.id}`}
+                              title="Enviar WhatsApp"
                             >
-                              <Check className="h-4 w-4 text-green-600" />
+                              <MessageSquare className="h-4 w-4" />
                             </Button>
-                          )}
-                          <Button 
-                            variant="secondary" 
-                            size="sm"
-                            onClick={() => handleEnviarWhatsApp(fatura.id)}
-                            disabled={enviarMensagem.isPending}
-                            data-testid={`button-zap-${fatura.id}`}
-                            title="Enviar WhatsApp"
-                          >
-                            <MessageSquare className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setFaturaToDelete(fatura)}
-                            disabled={deleteFatura.isPending}
-                            data-testid={`button-delete-fatura-${fatura.id}`}
-                            title="Excluir fatura"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setFaturaToDelete(fatura)}
+                              disabled={deleteFatura.isPending}
+                              data-testid={`button-delete-fatura-${fatura.id}`}
+                              title="Excluir fatura"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground">
                         <AlertTriangle className="h-8 w-8 mb-2 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>

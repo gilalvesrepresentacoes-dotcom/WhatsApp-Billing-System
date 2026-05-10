@@ -34,6 +34,8 @@ import type {
   ListClientesParams,
   ListEnviosParams,
   ListFaturasParams,
+  MarcarPagoLote200,
+  MarcarPagoLoteInput,
   ProcessarResult,
   StatusCount,
 } from "./api.schemas";
@@ -994,6 +996,92 @@ export const useDeleteFatura = <
   TContext
 > => {
   return useMutation(getDeleteFaturaMutationOptions(options));
+};
+
+/**
+ * @summary Mark multiple invoices as paid
+ */
+export const getMarcarPagoLoteUrl = () => {
+  return `/api/faturas/marcar-pago-lote`;
+};
+
+export const marcarPagoLote = async (
+  marcarPagoLoteInput: MarcarPagoLoteInput,
+  options?: RequestInit,
+): Promise<MarcarPagoLote200> => {
+  return customFetch<MarcarPagoLote200>(getMarcarPagoLoteUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(marcarPagoLoteInput),
+  });
+};
+
+export const getMarcarPagoLoteMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof marcarPagoLote>>,
+    TError,
+    { data: BodyType<MarcarPagoLoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof marcarPagoLote>>,
+  TError,
+  { data: BodyType<MarcarPagoLoteInput> },
+  TContext
+> => {
+  const mutationKey = ["marcarPagoLote"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof marcarPagoLote>>,
+    { data: BodyType<MarcarPagoLoteInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return marcarPagoLote(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarcarPagoLoteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof marcarPagoLote>>
+>;
+export type MarcarPagoLoteMutationBody = BodyType<MarcarPagoLoteInput>;
+export type MarcarPagoLoteMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark multiple invoices as paid
+ */
+export const useMarcarPagoLote = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof marcarPagoLote>>,
+    TError,
+    { data: BodyType<MarcarPagoLoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof marcarPagoLote>>,
+  TError,
+  { data: BodyType<MarcarPagoLoteInput> },
+  TContext
+> => {
+  return useMutation(getMarcarPagoLoteMutationOptions(options));
 };
 
 /**

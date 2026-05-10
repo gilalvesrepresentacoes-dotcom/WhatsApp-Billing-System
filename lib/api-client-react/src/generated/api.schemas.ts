@@ -5,6 +5,10 @@
  * CobraWhats - Sistema de Cobrança com WhatsApp
  * OpenAPI spec version: 0.1.0
  */
+export interface MarcarPagoLoteInput {
+  ids: number[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -332,6 +336,10 @@ export const ListFaturasStatus = {
   pago: "pago",
   todos: "todos",
 } as const;
+
+export type MarcarPagoLote200 = {
+  atualizados: number;
+};
 
 export type ListEnviosParams = {
   faturaId?: number;

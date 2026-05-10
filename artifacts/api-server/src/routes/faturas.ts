@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, or, inArray } from "drizzle-orm";
 import { db, faturasTable, clientesTable } from "@workspace/db";
 import {
   ListFaturasQueryParams,
@@ -9,6 +9,7 @@ import {
   UpdateFaturaBody,
   DeleteFaturaParams,
   PagarFaturaParams,
+  MarcarPagoLoteBody,
 } from "@workspace/api-zod";
 
 const router = Router();
@@ -173,6 +174,28 @@ router.delete("/faturas/:id", async (req, res): Promise<void> => {
   }
 
   res.sendStatus(204);
+});
+
+router.post("/faturas/marcar-pago-lote", async (req, res): Promise<void> => {
+  const body = MarcarPagoLoteBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const { ids } = body.data;
+  if (ids.length === 0) {
+    res.json({ atualizados: 0 });
+    return;
+  }
+
+  const updated = await db
+    .update(faturasTable)
+    .set({ status: "pago", dataPagamento: new Date() })
+    .where(inArray(faturasTable.id, ids))
+    .returning();
+
+  res.json({ atualizados: updated.length });
 });
 
 router.patch("/faturas/:id/pagar", async (req, res): Promise<void> => {

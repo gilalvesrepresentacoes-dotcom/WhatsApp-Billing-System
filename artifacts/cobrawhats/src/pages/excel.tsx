@@ -1,11 +1,12 @@
 import { useState, useCallback } from "react";
+import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { useImportarExcel, ImportarExcelResult } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function ExcelImport() {
@@ -88,6 +89,58 @@ export default function ExcelImport() {
     setResult(null);
   };
 
+  const handleDownloadModelo = () => {
+    const sample = [
+      {
+        "Código cliente": "CLI-001",
+        "Nome cliente": "Mercado Central Ltda",
+        "CNPJ cliente": "12.345.678/0001-99",
+        "Telefone": "11999990001",
+        "Logradouro": "Rua das Flores",
+        "Número": "123",
+        "Complemento": "Sala 4",
+        "Bairro": "Centro",
+        "Cidade": "São Paulo",
+        "Estado": "SP",
+        "CEP": "01310-100",
+        "Ponto de referência": "Próximo ao mercado",
+        "Latitude": "-23.5505",
+        "Longitude": "-46.6333",
+        "Emissão": "01/05/2025",
+        "Vencimento": "31/05/2025",
+        "Referente": "Fornecimento — Maio/2025",
+        "Valor R$": "1500,00",
+        "Data pagamento": "",
+        "Pago R$": "",
+        "Desconto R$": "",
+        "Abatimento R$": "",
+        "Multa R$": "",
+        "Multa%": "",
+        "Juros R$": "",
+        "Juros Mensal %": "",
+        "Acréscimo R$": "",
+        "Forma de pagamento": "Boleto",
+        "Categoria": "Mensalidade",
+        "Número do pedido": "PED-2025-001",
+        "Emissão do pedido": "28/04/2025",
+        "Número da NF-e": "NFe-00001",
+        "Vendedor": "Ana Costa",
+        "Representada": "Distribuidora XYZ",
+        "Observação": "Texto livre opcional",
+        "Carteira CNAB": "109",
+      },
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(sample);
+    // Auto-width for all columns
+    const colWidths = Object.keys(sample[0]).map((k) => ({ wch: Math.max(k.length + 2, 14) }));
+    ws["!cols"] = colWidths;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Modelo");
+    XLSX.writeFile(wb, "modelo_importacao.xlsx");
+    toast({ title: "Modelo baixado", description: "Abra o arquivo e preencha com seus dados." });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-3xl mx-auto">
       <div>
@@ -96,11 +149,16 @@ export default function ExcelImport() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Upload de Planilha</CardTitle>
-          <CardDescription>
-            Arraste um arquivo .xlsx ou .csv com as colunas: nome, telefone, valor, vencimento.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
+            <CardTitle>Upload de Planilha</CardTitle>
+            <CardDescription>
+              Arraste um arquivo .xlsx ou .csv com as colunas corretas. Use o modelo para garantir o formato certo.
+            </CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleDownloadModelo} className="shrink-0 mt-0.5">
+            <TableProperties className="mr-2 h-4 w-4" /> Baixar Modelo
+          </Button>
         </CardHeader>
         <CardContent>
           {!result ? (
@@ -205,10 +263,8 @@ export default function ExcelImport() {
         </CardContent>
         {result && (
           <CardFooter className="bg-muted/50 justify-between">
-            <Button variant="ghost" asChild>
-              <a href="/modelo-importacao.xlsx" download>
-                <Download className="mr-2 h-4 w-4" /> Baixar Modelo
-              </a>
+            <Button variant="ghost" onClick={handleDownloadModelo}>
+              <TableProperties className="mr-2 h-4 w-4" /> Baixar Modelo
             </Button>
             <Button onClick={resetForm} data-testid="button-nova-importacao">
               Importar Outro Arquivo
