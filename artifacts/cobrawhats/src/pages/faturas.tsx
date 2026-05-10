@@ -830,7 +830,7 @@ export default function Faturas() {
           </div>
 
           {/* Pagination bar */}
-          <div className="flex items-center justify-center gap-6 px-4 py-2 border-t text-xs text-muted-foreground bg-muted/30">
+          <div className="flex items-center justify-between px-4 py-2 border-t text-xs text-muted-foreground bg-muted/30">
             <span>
               {filteredFaturas.length === 0
                 ? "Nenhuma cobrança"
