@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock } from "lucide-react";
+import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -118,6 +118,8 @@ export default function Faturas() {
   const [dataFim, setDataFim] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 10;
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -159,6 +161,13 @@ export default function Faturas() {
     if (colFilters.referente) list = list.filter(f => (f.descricao ?? "").toLowerCase().includes(colFilters.referente.toLowerCase()));
     return list;
   }, [displayFaturas, colFilters]);
+
+  // Reset page when filters change
+  useEffect(() => { setPage(0); }, [filteredFaturas]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredFaturas.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const pagedFaturas = filteredFaturas.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -573,7 +582,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0">
-          <div className="overflow-auto" style={{ height: '485px' }}>
+          <div className="overflow-auto" style={{ height: '449px' }}>
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
@@ -648,8 +657,8 @@ export default function Faturas() {
                       ))}
                     </TableRow>
                   ))
-                ) : filteredFaturas.length > 0 ? (
-                  filteredFaturas.map((fatura) => {
+                ) : pagedFaturas.length > 0 ? (
+                  pagedFaturas.map((fatura) => {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
                     const isAtrasado = fatura.status === "atrasado";
@@ -818,6 +827,38 @@ export default function Faturas() {
                 )}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Pagination bar */}
+          <div className="flex items-center justify-between px-4 py-2 border-t text-xs text-muted-foreground bg-muted/30">
+            <span>
+              {filteredFaturas.length === 0
+                ? "Nenhuma cobrança"
+                : `${safePage * PAGE_SIZE + 1}–${Math.min((safePage + 1) * PAGE_SIZE, filteredFaturas.length)} de ${filteredFaturas.length}`}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0"
+                onClick={() => setPage(p => Math.max(0, p - 1))}
+                disabled={safePage === 0}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="px-2 tabular-nums">
+                {safePage + 1} / {totalPages}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0"
+                onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                disabled={safePage >= totalPages - 1}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
         </CardContent>
