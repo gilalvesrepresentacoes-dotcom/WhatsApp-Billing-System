@@ -481,7 +481,7 @@ export default function Faturas() {
                 type="date"
                 value={dataInicio}
                 onChange={(e) => setDataInicio(e.target.value)}
-                className="h-7 w-[104px] text-xs px-2"
+                className="h-7 w-[120px] text-xs px-2"
                 lang="pt-BR"
                 data-testid="input-data-inicio"
               />
@@ -490,7 +490,7 @@ export default function Faturas() {
                 type="date"
                 value={dataFim}
                 onChange={(e) => setDataFim(e.target.value)}
-                className="h-7 w-[104px] text-xs px-2"
+                className="h-7 w-[120px] text-xs px-2"
                 lang="pt-BR"
                 data-testid="input-data-fim"
               />
