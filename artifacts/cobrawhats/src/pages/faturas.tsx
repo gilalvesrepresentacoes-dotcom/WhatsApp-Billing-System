@@ -18,6 +18,7 @@ import {
 
 import { formatCurrency, formatDate } from "@/lib/format";
 import { DatePickerButton } from "@/components/DatePickerButton";
+import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -114,6 +115,7 @@ export default function Faturas() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
+  const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
@@ -664,10 +666,11 @@ export default function Faturas() {
                       <TableRow
                         key={fatura.id}
                         className={cn(
-                          "h-9 hover:bg-muted/40",
+                          "h-9 hover:bg-muted/40 cursor-pointer",
                           isSelected && "bg-primary/8",
                           isAtrasado && !isSelected && "bg-destructive/3"
                         )}
+                        onDoubleClick={() => setEditFatura(fatura)}
                       >
                         {/* Checkbox */}
                         <TableCell className="px-2 py-1">
@@ -1034,6 +1037,13 @@ export default function Faturas() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Editar Fatura Dialog */}
+      <FaturaEditDialog
+        fatura={editFatura}
+        open={!!editFatura}
+        onOpenChange={(o) => { if (!o) setEditFatura(null); }}
+      />
 
       {/* Processar Cobranças Dialog */}
       <AlertDialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>

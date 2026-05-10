@@ -11,7 +11,23 @@ export interface FaturaUpdate {
   descricao?: string;
   valor?: number;
   vencimento?: string;
+  emissao?: string;
   status?: FaturaUpdateStatus;
   linkPagamento?: string;
   observacao?: string;
+  numeroPedido?: string;
+  numeroNfe?: string;
+  vendedor?: string;
+  representada?: string;
+  formaPagamento?: string;
+  categoria?: string;
+  dataPagamento?: string;
+  pagoR?: number;
+  descontoR?: number;
+  abatimentoR?: number;
+  multaPercent?: number;
+  multaR?: number;
+  jurosMensalPercent?: number;
+  jurosR?: number;
+  acrescimoR?: number;
 }

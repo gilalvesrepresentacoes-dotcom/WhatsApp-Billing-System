@@ -729,6 +729,8 @@ components:
           type: number
         vencimento:
           type: string
+        emissao:
+          type: string
         status:
           type: string
           enum: [pendente, atrasado, pago]
@@ -736,6 +738,36 @@ components:
           type: string
         observacao:
           type: string
+        numeroPedido:
+          type: string
+        numeroNfe:
+          type: string
+        vendedor:
+          type: string
+        representada:
+          type: string
+        formaPagamento:
+          type: string
+        categoria:
+          type: string
+        dataPagamento:
+          type: string
+        pagoR:
+          type: number
+        descontoR:
+          type: number
+        abatimentoR:
+          type: number
+        multaPercent:
+          type: number
+        multaR:
+          type: number
+        jurosMensalPercent:
+          type: number
+        jurosR:
+          type: number
+        acrescimoR:
+          type: number
 
     Envio:
       type: object

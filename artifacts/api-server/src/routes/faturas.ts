@@ -138,9 +138,30 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const { valor: valorNum, ...rest } = parsed.data;
+  const {
+    valor: valorNum,
+    descontoR: descontoRNum,
+    abatimentoR: abatimentoRNum,
+    multaPercent: multaPercentNum,
+    multaR: multaRNum,
+    jurosMensalPercent: jurosMensalPercentNum,
+    jurosR: jurosRNum,
+    acrescimoR: acrescimoRNum,
+    pagoR: pagoRNum,
+    dataPagamento: dataPagamentoStr,
+    ...rest
+  } = parsed.data;
   const updateData: Partial<typeof faturasTable.$inferInsert> = { ...rest };
   if (valorNum != null) updateData.valor = String(valorNum);
+  if (descontoRNum != null) updateData.descontoR = String(descontoRNum);
+  if (abatimentoRNum != null) updateData.abatimentoR = String(abatimentoRNum);
+  if (multaPercentNum != null) updateData.multaPercent = String(multaPercentNum);
+  if (multaRNum != null) updateData.multaR = String(multaRNum);
+  if (jurosMensalPercentNum != null) updateData.jurosMensalPercent = String(jurosMensalPercentNum);
+  if (jurosRNum != null) updateData.jurosR = String(jurosRNum);
+  if (acrescimoRNum != null) updateData.acrescimoR = String(acrescimoRNum);
+  if (pagoRNum != null) updateData.pagoR = String(pagoRNum);
+  if (dataPagamentoStr != null) updateData.dataPagamento = new Date(dataPagamentoStr);
 
   const [fatura] = await db
     .update(faturasTable)
