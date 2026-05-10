@@ -709,6 +709,21 @@ components:
           type: string
         ativo:
           type: boolean
+        templatePreventiva:
+          type: ["string", "null"]
+          description: "Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}"
+        templateDiaVencimento:
+          type: ["string", "null"]
+          description: "Custom template for due-date message. Variables: {nome}, {valor}, {link}, {descricao}, {empresa}"
+        templateAtrasoCurto:
+          type: ["string", "null"]
+          description: "Custom template for short overdue message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {multa}"
+        templateNegociacao:
+          type: ["string", "null"]
+          description: "Custom template for negotiation message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {desconto}, {parcela}"
+        templateFormal:
+          type: ["string", "null"]
+          description: "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}"
         updatedAt:
           type: string
 
@@ -729,6 +744,16 @@ components:
           type: string
         ativo:
           type: boolean
+        templatePreventiva:
+          type: string
+        templateDiaVencimento:
+          type: string
+        templateAtrasoCurto:
+          type: string
+        templateNegociacao:
+          type: string
+        templateFormal:
+          type: string
 
     ImportarExcelRequest:
       type: object

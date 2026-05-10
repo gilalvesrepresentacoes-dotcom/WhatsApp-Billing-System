@@ -416,6 +416,36 @@ export const GetConfiguracoesResponse = zod.object({
   horarioEnvio1: zod.string(),
   horarioEnvio2: zod.string(),
   ativo: zod.boolean(),
+  templatePreventiva: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}",
+    ),
+  templateDiaVencimento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for due-date message. Variables: {nome}, {valor}, {link}, {descricao}, {empresa}",
+    ),
+  templateAtrasoCurto: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for short overdue message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {multa}",
+    ),
+  templateNegociacao: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for negotiation message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {desconto}, {parcela}",
+    ),
+  templateFormal: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
+    ),
   updatedAt: zod.string().optional(),
 });
 
@@ -430,6 +460,11 @@ export const UpdateConfiguracoesBody = zod.object({
   horarioEnvio1: zod.string().optional(),
   horarioEnvio2: zod.string().optional(),
   ativo: zod.boolean().optional(),
+  templatePreventiva: zod.string().optional(),
+  templateDiaVencimento: zod.string().optional(),
+  templateAtrasoCurto: zod.string().optional(),
+  templateNegociacao: zod.string().optional(),
+  templateFormal: zod.string().optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -441,6 +476,36 @@ export const UpdateConfiguracoesResponse = zod.object({
   horarioEnvio1: zod.string(),
   horarioEnvio2: zod.string(),
   ativo: zod.boolean(),
+  templatePreventiva: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}",
+    ),
+  templateDiaVencimento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for due-date message. Variables: {nome}, {valor}, {link}, {descricao}, {empresa}",
+    ),
+  templateAtrasoCurto: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for short overdue message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {multa}",
+    ),
+  templateNegociacao: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for negotiation message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {desconto}, {parcela}",
+    ),
+  templateFormal: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
+    ),
   updatedAt: zod.string().optional(),
 });
 

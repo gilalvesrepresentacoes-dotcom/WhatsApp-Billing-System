@@ -213,6 +213,31 @@ export interface Configuracoes {
   horarioEnvio1: string;
   horarioEnvio2: string;
   ativo: boolean;
+  /**
+   * Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}
+   * @nullable
+   */
+  templatePreventiva?: string | null;
+  /**
+   * Custom template for due-date message. Variables: {nome}, {valor}, {link}, {descricao}, {empresa}
+   * @nullable
+   */
+  templateDiaVencimento?: string | null;
+  /**
+   * Custom template for short overdue message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {multa}
+   * @nullable
+   */
+  templateAtrasoCurto?: string | null;
+  /**
+   * Custom template for negotiation message. Variables: {nome}, {valor}, {dias}, {link}, {descricao}, {empresa}, {desconto}, {parcela}
+   * @nullable
+   */
+  templateNegociacao?: string | null;
+  /**
+   * Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}
+   * @nullable
+   */
+  templateFormal?: string | null;
   updatedAt?: string;
 }
 
@@ -224,6 +249,11 @@ export interface ConfiguracoesUpdate {
   horarioEnvio1?: string;
   horarioEnvio2?: string;
   ativo?: boolean;
+  templatePreventiva?: string;
+  templateDiaVencimento?: string;
+  templateAtrasoCurto?: string;
+  templateNegociacao?: string;
+  templateFormal?: string;
 }
 
 export interface ImportarExcelRequest {

@@ -11,15 +11,30 @@ function formatData(data: string): string {
   return d.toLocaleDateString("pt-BR");
 }
 
+function aplicarTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
+}
+
 export function mensagemPreventiva(
   nome: string,
   valor: number,
   vencimento: string,
   link: string,
   descricao: string,
-  nomeEmpresa: string
+  nomeEmpresa: string,
+  template?: string | null
 ): string {
-  return `PREVISAO DE VENCIMENTO\n\nOla ${nome},\n\nLembramos que sua fatura ${descricao} no valor de ${formatMoeda(valor)} vence em ${formatData(vencimento)}.\n\nPague antecipadamente:\n${link}\n\n---\n${nomeEmpresa}`;
+  if (template) {
+    return aplicarTemplate(template, {
+      nome,
+      valor: formatMoeda(valor),
+      vencimento: formatData(vencimento),
+      link,
+      descricao,
+      empresa: nomeEmpresa,
+    });
+  }
+  return `PREVISAO DE VENCIMENTO\n\nOla ${nome},\n\nLembramos que sua fatura ${descricao} no valor de ${formatMoeda(valor)} vence em ${formatData(vencimento)}.\n\nPague antecipadamente:\n${link}\n\nDica: Pagamento antecipado evita esquecimentos e multas.\n\n---\n${nomeEmpresa} - Cuidando do seu credito`;
 }
 
 export function mensagemDiaVencimento(
@@ -27,9 +42,19 @@ export function mensagemDiaVencimento(
   valor: number,
   link: string,
   descricao: string,
-  nomeEmpresa: string
+  nomeEmpresa: string,
+  template?: string | null
 ): string {
-  return `HOJE E O DIA DO VENCIMENTO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} vence HOJE!\n\nPague agora:\n${link}\n\n---\n${nomeEmpresa}`;
+  if (template) {
+    return aplicarTemplate(template, {
+      nome,
+      valor: formatMoeda(valor),
+      link,
+      descricao,
+      empresa: nomeEmpresa,
+    });
+  }
+  return `HOJE E O DIA DO VENCIMENTO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} vence HOJE!\n\nPague agora:\n${link}\n\nAgradecemos pela preferencia!\n\n---\n${nomeEmpresa}`;
 }
 
 export function mensagemAtrasoCurto(
@@ -38,10 +63,22 @@ export function mensagemAtrasoCurto(
   dias: number,
   link: string,
   descricao: string,
-  nomeEmpresa: string
+  nomeEmpresa: string,
+  template?: string | null
 ): string {
   const multa = valor * 0.02;
-  return `FATURA EM ATRASO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dia(s) em atraso.\n\nRegularize agora:\n${link}\n\nMulta atual: ${formatMoeda(multa)} (2%)\n\n---\n${nomeEmpresa}`;
+  if (template) {
+    return aplicarTemplate(template, {
+      nome,
+      valor: formatMoeda(valor),
+      dias: String(dias),
+      link,
+      descricao,
+      empresa: nomeEmpresa,
+      multa: formatMoeda(multa),
+    });
+  }
+  return `FATURA EM ATRASO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dia(s) em atraso.\n\nRegularize agora:\n${link}\n\nMulta atual: ${formatMoeda(multa)} (2%)\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n${nomeEmpresa} - Evite juros`;
 }
 
 export function mensagemNegociacao(
@@ -50,11 +87,24 @@ export function mensagemNegociacao(
   dias: number,
   link: string,
   descricao: string,
-  nomeEmpresa: string
+  nomeEmpresa: string,
+  template?: string | null
 ): string {
   const desconto = valor * 0.1;
   const parcelas = valor / 3;
-  return `OPORTUNIDADE DE RENEGOCIACAO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nOPCAO 1: A vista com 10% OFF - ${formatMoeda(valor - desconto)}\nOPCAO 2: Parcelamento em 3x - ${formatMoeda(parcelas)}/mes\n\nRenegocie agora: ${link}\n\n---\n${nomeEmpresa}`;
+  if (template) {
+    return aplicarTemplate(template, {
+      nome,
+      valor: formatMoeda(valor),
+      dias: String(dias),
+      link,
+      descricao,
+      empresa: nomeEmpresa,
+      desconto: formatMoeda(valor - desconto),
+      parcela: formatMoeda(parcelas),
+    });
+  }
+  return `OPORTUNIDADE DE RENEGOCIACAO\n\n${nome}, sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - ${formatMoeda(valor - desconto)}\nOPCAO 2: Parcelamento em 3x - ${formatMoeda(parcelas)}/mes\n\nRenegocie agora: ${link}\n\n---\n${nomeEmpresa} - Boa fe sempre`;
 }
 
 export function mensagemFormal(
@@ -62,10 +112,21 @@ export function mensagemFormal(
   valor: number,
   dias: number,
   descricao: string,
-  nomeEmpresa: string
+  nomeEmpresa: string,
+  template?: string | null
 ): string {
   const valorAtualizado = valor * 1.15;
-  return `COMUNICADO FORMAL\n\nPrezado(a) ${nome},\n\nSua divida referente a ${descricao} no valor original de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nDebito total: ${formatMoeda(valorAtualizado)}\nStatus: Pre-negativacao\n\n---\n${nomeEmpresa} - Recuperacao de Credito`;
+  if (template) {
+    return aplicarTemplate(template, {
+      nome,
+      valor: formatMoeda(valor),
+      dias: String(dias),
+      descricao,
+      empresa: nomeEmpresa,
+      valorAtualizado: formatMoeda(valorAtualizado),
+    });
+  }
+  return `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) ${nome},\n\nSua divida referente a ${descricao} no valor original de ${formatMoeda(valor)} esta ha ${dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: ${formatMoeda(valorAtualizado)}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n${nomeEmpresa} - Recuperacao de Credito`;
 }
 
 export type TipoMensagem = "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
@@ -145,11 +206,11 @@ export async function processarCobrancasInterno(): Promise<{ enviados: number; e
     const descricao = fatura.descricao ?? "Fatura";
 
     let mensagem = "";
-    if (tipo === "preventiva") mensagem = mensagemPreventiva(cliente.nome, valor, vencimento, link, descricao, nomeEmpresa);
-    else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(cliente.nome, valor, link, descricao, nomeEmpresa);
-    else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
-    else if (tipo === "negociacao") mensagem = mensagemNegociacao(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
-    else if (tipo === "formal") mensagem = mensagemFormal(cliente.nome, valor, diasAtraso, descricao, nomeEmpresa);
+    if (tipo === "preventiva") mensagem = mensagemPreventiva(cliente.nome, valor, vencimento, link, descricao, nomeEmpresa, config?.templatePreventiva);
+    else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(cliente.nome, valor, link, descricao, nomeEmpresa, config?.templateDiaVencimento);
+    else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa, config?.templateAtrasoCurto);
+    else if (tipo === "negociacao") mensagem = mensagemNegociacao(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa, config?.templateNegociacao);
+    else if (tipo === "formal") mensagem = mensagemFormal(cliente.nome, valor, diasAtraso, descricao, nomeEmpresa, config?.templateFormal);
 
     const statusEnvio = await enviarMensagemWhatsApp(cliente.telefone, mensagem, {
       whatsappToken: config?.whatsappToken,
