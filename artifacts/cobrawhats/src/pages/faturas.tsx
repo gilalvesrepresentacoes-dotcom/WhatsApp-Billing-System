@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
@@ -128,6 +128,15 @@ export default function Faturas() {
 
   const hasDateFilter = !!dataInicio || !!dataFim;
   const clearDateFilter = () => { setDataInicio(""); setDataFim(""); };
+
+  const totals = useMemo(() => {
+    const list = faturas ?? [];
+    const total = list.reduce((s, f) => s + f.valor, 0);
+    const pendente = list.filter((f) => f.status === "pendente").reduce((s, f) => s + f.valor, 0);
+    const atrasado = list.filter((f) => f.status === "atrasado").reduce((s, f) => s + f.valor, 0);
+    const pago = list.filter((f) => f.status === "pago").reduce((s, f) => s + f.valor, 0);
+    return { count: list.length, total, pendente, atrasado, pago };
+  }, [faturas]);
 
   function handleExportExcel() {
     if (!faturas || faturas.length === 0) {
@@ -403,6 +412,33 @@ export default function Faturas() {
             )}
           </div>
         </CardHeader>
+
+        {/* Summary totals bar */}
+        {!isLoading && faturas && (
+          <div className="px-6 py-3 border-t bg-muted/30 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Faturas</span>
+              <span className="text-lg font-semibold">{totals.count}</span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Total geral</span>
+              <span className="text-lg font-semibold">{formatCurrency(totals.total)}</span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Em aberto</span>
+              <span className="text-lg font-semibold text-amber-600 dark:text-amber-400">
+                {formatCurrency(totals.pendente + totals.atrasado)}
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Recebido</span>
+              <span className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(totals.pago)}
+              </span>
+            </div>
+          </div>
+        )}
+
         <CardContent>
           <div className="rounded-md border">
             <Table>
