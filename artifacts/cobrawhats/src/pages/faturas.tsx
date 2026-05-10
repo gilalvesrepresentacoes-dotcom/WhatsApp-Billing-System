@@ -573,7 +573,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-auto min-h-0">
+          <div className="flex-1 overflow-x-scroll overflow-y-auto min-h-0">
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
