@@ -572,8 +572,8 @@ export default function Faturas() {
           </div>
         )}
 
-        <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-x-scroll overflow-y-auto min-h-0">
+        <CardContent className="p-0">
+          <div className="overflow-x-scroll overflow-y-auto" style={{ height: '485px' }}>
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
@@ -680,11 +680,10 @@ export default function Faturas() {
                         </TableCell>
 
                         {/* Cliente */}
-                        <TableCell className="px-2 py-1">
-                          <span className="font-medium block truncate max-w-[180px]" data-testid={`text-fatura-cliente-${fatura.id}`}>
+                        <TableCell className="px-2 py-1 whitespace-nowrap" title={fatura.clienteTelefone ?? ""}>
+                          <span className="font-medium truncate max-w-[180px] block" data-testid={`text-fatura-cliente-${fatura.id}`}>
                             {fatura.clienteNome}
                           </span>
-                          <span className="text-muted-foreground text-[11px]">{fatura.clienteTelefone}</span>
                         </TableCell>
 
                         {/* Pedido */}
