@@ -455,23 +455,23 @@ export default function Faturas() {
       </div>
 
       <Card className="overflow-hidden">
-        <CardHeader className="pb-3 space-y-3 flex-shrink-0">
-          <div className="flex flex-col sm:flex-row justify-between gap-4">
+        <CardHeader className="pb-2 space-y-2 flex-shrink-0">
+          <div className="flex flex-col sm:flex-row justify-between gap-2">
             <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)} className="w-full sm:w-auto">
-              <TabsList>
-                <TabsTrigger value={ListFaturasStatus.todos} data-testid="tab-todos">Todas</TabsTrigger>
-                <TabsTrigger value={ListFaturasStatus.pendente} data-testid="tab-pendentes">Pendentes</TabsTrigger>
-                <TabsTrigger value={A_VENCER_TAB} data-testid="tab-a-vencer">A Vencer</TabsTrigger>
-                <TabsTrigger value={ListFaturasStatus.atrasado} data-testid="tab-atrasadas">Atrasadas</TabsTrigger>
-                <TabsTrigger value={ListFaturasStatus.pago} data-testid="tab-pagas">Pagas</TabsTrigger>
+              <TabsList className="h-8">
+                <TabsTrigger value={ListFaturasStatus.todos} data-testid="tab-todos" className="text-xs px-3 h-7">Todas</TabsTrigger>
+                <TabsTrigger value={ListFaturasStatus.pendente} data-testid="tab-pendentes" className="text-xs px-3 h-7">Pendentes</TabsTrigger>
+                <TabsTrigger value={A_VENCER_TAB} data-testid="tab-a-vencer" className="text-xs px-3 h-7">A Vencer</TabsTrigger>
+                <TabsTrigger value={ListFaturasStatus.atrasado} data-testid="tab-atrasadas" className="text-xs px-3 h-7">Atrasadas</TabsTrigger>
+                <TabsTrigger value={ListFaturasStatus.pago} data-testid="tab-pagas" className="text-xs px-3 h-7">Pagas</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-2 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 type="search"
                 placeholder="Buscar faturas..."
-                className="pl-8"
+                className="pl-7 h-8 text-xs"
                 value={search}
                 onChange={handleSearch}
                 data-testid="input-search-faturas"
@@ -480,18 +480,18 @@ export default function Faturas() {
           </div>
 
           {/* Date range filter */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 pt-1 border-t">
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground shrink-0">
-              <CalendarRange className="h-4 w-4" />
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 border-t pt-1.5">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+              <CalendarRange className="h-3.5 w-3.5" />
               <span>Vencimento:</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 flex-1">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 flex-1">
+              <div className="flex items-center gap-1">
                 <Input
                   type="date"
                   value={dataInicio}
                   onChange={(e) => setDataInicio(e.target.value)}
-                  className="h-8 w-36 text-sm"
+                  className="h-7 w-32 text-xs"
                   data-testid="input-data-inicio"
                 />
                 <span className="text-muted-foreground text-xs">até</span>
@@ -499,7 +499,7 @@ export default function Faturas() {
                   type="date"
                   value={dataFim}
                   onChange={(e) => setDataFim(e.target.value)}
-                  className="h-8 w-36 text-sm"
+                  className="h-7 w-32 text-xs"
                   data-testid="input-data-fim"
                 />
                 {hasDateFilter && (
@@ -507,22 +507,22 @@ export default function Faturas() {
                     variant="ghost"
                     size="sm"
                     onClick={clearDateFilter}
-                    className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                    className="h-7 px-1.5 text-muted-foreground hover:text-foreground"
                     data-testid="button-limpar-filtro-data"
                     title="Limpar filtro de data"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
                   </Button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {presets.map((p) => (
                   <Button
                     key={p.label}
                     variant="outline"
                     size="sm"
                     onClick={p.apply}
-                    className="h-7 px-2 text-xs"
+                    className="h-6 px-2 text-xs"
                   >
                     {p.label}
                   </Button>
