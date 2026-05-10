@@ -445,7 +445,7 @@ export default function Faturas() {
         </div>
       </div>
 
-      <Card className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <Card className="overflow-hidden">
         <CardHeader className="pb-3 space-y-3 flex-shrink-0">
           <div className="flex flex-col sm:flex-row justify-between gap-4">
             <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)} className="w-full sm:w-auto">
@@ -573,7 +573,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0">
-          <div className="overflow-x-scroll overflow-y-auto" style={{ height: '485px' }}>
+          <div className="overflow-auto" style={{ height: '485px' }}>
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
