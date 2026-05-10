@@ -708,7 +708,7 @@ export default function Faturas() {
                             {isAtrasado && fatura.diasAtraso > 0 && (
                               <div className="text-[10px] text-destructive leading-tight">({fatura.diasAtraso} dias)</div>
                             )}
-                            {status === A_VENCER_TAB && !isAtrasado && (
+                            {!isAtrasado && fatura.status !== "pago" && (
                               <BadgeVencer vencimento={fatura.vencimento} />
                             )}
                           </div>
