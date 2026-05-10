@@ -688,6 +688,14 @@ components:
           type: ["string", "null"]
         carteiraCnab:
           type: ["string", "null"]
+        parcelaAtual:
+          type: ["integer", "null"]
+        parcelaTotal:
+          type: ["integer", "null"]
+        caixaConta:
+          type: ["string", "null"]
+        detalhePagamento:
+          type: ["string", "null"]
         createdAt:
           type: string
 
@@ -768,6 +776,14 @@ components:
           type: number
         acrescimoR:
           type: number
+        parcelaAtual:
+          type: integer
+        parcelaTotal:
+          type: integer
+        caixaConta:
+          type: string
+        detalhePagamento:
+          type: string
 
     Envio:
       type: object

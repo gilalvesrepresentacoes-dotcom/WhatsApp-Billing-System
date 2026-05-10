@@ -215,6 +215,10 @@ export const ListFaturasResponseItem = zod.object({
   emissaoPedido: zod.string().nullish(),
   representada: zod.string().nullish(),
   carteiraCnab: zod.string().nullish(),
+  parcelaAtual: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  caixaConta: zod.string().nullish(),
+  detalhePagamento: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -275,6 +279,10 @@ export const GetFaturaResponse = zod.object({
   emissaoPedido: zod.string().nullish(),
   representada: zod.string().nullish(),
   carteiraCnab: zod.string().nullish(),
+  parcelaAtual: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  caixaConta: zod.string().nullish(),
+  detalhePagamento: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -308,6 +316,10 @@ export const UpdateFaturaBody = zod.object({
   jurosMensalPercent: zod.number().optional(),
   jurosR: zod.number().optional(),
   acrescimoR: zod.number().optional(),
+  parcelaAtual: zod.number().optional(),
+  parcelaTotal: zod.number().optional(),
+  caixaConta: zod.string().optional(),
+  detalhePagamento: zod.string().optional(),
 });
 
 export const UpdateFaturaResponse = zod.object({
@@ -341,6 +353,10 @@ export const UpdateFaturaResponse = zod.object({
   emissaoPedido: zod.string().nullish(),
   representada: zod.string().nullish(),
   carteiraCnab: zod.string().nullish(),
+  parcelaAtual: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  caixaConta: zod.string().nullish(),
+  detalhePagamento: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -400,6 +416,10 @@ export const PagarFaturaResponse = zod.object({
   emissaoPedido: zod.string().nullish(),
   representada: zod.string().nullish(),
   carteiraCnab: zod.string().nullish(),
+  parcelaAtual: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  caixaConta: zod.string().nullish(),
+  detalhePagamento: zod.string().nullish(),
   createdAt: zod.string(),
 });
 

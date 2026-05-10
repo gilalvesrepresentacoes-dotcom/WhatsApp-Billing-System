@@ -30,4 +30,8 @@ export interface FaturaUpdate {
   jurosMensalPercent?: number;
   jurosR?: number;
   acrescimoR?: number;
+  parcelaAtual?: number;
+  parcelaTotal?: number;
+  caixaConta?: string;
+  detalhePagamento?: string;
 }

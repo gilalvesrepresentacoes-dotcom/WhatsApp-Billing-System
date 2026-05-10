@@ -34,6 +34,11 @@ function parseNum(v: string): number | undefined {
   return isNaN(n) ? undefined : n;
 }
 
+function parseInt2(v: string): number | undefined {
+  const n = parseInt(v, 10);
+  return isNaN(n) ? undefined : n;
+}
+
 function fmt2(v: number): string {
   return v.toFixed(2);
 }
@@ -75,9 +80,7 @@ function BRLInput({
       value={display}
       placeholder={placeholder ?? "0,00"}
       className={cn("h-7 text-xs px-2 w-full", className)}
-      onFocus={() => {
-        isFocused.current = true;
-      }}
+      onFocus={() => { isFocused.current = true; }}
       onBlur={() => {
         isFocused.current = false;
         const n = parseFloat(display.replace(",", "."));
@@ -120,6 +123,10 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     formaPagamento: "",
     categoria: "",
     observacao: "",
+    parcelaAtual: "",
+    parcelaTotal: "",
+    caixaConta: "",
+    detalhePagamento: "",
     status: "pendente" as "pendente" | "atrasado" | "pago",
   });
 
@@ -156,6 +163,10 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       formaPagamento: fatura.formaPagamento ?? "",
       categoria: fatura.categoria ?? "",
       observacao: fatura.observacao ?? "",
+      parcelaAtual: fatura.parcelaAtual != null ? String(fatura.parcelaAtual) : "",
+      parcelaTotal: fatura.parcelaTotal != null ? String(fatura.parcelaTotal) : "",
+      caixaConta: fatura.caixaConta ?? "",
+      detalhePagamento: fatura.detalhePagamento ?? "",
       status: fatura.status,
     };
     setForm(baseForm);
@@ -239,6 +250,10 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           formaPagamento: form.formaPagamento || undefined,
           categoria: form.categoria || undefined,
           observacao: form.observacao || undefined,
+          parcelaAtual: parseInt2(form.parcelaAtual),
+          parcelaTotal: parseInt2(form.parcelaTotal),
+          caixaConta: form.caixaConta || undefined,
+          detalhePagamento: form.detalhePagamento || undefined,
           status: form.status,
         },
       },
@@ -305,18 +320,38 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               <Input value={form.numeroNfe} onChange={(e) => set("numeroNfe")(e.target.value)} className="h-7 text-xs px-2" placeholder="Número da nota fiscal" />
             </div>
 
-            {/* Referente */}
-            <div className="flex flex-col gap-0.5">
-              <Label className="text-[11px] text-muted-foreground">
-                Referente ({form.descricao.length}/100)
-              </Label>
-              <Input
-                value={form.descricao}
-                onChange={(e) => set("descricao")(e.target.value)}
-                maxLength={100}
-                className="h-7 text-xs px-2"
-                placeholder="Descrição / referente"
-              />
+            {/* Referente + Parcela */}
+            <div className="flex gap-2 items-end">
+              <div className="flex flex-col gap-0.5 flex-1">
+                <Label className="text-[11px] text-muted-foreground">
+                  Referente ({form.descricao.length}/100)
+                </Label>
+                <Input
+                  value={form.descricao}
+                  onChange={(e) => set("descricao")(e.target.value)}
+                  maxLength={100}
+                  className="h-7 text-xs px-2"
+                  placeholder="Descrição / referente"
+                />
+              </div>
+              <div className="flex flex-col gap-0.5 shrink-0">
+                <Label className="text-[11px] text-muted-foreground">Parcela</Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    value={form.parcelaAtual}
+                    onChange={(e) => set("parcelaAtual")(e.target.value.replace(/\D/g, ""))}
+                    className="h-7 text-xs px-2 w-12 text-center"
+                    placeholder="1"
+                  />
+                  <span className="text-xs text-muted-foreground">/</span>
+                  <Input
+                    value={form.parcelaTotal}
+                    onChange={(e) => set("parcelaTotal")(e.target.value.replace(/\D/g, ""))}
+                    className="h-7 text-xs px-2 w-12 text-center"
+                    placeholder="1"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Datas + Valor */}
@@ -400,7 +435,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </div>
                 </div>
 
-                {/* (=) Valor a Receber — auto-calculado, editável */}
+                {/* (=) Valor a Receber */}
                 <div className="flex flex-col gap-0.5">
                   <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
                     (=) Valor a Receber
@@ -419,10 +454,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
                     <BRLInput
                       value={form.pagoR}
-                      onChange={(v) => {
-                        setPagoRManual(true);
-                        set("pagoR")(v);
-                      }}
+                      onChange={(v) => { setPagoRManual(true); set("pagoR")(v); }}
                       className={cn(
                         "font-medium",
                         !isOverridden && "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
@@ -430,20 +462,35 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                     />
                   </div>
                   {isOverridden && (
-                    <span className="text-[10px] text-amber-500">
-                      calculado: R$ {toBRL(valorCalc)}
-                    </span>
+                    <span className="text-[10px] text-amber-500">calculado: R$ {toBRL(valorCalc)}</span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Pagamento */}
+            {/* Pagamento + Caixa/Conta + Categoria */}
             <div className="grid grid-cols-3 gap-2">
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Pagamento</Label>
                 <DatePickerButton value={form.dataPagamento} onChange={set("dataPagamento")} placeholder="Data pgto." />
               </div>
+              <div className="flex flex-col gap-0.5">
+                <Label className="text-[11px] text-muted-foreground">Caixa/Conta Corrente</Label>
+                <Input
+                  value={form.caixaConta}
+                  onChange={(e) => set("caixaConta")(e.target.value)}
+                  className="h-7 text-xs px-2"
+                  placeholder="Ex: Caixa, Bradesco..."
+                />
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <Label className="text-[11px] text-muted-foreground">Categoria</Label>
+                <Input value={form.categoria} onChange={(e) => set("categoria")(e.target.value)} className="h-7 text-xs px-2" placeholder="Categoria" />
+              </div>
+            </div>
+
+            {/* Forma de pagamento + Detalhe do pagamento + Status */}
+            <div className="grid grid-cols-3 gap-2">
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Forma de Pagamento</Label>
                 <Select value={form.formaPagamento} onValueChange={set("formaPagamento")}>
@@ -461,6 +508,18 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 </Select>
               </div>
               <div className="flex flex-col gap-0.5">
+                <Label className="text-[11px] text-muted-foreground">
+                  Detalhe do Pagamento ({form.detalhePagamento.length}/100)
+                </Label>
+                <Input
+                  value={form.detalhePagamento}
+                  onChange={(e) => set("detalhePagamento")(e.target.value)}
+                  maxLength={100}
+                  className="h-7 text-xs px-2"
+                  placeholder="Detalhe..."
+                />
+              </div>
+              <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Status</Label>
                 <Select value={form.status} onValueChange={(v) => setForm(prev => ({ ...prev, status: v as "pendente" | "atrasado" | "pago" }))}>
                   <SelectTrigger className="h-7 text-xs">
@@ -473,12 +532,6 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-
-            {/* Categoria */}
-            <div className="flex flex-col gap-0.5">
-              <Label className="text-[11px] text-muted-foreground">Categoria</Label>
-              <Input value={form.categoria} onChange={(e) => set("categoria")(e.target.value)} className="h-7 text-xs px-2" placeholder="Categoria" />
             </div>
 
             {/* Observação */}

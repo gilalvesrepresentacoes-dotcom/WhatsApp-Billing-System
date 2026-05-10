@@ -162,6 +162,10 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
   if (acrescimoRNum != null) updateData.acrescimoR = String(acrescimoRNum);
   if (pagoRNum != null) updateData.pagoR = String(pagoRNum);
   if (dataPagamentoStr != null) updateData.dataPagamento = new Date(dataPagamentoStr);
+  if (parsed.data.parcelaAtual != null) updateData.parcelaAtual = parsed.data.parcelaAtual;
+  if (parsed.data.parcelaTotal != null) updateData.parcelaTotal = parsed.data.parcelaTotal;
+  if (parsed.data.caixaConta != null) updateData.caixaConta = parsed.data.caixaConta;
+  if (parsed.data.detalhePagamento != null) updateData.detalhePagamento = parsed.data.detalhePagamento;
 
   const [fatura] = await db
     .update(faturasTable)

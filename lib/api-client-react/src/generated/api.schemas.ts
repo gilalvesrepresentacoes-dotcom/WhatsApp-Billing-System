@@ -141,6 +141,14 @@ export interface Fatura {
   representada?: string | null;
   /** @nullable */
   carteiraCnab?: string | null;
+  /** @nullable */
+  parcelaAtual?: number | null;
+  /** @nullable */
+  parcelaTotal?: number | null;
+  /** @nullable */
+  caixaConta?: string | null;
+  /** @nullable */
+  detalhePagamento?: string | null;
   createdAt: string;
 }
 
@@ -191,6 +199,10 @@ export interface FaturaUpdate {
   jurosMensalPercent?: number;
   jurosR?: number;
   acrescimoR?: number;
+  parcelaAtual?: number;
+  parcelaTotal?: number;
+  caixaConta?: string;
+  detalhePagamento?: string;
 }
 
 export type EnvioTipoMensagem =
