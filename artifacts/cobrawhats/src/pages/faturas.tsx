@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSearch } from "wouter";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -118,9 +118,6 @@ export default function Faturas() {
   const [dataFim, setDataFim] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const tableContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -162,28 +159,6 @@ export default function Faturas() {
     if (colFilters.referente) list = list.filter(f => (f.descricao ?? "").toLowerCase().includes(colFilters.referente.toLowerCase()));
     return list;
   }, [displayFaturas, colFilters]);
-
-  // Reset page to 1 whenever filters or tab change
-  useEffect(() => { setPage(1); }, [status, debouncedSearch, dataInicio, dataFim, colFilters]);
-
-  // Dynamic page size: measure the scroll container and fit rows
-  useEffect(() => {
-    const el = tableContainerRef.current;
-    if (!el) return;
-    const HEADER_ROWS_PX = 76; // ~40px col header + ~36px filter row
-    const ROW_H = 36;
-    const obs = new ResizeObserver(() => {
-      const available = el.clientHeight - HEADER_ROWS_PX;
-      setPageSize(Math.max(5, Math.floor(available / ROW_H)));
-    });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(filteredFaturas.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pagedFaturas = filteredFaturas.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -598,7 +573,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div ref={tableContainerRef} className="flex-1 overflow-x-scroll overflow-y-hidden min-h-0">
+          <div className="flex-1 overflow-x-scroll overflow-y-auto min-h-0">
             <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
               <TableHeader>
                 {/* Column names row */}
@@ -673,8 +648,8 @@ export default function Faturas() {
                       ))}
                     </TableRow>
                   ))
-                ) : pagedFaturas.length > 0 ? (
-                  pagedFaturas.map((fatura) => {
+                ) : filteredFaturas.length > 0 ? (
+                  filteredFaturas.map((fatura) => {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
                     const isAtrasado = fatura.status === "atrasado";
@@ -846,62 +821,6 @@ export default function Faturas() {
             </Table>
           </div>
 
-          {/* Pagination bar */}
-          <div className="flex-shrink-0 flex items-center justify-between border-t bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
-            <span>
-              {filteredFaturas.length === 0 ? "0 registros" : (
-                <>
-                  <span className="font-medium text-foreground">
-                    {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredFaturas.length)}
-                  </span>
-                  {" "}de{" "}
-                  <span className="font-medium text-foreground">{filteredFaturas.length}</span>
-                  {" "}registros
-                </>
-              )}
-            </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost" size="sm"
-                className="h-7 w-7 p-0"
-                onClick={() => setPage(1)}
-                disabled={safePage <= 1}
-                title="Primeira página"
-              >
-                <ChevronsLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost" size="sm"
-                className="h-7 w-7 p-0"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={safePage <= 1}
-                title="Página anterior"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <span className="px-2 font-medium text-foreground">
-                {safePage} / {totalPages}
-              </span>
-              <Button
-                variant="ghost" size="sm"
-                className="h-7 w-7 p-0"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={safePage >= totalPages}
-                title="Próxima página"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost" size="sm"
-                className="h-7 w-7 p-0"
-                onClick={() => setPage(totalPages)}
-                disabled={safePage >= totalPages}
-                title="Última página"
-              >
-                <ChevronsRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
         </CardContent>
       </Card>
 
