@@ -1,4 +1,5 @@
 import { useState } from "react";
+import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListFaturas, 
@@ -21,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X } from "lucide-react";
+import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -127,6 +128,46 @@ export default function Faturas() {
 
   const hasDateFilter = !!dataInicio || !!dataFim;
   const clearDateFilter = () => { setDataInicio(""); setDataFim(""); };
+
+  function handleExportExcel() {
+    if (!faturas || faturas.length === 0) {
+      toast({ title: "Sem dados para exportar", description: "Nenhuma fatura encontrada com os filtros atuais." });
+      return;
+    }
+
+    const statusLabel: Record<string, string> = { pendente: "Pendente", atrasado: "Atrasado", pago: "Pago" };
+
+    const rows = faturas.map((f) => ({
+      "Cliente": f.clienteNome,
+      "Telefone": f.clienteTelefone,
+      "Descrição": f.descricao ?? "",
+      "Vencimento": f.vencimento,
+      "Valor (R$)": f.valor,
+      "Status": statusLabel[f.status] ?? f.status,
+      "Dias de Atraso": f.diasAtraso ?? 0,
+      "Data Pagamento": f.dataPagamento ? f.dataPagamento.split("T")[0] : "",
+      "Nº NF-e": f.numeroNfe ?? "",
+      "Link Pagamento": f.linkPagamento ?? "",
+      "Observação": f.observacao ?? "",
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+
+    const colWidths = [
+      { wch: 28 }, { wch: 18 }, { wch: 30 }, { wch: 14 }, { wch: 14 },
+      { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 35 }, { wch: 30 },
+    ];
+    ws["!cols"] = colWidths;
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Faturas");
+
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    XLSX.writeFile(wb, `faturas_${stamp}.xlsx`);
+
+    toast({ title: "Exportado com sucesso", description: `${faturas.length} fatura(s) exportada(s).` });
+  }
 
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
 
@@ -256,6 +297,15 @@ export default function Faturas() {
           <p className="text-muted-foreground">Gerencie cobranças e pagamentos.</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportExcel}
+            disabled={!faturas || faturas.length === 0}
+            data-testid="button-exportar-excel"
+            title="Exportar lista atual para Excel"
+          >
+            <Download className="mr-2 h-4 w-4" /> Exportar Excel
+          </Button>
           <Button 
             variant="outline"
             onClick={openNovaFatura}
