@@ -133,6 +133,8 @@ export const ListFaturasQueryParams = zod.object({
   status: zod.enum(["pendente", "atrasado", "pago", "todos"]).optional(),
   clienteId: zod.coerce.number().optional(),
   search: zod.coerce.string().optional(),
+  dataInicio: zod.coerce.string().optional(),
+  dataFim: zod.coerce.string().optional(),
 });
 
 export const ListFaturasResponseItem = zod.object({

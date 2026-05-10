@@ -279,6 +279,14 @@ export type ListFaturasParams = {
   status?: ListFaturasStatus;
   clienteId?: number;
   search?: string;
+  /**
+   * Filter invoices with vencimento >= this date (YYYY-MM-DD)
+   */
+  dataInicio?: string;
+  /**
+   * Filter invoices with vencimento <= this date (YYYY-MM-DD)
+   */
+  dataFim?: string;
 };
 
 export type ListFaturasStatus =

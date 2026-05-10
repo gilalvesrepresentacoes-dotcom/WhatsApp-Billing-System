@@ -68,6 +68,14 @@ router.get("/faturas", async (req, res): Promise<void> => {
     rows = rows.filter((f) => f.clienteId === query.data.clienteId);
   }
 
+  if (query.data.dataInicio) {
+    rows = rows.filter((f) => f.vencimento >= query.data.dataInicio!);
+  }
+
+  if (query.data.dataFim) {
+    rows = rows.filter((f) => f.vencimento <= query.data.dataFim!);
+  }
+
   let enriched = await enrichFaturas(rows);
 
   if (query.data.search) {

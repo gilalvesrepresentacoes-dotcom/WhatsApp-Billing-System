@@ -154,6 +154,18 @@ paths:
           schema:
             type: string
           required: false
+        - in: query
+          name: dataInicio
+          schema:
+            type: string
+            description: Filter invoices with vencimento >= this date (YYYY-MM-DD)
+          required: false
+        - in: query
+          name: dataFim
+          schema:
+            type: string
+            description: Filter invoices with vencimento <= this date (YYYY-MM-DD)
+          required: false
       responses:
         "200":
           description: List of invoices

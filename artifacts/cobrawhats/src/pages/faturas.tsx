@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText, Trash2 } from "lucide-react";
+import { Search, MessageSquare, Check, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -70,6 +70,8 @@ export default function Faturas() {
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
+  const [dataInicio, setDataInicio] = useState("");
+  const [dataFim, setDataFim] = useState("");
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -77,7 +79,54 @@ export default function Faturas() {
   const { data: faturas, isLoading } = useListFaturas({
     status: status === ListFaturasStatus.todos ? undefined : status,
     search: debouncedSearch || undefined,
+    dataInicio: dataInicio || undefined,
+    dataFim: dataFim || undefined,
   });
+
+  const hoje = new Date();
+  const fmtDate = (d: Date) => d.toISOString().split("T")[0];
+
+  const presets = [
+    {
+      label: "Este mês",
+      apply: () => {
+        const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+        setDataInicio(fmtDate(ini));
+        setDataFim(fmtDate(fim));
+      },
+    },
+    {
+      label: "Próximo mês",
+      apply: () => {
+        const ini = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 2, 0);
+        setDataInicio(fmtDate(ini));
+        setDataFim(fmtDate(fim));
+      },
+    },
+    {
+      label: "Últimos 30 dias",
+      apply: () => {
+        const ini = new Date(hoje);
+        ini.setDate(ini.getDate() - 30);
+        setDataInicio(fmtDate(ini));
+        setDataFim(fmtDate(hoje));
+      },
+    },
+    {
+      label: "Próximos 30 dias",
+      apply: () => {
+        const fim = new Date(hoje);
+        fim.setDate(fim.getDate() + 30);
+        setDataInicio(fmtDate(hoje));
+        setDataFim(fmtDate(fim));
+      },
+    },
+  ];
+
+  const hasDateFilter = !!dataInicio || !!dataFim;
+  const clearDateFilter = () => { setDataInicio(""); setDataFim(""); };
 
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
 
@@ -224,7 +273,7 @@ export default function Faturas() {
       </div>
 
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-3 space-y-3">
           <div className="flex flex-col sm:flex-row justify-between gap-4">
             <Tabs value={status} onValueChange={(v) => setStatus(v as ListFaturasStatus)} className="w-full sm:w-auto">
               <TabsList>
@@ -245,6 +294,63 @@ export default function Faturas() {
                 data-testid="input-search-faturas"
               />
             </div>
+          </div>
+
+          {/* Date range filter */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 pt-1 border-t">
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground shrink-0">
+              <CalendarRange className="h-4 w-4" />
+              <span>Vencimento:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={dataInicio}
+                  onChange={(e) => setDataInicio(e.target.value)}
+                  className="h-8 w-36 text-sm"
+                  data-testid="input-data-inicio"
+                />
+                <span className="text-muted-foreground text-xs">até</span>
+                <Input
+                  type="date"
+                  value={dataFim}
+                  onChange={(e) => setDataFim(e.target.value)}
+                  className="h-8 w-36 text-sm"
+                  data-testid="input-data-fim"
+                />
+                {hasDateFilter && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearDateFilter}
+                    className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                    data-testid="button-limpar-filtro-data"
+                    title="Limpar filtro de data"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {presets.map((p) => (
+                  <Button
+                    key={p.label}
+                    variant="outline"
+                    size="sm"
+                    onClick={p.apply}
+                    className="h-7 px-2 text-xs"
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            {hasDateFilter && (
+              <Badge variant="secondary" className="text-xs shrink-0 bg-primary/10 text-primary border-primary/20">
+                Filtro ativo
+              </Badge>
+            )}
           </div>
         </CardHeader>
         <CardContent>
