@@ -146,18 +146,20 @@ export default function Dashboard() {
               Clique em uma fatia para ver as faturas daquele status.
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-[300px] flex items-center justify-center">
+          <CardContent className="pt-2">
             {loadingStatus ? (
-              <Skeleton className="h-[250px] w-[250px] rounded-full" />
+              <div className="flex items-center justify-center h-[300px]">
+                <Skeleton className="h-[250px] w-[250px] rounded-full" />
+              </div>
             ) : chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+              <div className="flex justify-center">
+                <PieChart width={480} height={300}>
                   <Pie
                     data={chartData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
+                    innerRadius={80}
+                    outerRadius={120}
                     paddingAngle={2}
                     dataKey="value"
                     onClick={handleSliceClick}
@@ -183,9 +185,11 @@ export default function Dashboard() {
                     onClick={(e) => handleSliceClick({ status: (e as { value?: string }).value?.toLowerCase() })}
                   />
                 </PieChart>
-              </ResponsiveContainer>
+              </div>
             ) : (
-              <div className="text-center text-muted-foreground">Nenhum dado disponível.</div>
+              <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                Nenhum dado disponível.
+              </div>
             )}
           </CardContent>
         </Card>
