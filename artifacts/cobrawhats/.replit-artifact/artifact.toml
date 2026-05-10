@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "CobraWhats"
+version = "1.0.0"
+id = "artifacts/cobrawhats"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21340
+
+[services.development]
+run = "pnpm --filter @workspace/cobrawhats run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/cobrawhats", "run", "build" ]
+publicDir = "artifacts/cobrawhats/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21340"
+BASE_PATH = "/"

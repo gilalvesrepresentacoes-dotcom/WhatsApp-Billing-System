@@ -1,0 +1,101 @@
+import { Router } from "express";
+import { eq } from "drizzle-orm";
+import { db, enviosTable, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
+import { ListEnviosQueryParams, EnviarMensagemFaturaParams } from "@workspace/api-zod";
+import {
+  processarCobrancasInterno,
+  determinaTipoMensagem,
+  mensagemPreventiva,
+  mensagemDiaVencimento,
+  mensagemAtrasoCurto,
+  mensagemNegociacao,
+  mensagemFormal,
+  enviarMensagemWhatsApp,
+} from "../lib/whatsapp";
+
+const router = Router();
+
+router.get("/envios", async (req, res): Promise<void> => {
+  const query = ListEnviosQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  let rows = await db.select().from(enviosTable).orderBy(enviosTable.criadoEm);
+
+  if (query.data.faturaId) {
+    rows = rows.filter((e) => e.faturaId === query.data.faturaId);
+  }
+
+  res.json(rows.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })).reverse());
+});
+
+router.post("/envios/processar", async (req, res): Promise<void> => {
+  const result = await processarCobrancasInterno();
+  res.json({
+    ...result,
+    mensagem: `Processamento concluído: ${result.enviados} mensagens enviadas, ${result.erros} erros.`,
+  });
+});
+
+router.post("/envios/fatura/:faturaId", async (req, res): Promise<void> => {
+  const params = EnviarMensagemFaturaParams.safeParse({ faturaId: Number(req.params.faturaId) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [fatura] = await db.select().from(faturasTable).where(eq(faturasTable.id, params.data.faturaId));
+  if (!fatura) {
+    res.status(404).json({ error: "Fatura não encontrada" });
+    return;
+  }
+
+  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
+  if (!cliente) {
+    res.status(404).json({ error: "Cliente não encontrado" });
+    return;
+  }
+
+  const [config] = await db.select().from(configuracoesTable).limit(1);
+  const nomeEmpresa = config?.nomeEmpresa ?? "Minha Empresa";
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const vencimento = fatura.vencimento;
+  const venc = new Date(vencimento + "T00:00:00");
+  const diffMs = hoje.getTime() - venc.getTime();
+  const diasAtraso = diffMs > 0 ? Math.floor(diffMs / (1000 * 60 * 60 * 24)) : 0;
+  const diasParaVencer = diffMs <= 0 ? Math.floor(-diffMs / (1000 * 60 * 60 * 24)) : null;
+
+  const tipo = determinaTipoMensagem(diasAtraso, diasParaVencer) ?? "atraso_curto";
+  const valor = parseFloat(fatura.valor);
+  const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+  const descricao = fatura.descricao ?? "Fatura";
+
+  let mensagem = "";
+  if (tipo === "preventiva") mensagem = mensagemPreventiva(cliente.nome, valor, vencimento, link, descricao, nomeEmpresa);
+  else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(cliente.nome, valor, link, descricao, nomeEmpresa);
+  else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
+  else if (tipo === "negociacao") mensagem = mensagemNegociacao(cliente.nome, valor, diasAtraso, link, descricao, nomeEmpresa);
+  else if (tipo === "formal") mensagem = mensagemFormal(cliente.nome, valor, diasAtraso, descricao, nomeEmpresa);
+
+  const statusEnvio = await enviarMensagemWhatsApp(cliente.telefone, mensagem, {
+    whatsappToken: config?.whatsappToken,
+    whatsappApiUrl: config?.whatsappApiUrl,
+  });
+
+  const [envio] = await db.insert(enviosTable).values({
+    faturaId: fatura.id,
+    clienteNome: cliente.nome,
+    telefone: cliente.telefone,
+    tipoMensagem: tipo,
+    mensagem,
+    status: statusEnvio,
+  }).returning();
+
+  res.json({ ...envio, criadoEm: envio.criadoEm.toISOString() });
+});
+
+export default router;

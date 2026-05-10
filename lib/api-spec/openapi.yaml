@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CobraWhats - Sistema de Cobrança com WhatsApp
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: clientes
+    description: Customer operations
+  - name: faturas
+    description: Invoice operations
+  - name: envios
+    description: WhatsApp message sending operations
+  - name: dashboard
+    description: Dashboard summary operations
+  - name: configuracoes
+    description: System settings operations
+  - name: excel
+    description: Excel import operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +36,723 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /clientes:
+    get:
+      operationId: listClientes
+      tags: [clientes]
+      summary: List all customers
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+          required: false
+      responses:
+        "200":
+          description: List of customers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Cliente"
+    post:
+      operationId: createCliente
+      tags: [clientes]
+      summary: Create a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cliente"
+
+  /clientes/{id}:
+    get:
+      operationId: getCliente
+      tags: [clientes]
+      summary: Get a customer by ID
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Customer found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cliente"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCliente
+      tags: [clientes]
+      summary: Update a customer
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cliente"
+    delete:
+      operationId: deleteCliente
+      tags: [clientes]
+      summary: Delete a customer
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "204":
+          description: Deleted
+
+  /faturas:
+    get:
+      operationId: listFaturas
+      tags: [faturas]
+      summary: List invoices
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pendente, atrasado, pago, todos]
+          required: false
+        - in: query
+          name: clienteId
+          schema:
+            type: integer
+          required: false
+        - in: query
+          name: search
+          schema:
+            type: string
+          required: false
+      responses:
+        "200":
+          description: List of invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Fatura"
+    post:
+      operationId: createFatura
+      tags: [faturas]
+      summary: Create an invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaturaInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fatura"
+
+  /faturas/{id}:
+    get:
+      operationId: getFatura
+      tags: [faturas]
+      summary: Get an invoice by ID
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Invoice found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fatura"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateFatura
+      tags: [faturas]
+      summary: Update invoice status or fields
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaturaUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fatura"
+    delete:
+      operationId: deleteFatura
+      tags: [faturas]
+      summary: Delete an invoice
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "204":
+          description: Deleted
+
+  /faturas/{id}/pagar:
+    patch:
+      operationId: pagarFatura
+      tags: [faturas]
+      summary: Mark an invoice as paid
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Marked as paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fatura"
+
+  /envios:
+    get:
+      operationId: listEnvios
+      tags: [envios]
+      summary: List WhatsApp message history
+      parameters:
+        - in: query
+          name: faturaId
+          schema:
+            type: integer
+          required: false
+      responses:
+        "200":
+          description: Message history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Envio"
+
+  /envios/processar:
+    post:
+      operationId: processarCobrancas
+      tags: [envios]
+      summary: Process and send WhatsApp billing messages for all pending invoices
+      responses:
+        "200":
+          description: Processing result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessarResult"
+
+  /envios/fatura/{faturaId}:
+    post:
+      operationId: enviarMensagemFatura
+      tags: [envios]
+      summary: Send a WhatsApp message for a specific invoice
+      parameters:
+        - in: path
+          name: faturaId
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envio"
+        "404":
+          description: Invoice not found
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/faturas-por-status:
+    get:
+      operationId: getFaturasPorStatus
+      tags: [dashboard]
+      summary: Get invoice counts grouped by status
+      responses:
+        "200":
+          description: Counts by status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StatusCount"
+
+  /dashboard/envios-recentes:
+    get:
+      operationId: getEnviosRecentes
+      tags: [dashboard]
+      summary: Get recent WhatsApp message sends
+      responses:
+        "200":
+          description: Recent sends
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Envio"
+
+  /dashboard/maiores-devedores:
+    get:
+      operationId: getMaioresDevedores
+      tags: [dashboard]
+      summary: Get top customers by overdue amount
+      responses:
+        "200":
+          description: Top debtors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Devedor"
+
+  /configuracoes:
+    get:
+      operationId: getConfiguracoes
+      tags: [configuracoes]
+      summary: Get system settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Configuracoes"
+    patch:
+      operationId: updateConfiguracoes
+      tags: [configuracoes]
+      summary: Update system settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfiguracoesUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Configuracoes"
+
+  /excel/importar:
+    post:
+      operationId: importarExcel
+      tags: [excel]
+      summary: Import customers and invoices from Excel file (multipart form)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportarExcelRequest"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportarExcelResult"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    Cliente:
+      type: object
+      required: [id, nome, telefone, createdAt]
+      properties:
+        id:
+          type: integer
+        codigoExterno:
+          type: ["string", "null"]
+        nome:
+          type: string
+        cnpj:
+          type: ["string", "null"]
+        telefone:
+          type: string
+        logradouro:
+          type: ["string", "null"]
+        numero:
+          type: ["string", "null"]
+        complemento:
+          type: ["string", "null"]
+        bairro:
+          type: ["string", "null"]
+        cidade:
+          type: ["string", "null"]
+        estado:
+          type: ["string", "null"]
+        cep:
+          type: ["string", "null"]
+        consentimento:
+          type: boolean
+        createdAt:
+          type: string
+
+    ClienteInput:
+      type: object
+      required: [nome, telefone]
+      properties:
+        codigoExterno:
+          type: string
+        nome:
+          type: string
+        cnpj:
+          type: string
+        telefone:
+          type: string
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+        bairro:
+          type: string
+        cidade:
+          type: string
+        estado:
+          type: string
+        cep:
+          type: string
+        consentimento:
+          type: boolean
+
+    ClienteUpdate:
+      type: object
+      properties:
+        nome:
+          type: string
+        cnpj:
+          type: string
+        telefone:
+          type: string
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+        bairro:
+          type: string
+        cidade:
+          type: string
+        estado:
+          type: string
+        cep:
+          type: string
+        consentimento:
+          type: boolean
+
+    Fatura:
+      type: object
+      required: [id, clienteId, clienteNome, clienteTelefone, valor, vencimento, status, diasAtraso, createdAt]
+      properties:
+        id:
+          type: integer
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        clienteTelefone:
+          type: string
+        descricao:
+          type: ["string", "null"]
+        valor:
+          type: number
+        vencimento:
+          type: string
+        emissao:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pendente, atrasado, pago]
+        diasAtraso:
+          type: integer
+        diasParaVencer:
+          type: ["integer", "null"]
+        dataPagamento:
+          type: ["string", "null"]
+        linkPagamento:
+          type: ["string", "null"]
+        numeroNfe:
+          type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        vendedor:
+          type: ["string", "null"]
+        observacao:
+          type: ["string", "null"]
+        multaR:
+          type: ["number", "null"]
+        jurosR:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+
+    FaturaInput:
+      type: object
+      required: [clienteId, valor, vencimento]
+      properties:
+        clienteId:
+          type: integer
+        descricao:
+          type: string
+        valor:
+          type: number
+        vencimento:
+          type: string
+        emissao:
+          type: string
+        linkPagamento:
+          type: string
+        numeroNfe:
+          type: string
+        numeroPedido:
+          type: string
+        vendedor:
+          type: string
+        observacao:
+          type: string
+        multaR:
+          type: number
+        jurosR:
+          type: number
+
+    FaturaUpdate:
+      type: object
+      properties:
+        descricao:
+          type: string
+        valor:
+          type: number
+        vencimento:
+          type: string
+        status:
+          type: string
+          enum: [pendente, atrasado, pago]
+        linkPagamento:
+          type: string
+        observacao:
+          type: string
+
+    Envio:
+      type: object
+      required: [id, faturaId, clienteNome, telefone, tipoMensagem, status, criadoEm]
+      properties:
+        id:
+          type: integer
+        faturaId:
+          type: integer
+        clienteNome:
+          type: string
+        telefone:
+          type: string
+        tipoMensagem:
+          type: string
+          enum: [preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+        mensagem:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [enviado, simulado, erro]
+        criadoEm:
+          type: string
+
+    ProcessarResult:
+      type: object
+      required: [enviados, erros, total]
+      properties:
+        enviados:
+          type: integer
+        erros:
+          type: integer
+        total:
+          type: integer
+        mensagem:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [totalClientes, totalFaturas, faturasPendentes, faturasAtrasadas, faturasPagas, valorTotalPendente, valorTotalAtrasado, totalEnvios]
+      properties:
+        totalClientes:
+          type: integer
+        totalFaturas:
+          type: integer
+        faturasPendentes:
+          type: integer
+        faturasAtrasadas:
+          type: integer
+        faturasPagas:
+          type: integer
+        valorTotalPendente:
+          type: number
+        valorTotalAtrasado:
+          type: number
+        totalEnvios:
+          type: integer
+
+    StatusCount:
+      type: object
+      required: [status, count, valor]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+        valor:
+          type: number
+
+    Devedor:
+      type: object
+      required: [clienteId, clienteNome, totalDevido, quantidadeFaturas]
+      properties:
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        totalDevido:
+          type: number
+        quantidadeFaturas:
+          type: integer
+
+    Configuracoes:
+      type: object
+      required: [id, nomeEmpresa, whatsappApiUrl, whatsappToken, horarioEnvio1, horarioEnvio2, ativo]
+      properties:
+        id:
+          type: integer
+        nomeEmpresa:
+          type: string
+        whatsappApiUrl:
+          type: ["string", "null"]
+        whatsappToken:
+          type: ["string", "null"]
+        numeroWhatsapp:
+          type: ["string", "null"]
+        horarioEnvio1:
+          type: string
+        horarioEnvio2:
+          type: string
+        ativo:
+          type: boolean
+        updatedAt:
+          type: string
+
+    ConfiguracoesUpdate:
+      type: object
+      properties:
+        nomeEmpresa:
+          type: string
+        whatsappApiUrl:
+          type: string
+        whatsappToken:
+          type: string
+        numeroWhatsapp:
+          type: string
+        horarioEnvio1:
+          type: string
+        horarioEnvio2:
+          type: string
+        ativo:
+          type: boolean
+
+    ImportarExcelRequest:
+      type: object
+      required: [dados]
+      properties:
+        dados:
+          type: string
+          description: Base64-encoded Excel file content
+        nomeArquivo:
+          type: string
+
+    ImportarExcelResult:
+      type: object
+      required: [importados, erros, totalClientes, totalFaturas]
+      properties:
+        importados:
+          type: integer
+        erros:
+          type: array
+          items:
+            type: string
+        totalClientes:
+          type: integer
+        totalFaturas:
+          type: integer
+        nomeArquivo:
+          type: ["string", "null"]

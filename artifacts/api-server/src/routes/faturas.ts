@@ -1,0 +1,190 @@
+import { Router } from "express";
+import { eq, and, or } from "drizzle-orm";
+import { db, faturasTable, clientesTable } from "@workspace/db";
+import {
+  ListFaturasQueryParams,
+  CreateFaturaBody,
+  GetFaturaParams,
+  UpdateFaturaParams,
+  UpdateFaturaBody,
+  DeleteFaturaParams,
+  PagarFaturaParams,
+} from "@workspace/api-zod";
+
+const router = Router();
+
+function calcDiasAtraso(vencimento: string): number {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = new Date(vencimento + "T00:00:00");
+  const diff = hoje.getTime() - venc.getTime();
+  return diff > 0 ? Math.floor(diff / (1000 * 60 * 60 * 24)) : 0;
+}
+
+function calcDiasParaVencer(vencimento: string): number | null {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = new Date(vencimento + "T00:00:00");
+  const diff = venc.getTime() - hoje.getTime();
+  return diff >= 0 ? Math.floor(diff / (1000 * 60 * 60 * 24)) : null;
+}
+
+async function enrichFatura(f: typeof faturasTable.$inferSelect) {
+  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, f.clienteId));
+  const diasAtraso = f.status !== "pago" ? calcDiasAtraso(f.vencimento) : 0;
+  const diasParaVencer = f.status !== "pago" ? calcDiasParaVencer(f.vencimento) : null;
+  return {
+    ...f,
+    valor: parseFloat(f.valor),
+    multaR: f.multaR ? parseFloat(f.multaR) : null,
+    jurosR: f.jurosR ? parseFloat(f.jurosR) : null,
+    clienteNome: cliente?.nome ?? "Desconhecido",
+    clienteTelefone: cliente?.telefone ?? "",
+    diasAtraso,
+    diasParaVencer,
+    dataPagamento: f.dataPagamento ? f.dataPagamento.toISOString() : null,
+    createdAt: f.createdAt.toISOString(),
+  };
+}
+
+async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
+  return Promise.all(rows.map(enrichFatura));
+}
+
+router.get("/faturas", async (req, res): Promise<void> => {
+  const query = ListFaturasQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  let rows = await db.select().from(faturasTable).orderBy(faturasTable.vencimento);
+
+  if (query.data.status && query.data.status !== "todos") {
+    rows = rows.filter((f) => f.status === query.data.status);
+  }
+
+  if (query.data.clienteId) {
+    rows = rows.filter((f) => f.clienteId === query.data.clienteId);
+  }
+
+  let enriched = await enrichFaturas(rows);
+
+  if (query.data.search) {
+    const search = query.data.search.toLowerCase();
+    enriched = enriched.filter(
+      (f) =>
+        f.clienteNome.toLowerCase().includes(search) ||
+        (f.descricao && f.descricao.toLowerCase().includes(search)) ||
+        (f.numeroNfe && f.numeroNfe.includes(search))
+    );
+  }
+
+  res.json(enriched);
+});
+
+router.post("/faturas", async (req, res): Promise<void> => {
+  const parsed = CreateFaturaBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [fatura] = await db.insert(faturasTable).values({
+    ...parsed.data,
+    valor: String(parsed.data.valor),
+    multaR: parsed.data.multaR != null ? String(parsed.data.multaR) : undefined,
+    jurosR: parsed.data.jurosR != null ? String(parsed.data.jurosR) : undefined,
+  }).returning();
+
+  res.status(201).json(await enrichFatura(fatura));
+});
+
+router.get("/faturas/:id", async (req, res): Promise<void> => {
+  const params = GetFaturaParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [fatura] = await db.select().from(faturasTable).where(eq(faturasTable.id, params.data.id));
+  if (!fatura) {
+    res.status(404).json({ error: "Fatura não encontrada" });
+    return;
+  }
+
+  res.json(await enrichFatura(fatura));
+});
+
+router.patch("/faturas/:id", async (req, res): Promise<void> => {
+  const params = UpdateFaturaParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateFaturaBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: Partial<typeof faturasTable.$inferInsert> = { ...parsed.data };
+  if (parsed.data.valor != null) updateData.valor = String(parsed.data.valor);
+
+  const [fatura] = await db
+    .update(faturasTable)
+    .set(updateData)
+    .where(eq(faturasTable.id, params.data.id))
+    .returning();
+
+  if (!fatura) {
+    res.status(404).json({ error: "Fatura não encontrada" });
+    return;
+  }
+
+  res.json(await enrichFatura(fatura));
+});
+
+router.delete("/faturas/:id", async (req, res): Promise<void> => {
+  const params = DeleteFaturaParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [fatura] = await db
+    .delete(faturasTable)
+    .where(eq(faturasTable.id, params.data.id))
+    .returning();
+
+  if (!fatura) {
+    res.status(404).json({ error: "Fatura não encontrada" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+router.patch("/faturas/:id/pagar", async (req, res): Promise<void> => {
+  const params = PagarFaturaParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [fatura] = await db
+    .update(faturasTable)
+    .set({ status: "pago", dataPagamento: new Date() })
+    .where(eq(faturasTable.id, params.data.id))
+    .returning();
+
+  if (!fatura) {
+    res.status(404).json({ error: "Fatura não encontrada" });
+    return;
+  }
+
+  res.json(await enrichFatura(fatura));
+});
+
+export default router;

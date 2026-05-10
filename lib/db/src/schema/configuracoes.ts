@@ -1,0 +1,19 @@
+import { pgTable, text, serial, timestamp, boolean } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const configuracoesTable = pgTable("configuracoes", {
+  id: serial("id").primaryKey(),
+  nomeEmpresa: text("nome_empresa").notNull().default("Minha Empresa Ltda"),
+  whatsappApiUrl: text("whatsapp_api_url"),
+  whatsappToken: text("whatsapp_token"),
+  numeroWhatsapp: text("numero_whatsapp"),
+  horarioEnvio1: text("horario_envio1").notNull().default("09:00"),
+  horarioEnvio2: text("horario_envio2").notNull().default("18:00"),
+  ativo: boolean("ativo").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const insertConfiguracaoSchema = createInsertSchema(configuracoesTable).omit({ id: true, updatedAt: true });
+export type InsertConfiguracao = z.infer<typeof insertConfiguracaoSchema>;
+export type Configuracao = typeof configuracoesTable.$inferSelect;

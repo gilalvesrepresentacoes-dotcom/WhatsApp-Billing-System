@@ -1,0 +1,973 @@
+"""
+SISTEMA DE COBRANÇA COM WHATSAPP - IMPORTAÇÃO DE EXCEL
+Copia e cola este código inteiro no Replit (main.py)
+"""
+
+import asyncio
+import os
+import tempfile
+from datetime import datetime, timedelta
+from typing import List, Dict, Optional
+from fastapi import FastAPI, HTTPException, Form, UploadFile, File
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+import uvicorn
+import pandas as pd
+import io
+import openpyxl
+from openpyxl import load_workbook
+import hashlib
+import json
+
+# ==================== CONFIGURAÇÕES ====================
+WHATSAPP_API_URL = "https://graph.facebook.com/v18.0/SEU_NUMERO_ID/messages"
+ACCESS_TOKEN = "SEU_TOKEN_DE_ACCESSO_AQUI"
+NOME_EMPRESA = "Minha Empresa Ltda"
+ARQUIVO_DADOS = "dados_cobranca.json"
+
+# ==================== BANCO DE DADOS ====================
+class Database:
+    def __init__(self):
+        self.clientes = {}
+        self.faturas = []
+        self.historico_envios = []
+        self.carregar_dados()
+    
+    def carregar_dados(self):
+        """Carrega dados do arquivo JSON se existir"""
+        if os.path.exists(ARQUIVO_DADOS):
+            try:
+                with open(ARQUIVO_DADOS, 'r', encoding='utf-8') as f:
+                    dados = json.load(f)
+                    self.clientes = dados.get('clientes', {})
+                    # Converter strings de data para datetime
+                    self.faturas = []
+                    for fat in dados.get('faturas', []):
+                        if 'vencimento' in fat and isinstance(fat['vencimento'], str):
+                            fat['vencimento'] = datetime.fromisoformat(fat['vencimento'])
+                        if 'data_pagamento' in fat and fat['data_pagamento'] and isinstance(fat['data_pagamento'], str):
+                            fat['data_pagamento'] = datetime.fromisoformat(fat['data_pagamento'])
+                        self.faturas.append(fat)
+                    self.historico_envios = dados.get('historico_envios', [])
+                print(f"✅ Dados carregados: {len(self.clientes)} clientes, {len(self.faturas)} faturas")
+            except Exception as e:
+                print(f"⚠️ Erro ao carregar dados: {e}")
+    
+    def salvar_dados(self):
+        """Salva dados no arquivo JSON"""
+        try:
+            dados = {
+                'clientes': self.clientes,
+                'faturas': [],
+                'historico_envios': self.historico_envios
+            }
+            for fat in self.faturas:
+                fat_copy = fat.copy()
+                if 'vencimento' in fat_copy and isinstance(fat_copy['vencimento'], datetime):
+                    fat_copy['vencimento'] = fat_copy['vencimento'].isoformat()
+                if 'data_pagamento' in fat_copy and fat_copy['data_pagamento'] and isinstance(fat_copy['data_pagamento'], datetime):
+                    fat_copy['data_pagamento'] = fat_copy['data_pagamento'].isoformat()
+                dados['faturas'].append(fat_copy)
+            
+            with open(ARQUIVO_DADOS, 'w', encoding='utf-8') as f:
+                json.dump(dados, f, ensure_ascii=False, indent=2)
+            print(f"💾 Dados salvos: {len(self.clientes)} clientes, {len(self.faturas)} faturas")
+        except Exception as e:
+            print(f"❌ Erro ao salvar dados: {e}")
+    
+    def importar_excel(self, arquivo_bytes: bytes, nome_arquivo: str) -> Dict:
+        """Importa dados de arquivo Excel com conversão automática de formato"""
+        try:
+            # Verificar extensão e converter se necessário
+            extensao = nome_arquivo.lower().split('.')[-1]
+            
+            # Tentar ler com pandas (suporta .xls e .xlsx)
+            if extensao in ['xls', 'xlsx', 'xlsm', 'xlsb']:
+                # Para arquivos .xls antigos, o pandas lê automaticamente
+                df = pd.read_excel(io.BytesIO(arquivo_bytes), engine='openpyxl' if extensao == 'xlsx' else 'xlrd')
+            else:
+                return {"error": f"Formato não suportado: {extensao}. Use .xls ou .xlsx"}
+            
+            # Limpar nomes das colunas
+            df.columns = df.columns.str.strip()
+            
+            # Mapeamento dos campos esperados
+            clientes_importados = {}
+            faturas_importadas = []
+            erros = []
+            importados = 0
+            
+            for idx, row in df.iterrows():
+                try:
+                    # Extrair dados (tratando valores NaN)
+                    codigo_cliente = str(row.get('Código cliente', row.get('Codigo cliente', ''))).strip()
+                    if not codigo_cliente or pd.isna(codigo_cliente) or codigo_cliente == 'nan':
+                        codigo_cliente = f"CLI_{idx}"
+                    
+                    nome_cliente = str(row.get('Nome cliente', row.get('Nome', ''))).strip()
+                    if pd.isna(nome_cliente) or nome_cliente == 'nan':
+                        nome_cliente = "Cliente sem nome"
+                    
+                    # Dados do cliente
+                    cliente = {
+                        "codigo": codigo_cliente,
+                        "nome": nome_cliente,
+                        "cnpj": self._limpar_texto(row.get('CNPJ cliente', '')),
+                        "logradouro": self._limpar_texto(row.get('Logradouro', '')),
+                        "numero": self._limpar_texto(row.get('Número', '')),
+                        "complemento": self._limpar_texto(row.get('Complemento', '')),
+                        "bairro": self._limpar_texto(row.get('Bairro', '')),
+                        "cidade": self._limpar_texto(row.get('Cidade', '')),
+                        "estado": self._limpar_texto(row.get('Estado', '')),
+                        "cep": self._limpar_texto(row.get('CEP', '')),
+                        "ponto_referencia": self._limpar_texto(row.get('Ponto de referência', '')),
+                        "latitude": self._converter_float(row.get('Latitude', 0)),
+                        "longitude": self._converter_float(row.get('Longitude', 0)),
+                        "telefone": self._limpar_telefone(str(row.get('Telefone', ''))),
+                        "consentimento": True  # Por padrão, assume consentimento
+                    }
+                    
+                    # Validar telefone
+                    if not cliente['telefone'] or len(cliente['telefone']) < 10:
+                        erros.append(f"Linha {idx+2}: Telefone inválido para {cliente['nome']}")
+                        continue
+                    
+                    # Processar data de vencimento
+                    vencimento = row.get('Vencimento', row.get('vencimento', None))
+                    if pd.isna(vencimento):
+                        erros.append(f"Linha {idx+2}: Data de vencimento não informada")
+                        continue
+                    
+                    if isinstance(vencimento, str):
+                        try:
+                            vencimento = datetime.strptime(vencimento, '%Y-%m-%d')
+                        except:
+                            try:
+                                vencimento = datetime.strptime(vencimento, '%d/%m/%Y')
+                            except:
+                                erros.append(f"Linha {idx+2}: Data de vencimento inválida")
+                                continue
+                    elif isinstance(vencimento, datetime):
+                        pass
+                    else:
+                        vencimento = pd.Timestamp(vencimento).to_pydatetime() if hasattr(vencimento, 'to_pydatetime') else vencimento
+                    
+                    # Data de emissão
+                    emissao = row.get('Emissão', row.get('Emissao', None))
+                    if pd.notna(emissao):
+                        if isinstance(emissao, str):
+                            try:
+                                emissao = datetime.strptime(emissao, '%Y-%m-%d')
+                            except:
+                                emissao = datetime.now()
+                        elif isinstance(emissao, datetime):
+                            pass
+                        else:
+                            emissao = pd.Timestamp(emissao).to_pydatetime() if hasattr(emissao, 'to_pydatetime') else datetime.now()
+                    else:
+                        emissao = datetime.now()
+                    
+                    # Data de pagamento (se houver)
+                    data_pagamento = row.get('Data pagamento', None)
+                    if pd.notna(data_pagamento):
+                        if isinstance(data_pagamento, str):
+                            try:
+                                data_pagamento = datetime.strptime(data_pagamento, '%Y-%m-%d')
+                            except:
+                                data_pagamento = None
+                        elif isinstance(data_pagamento, datetime):
+                            pass
+                        else:
+                            data_pagamento = pd.Timestamp(data_pagamento).to_pydatetime() if hasattr(data_pagamento, 'to_pydatetime') else None
+                    else:
+                        data_pagamento = None
+                    
+                    # Calcular status
+                    status = "pendente"
+                    hoje = datetime.now()
+                    if data_pagamento:
+                        status = "pago"
+                    elif vencimento < hoje:
+                        status = "atrasado"
+                        dias_atraso = (hoje - vencimento).days
+                    else:
+                        dias_atraso = 0
+                    
+                    # Valor
+                    valor = self._converter_float(row.get('Valor R$', row.get('Valor', 0)))
+                    
+                    # Gerar ID da fatura
+                    fatura_id = f"F{datetime.now().strftime('%Y%m%d%H%M%S')}_{idx}"
+                    
+                    fatura = {
+                        "id": fatura_id,
+                        "cliente_id": codigo_cliente,
+                        "emissao": emissao,
+                        "vencimento": vencimento,
+                        "valor": valor,
+                        "status": status,
+                        "dias_atraso": dias_atraso if status == "atrasado" else 0,
+                        "link_pagamento": f"https://pagamento.com/pay/{fatura_id}",
+                        "descricao": self._limpar_texto(row.get('Referente', 'Fatura')),
+                        "data_pagamento": data_pagamento,
+                        "pago_r": self._converter_float(row.get('Pago R$', 0)),
+                        "desconto_r": self._converter_float(row.get('Desconto R$', 0)),
+                        "abatimento_r": self._converter_float(row.get('Abatimento R$', 0)),
+                        "multa_r": self._converter_float(row.get('Multa R$', 0)),
+                        "multa_percentual": self._converter_float(row.get('Multa %', 0)),
+                        "juros_r": self._converter_float(row.get('Juros R$', 0)),
+                        "juros_mensal_percentual": self._converter_float(row.get('Juros Mensal %', 0)),
+                        "acrescimo_r": self._converter_float(row.get('Acréscimo R$', 0)),
+                        "forma_pagamento": self._limpar_texto(row.get('Forma de pagamento', '')),
+                        "categoria": self._limpar_texto(row.get('Categoria', '')),
+                        "numero_pedido": self._limpar_texto(row.get('Número do pedido', '')),
+                        "emissao_pedido": self._limpar_texto(row.get('Emissão do pedido', '')),
+                        "numero_nfe": self._limpar_texto(row.get('Número da NF-e', '')),
+                        "vendedor": self._limpar_texto(row.get('Vendedor', '')),
+                        "representada": self._limpar_texto(row.get('Representada', '')),
+                        "observacao": self._limpar_texto(row.get('Observação', '')),
+                        "carteira_cnab": self._limpar_texto(row.get('Carteira CNAB', ''))
+                    }
+                    
+                    # Adicionar cliente
+                    if codigo_cliente not in self.clientes:
+                        self.clientes[codigo_cliente] = cliente
+                    
+                    faturas_importadas.append(fatura)
+                    importados += 1
+                    
+                except Exception as e:
+                    erros.append(f"Linha {idx+2}: Erro ao processar - {str(e)}")
+            
+            # Adicionar faturas ao banco
+            self.faturas.extend(faturas_importadas)
+            self.salvar_dados()
+            
+            return {
+                "success": True,
+                "importados": importados,
+                "erros": erros,
+                "total_clientes": len(self.clientes),
+                "total_faturas": len(self.faturas),
+                "arquivo_original": nome_arquivo
+            }
+            
+        except Exception as e:
+            return {"error": f"Erro ao importar arquivo: {str(e)}"}
+    
+    def _limpar_texto(self, valor) -> str:
+        """Limpa texto, tratando NaN"""
+        if pd.isna(valor):
+            return ""
+        return str(valor).strip()
+    
+    def _limpar_telefone(self, telefone: str) -> str:
+        """Limpa e formata telefone"""
+        import re
+        numeros = re.sub(r'\D', '', telefone)
+        if len(numeros) == 10:
+            return f"55{numeros}"
+        elif len(numeros) == 11:
+            return f"55{numeros}"
+        elif len(numeros) == 12 and numeros.startswith('55'):
+            return numeros
+        elif len(numeros) == 13 and numeros.startswith('55'):
+            return numeros
+        return numeros
+    
+    def _converter_float(self, valor) -> float:
+        """Converte para float, tratando diferentes formatos"""
+        if pd.isna(valor):
+            return 0.0
+        if isinstance(valor, (int, float)):
+            return float(valor)
+        if isinstance(valor, str):
+            valor = valor.replace('R$', '').replace('.', '').replace(',', '.').strip()
+            try:
+                return float(valor)
+            except:
+                return 0.0
+        return 0.0
+    
+    def get_faturas_pendentes(self) -> List[Dict]:
+        """Retorna todas as faturas pendentes/atrasadas com dados do cliente"""
+        hoje = datetime.now()
+        resultados = []
+        
+        for fatura in self.faturas:
+            if fatura["status"] in ["pendente", "atrasado"]:
+                cliente = self.clientes.get(fatura["cliente_id"])
+                if cliente and cliente.get("consentimento", True):
+                    dias_atraso = fatura.get("dias_atraso", 0)
+                    if fatura["status"] == "atrasado" and dias_atraso == 0:
+                        dias_atraso = max(0, (hoje - fatura["vencimento"]).days)
+                    
+                    dias_vencimento = (fatura["vencimento"] - hoje).days if fatura["status"] == "pendente" else None
+                    
+                    resultados.append({
+                        **fatura,
+                        "cliente_nome": cliente["nome"],
+                        "telefone": cliente["telefone"],
+                        "cnpj": cliente.get("cnpj", ""),
+                        "cidade": cliente.get("cidade", ""),
+                        "dias_atraso": dias_atraso,
+                        "dias_para_vencer": dias_vencimento
+                    })
+        return resultados
+    
+    def update_status_fatura(self, fatura_id: str, novo_status: str) -> bool:
+        """Atualiza o status da fatura"""
+        for fatura in self.faturas:
+            if fatura["id"] == fatura_id:
+                fatura["status"] = novo_status
+                if novo_status == "pago":
+                    fatura["data_pagamento"] = datetime.now()
+                self.salvar_dados()
+                print(f"✅ Fatura {fatura_id} atualizada para {novo_status}")
+                return True
+        return False
+    
+    def registrar_envio(self, telefone: str, tipo: str, fatura_id: str):
+        """Registra histórico de envios"""
+        self.historico_envios.append({
+            "data": datetime.now().isoformat(),
+            "telefone": telefone,
+            "tipo": tipo,
+            "fatura_id": fatura_id
+        })
+        self.salvar_dados()
+    
+    def get_estatisticas(self) -> Dict:
+        """Retorna estatísticas do sistema"""
+        faturas_pendentes = self.get_faturas_pendentes()
+        total_valor = sum(f["valor"] for f in self.faturas if f["status"] != "pago")
+        valor_atrasado = sum(f["valor"] for f in faturas_pendentes if f["status"] == "atrasado")
+        
+        return {
+            "total_clientes": len(self.clientes),
+            "total_faturas": len(self.faturas),
+            "faturas_pendentes": len(faturas_pendentes),
+            "faturas_atrasadas": len([f for f in faturas_pendentes if f["status"] == "atrasado"]),
+            "faturas_pagas": len([f for f in self.faturas if f["status"] == "pago"]),
+            "valor_total_pendente": total_valor,
+            "valor_total_atrasado": valor_atrasado,
+            "total_envios": len(self.historico_envios)
+        }
+
+# Inicializar banco de dados
+db = Database()
+
+# ==================== TEMPLATES DE MENSAGEM ====================
+def mensagem_preventiva(nome: str, valor: float, vencimento: str, link: str, descricao: str) -> str:
+    return f"""🔔 *PREVISÃO DE VENCIMENTO*
+
+Olá *{nome}*, tudo bem?
+
+Lembramos que sua fatura *{descricao}* no valor de *R$ {valor:.2f}* vence em *{vencimento}*.
+
+✅ *Pague antecipadamente* sem sair de casa:
+{link}
+
+💡 Dica: Pagamento antecipado evita esquecimentos e multas.
+
+Qualquer dúvida, estamos aqui!
+
+---
+{NOME_EMPRESA} - Cuidando do seu crédito"""
+
+def mensagem_dia_vencimento(nome: str, valor: float, link: str, descricao: str) -> str:
+    return f"""⏰ *HOJE É O DIA DO VENCIMENTO* ⏰
+
+*{nome}*, sua fatura *{descricao}* de *R$ {valor:.2f}* vence *HOJE*!
+
+⚡ *Pague agora em 1 clique:*
+{link}
+
+Agradecemos pela preferência! 💙
+
+---
+{NOME_EMPRESA}"""
+
+def mensagem_atraso_curto(nome: str, valor: float, dias: int, link: str, descricao: str) -> str:
+    multa = valor * 0.02
+    return f"""⚠️ *ATENÇÃO - FATURA EM ATRASO* ⚠️
+
+*{nome}*, identificamos que sua fatura *{descricao}* de *R$ {valor:.2f}* está há *{dias} dia(s)* em atraso.
+
+🎯 *Regularize agora sem multa adicional:*
+{link}
+
+🔸 Multa atual: R$ {multa:.2f} (2%)
+
+Se já pagou, desconsidere esta mensagem.
+
+---
+{NOME_EMPRESA} - Evite juros"""
+
+def mensagem_negociacao(nome: str, valor: float, dias: int, link: str, descricao: str) -> str:
+    desconto = valor * 0.10
+    parcelas = valor / 3
+    
+    return f"""📢 *OPORTUNIDADE DE RENEGOCIAÇÃO*
+
+Olá *{nome}*, sua fatura *{descricao}* de *R$ {valor:.2f}* está há *{dias} dias* em atraso.
+
+Para evitar restrições no CPF, oferecemos:
+
+🎁 *OPÇÃO 1:* À vista com *10% OFF* → R$ {valor - desconto:.2f}
+🎁 *OPÇÃO 2:* Parcelamento em *3x* → R$ {parcelas:.2f}/mês
+
+👉 *Renegocie agora:* {link}
+
+Atendimento: (11) 99999-9999
+
+---
+{NOME_EMPRESA} - Boa fé sempre"""
+
+def mensagem_formal(nome: str, valor: float, dias: int, descricao: str) -> str:
+    valor_atualizado = valor * 1.15
+    return f"""📌 *COMUNICADO FORMAL - NEGATIVAÇÃO*
+
+Prezado(a) *{nome}*,
+
+Sua dívida referente a *{descricao}* no valor original de *R$ {valor:.2f}* está há *{dias} dias* em atraso.
+
+📍 *SITUAÇÃO ATUAL:*
+- Débito total: R$ {valor_atualizado:.2f}
+- Status: Pré-negativação
+
+⚠️ *CONSEQUÊNCIAS:*
+1. Inclusão do CPF no Serasa/SPC
+2. Restrição de crédito
+
+📞 *ÚLTIMA CHANCE:* Contate nosso jurídico: (11) 99999-9999
+
+---
+{NOME_EMPRESA} - Recuperação de Crédito"""
+
+async def enviar_whatsapp(telefone: str, mensagem: str) -> Dict:
+    """Envia mensagem via WhatsApp (simulado)"""
+    print(f"\n{'='*60}")
+    print(f"📱 ENVIANDO WHATSAPP PARA: +{telefone}")
+    print(f"⏰ Horário: {datetime.now().strftime('%H:%M:%S')}")
+    print(f"{'='*60}")
+    print(mensagem)
+    print(f"{'='*60}\n")
+    return {"status": "simulado", "telefone": telefone, "mensagem_enviada": True}
+
+async def processar_cobrancas():
+    """Função principal que analisa e envia cobranças"""
+    print(f"\n🔍 Processando cobranças - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    
+    faturas = db.get_faturas_pendentes()
+    enviados = 0
+    
+    for fatura in faturas:
+        telefone = fatura["telefone"]
+        nome = fatura["cliente_nome"]
+        valor = fatura["valor"]
+        link = fatura["link_pagamento"]
+        dias_atraso = fatura.get("dias_atraso", 0)
+        dias_para_vencer = fatura.get("dias_para_vencer")
+        vencimento = fatura["vencimento"].strftime("%d/%m/%Y")
+        descricao = fatura.get("descricao", "fatura")
+        
+        mensagem = None
+        tipo_cobranca = None
+        
+        if dias_para_vencer is not None and 3 <= dias_para_vencer <= 5:
+            mensagem = mensagem_preventiva(nome, valor, vencimento, link, descricao)
+            tipo_cobranca = "preventiva"
+        elif dias_para_vencer == 0:
+            mensagem = mensagem_dia_vencimento(nome, valor, link, descricao)
+            tipo_cobranca = "dia_vencimento"
+        elif 1 <= dias_atraso <= 2:
+            mensagem = mensagem_atraso_curto(nome, valor, dias_atraso, link, descricao)
+            tipo_cobranca = "atraso_curto"
+        elif 5 <= dias_atraso <= 7:
+            mensagem = mensagem_negociacao(nome, valor, dias_atraso, link, descricao)
+            tipo_cobranca = "negociacao"
+        elif dias_atraso >= 15:
+            mensagem = mensagem_formal(nome, valor, dias_atraso, descricao)
+            tipo_cobranca = "formal"
+        
+        if mensagem:
+            await enviar_whatsapp(telefone, mensagem)
+            db.registrar_envio(telefone, tipo_cobranca, fatura["id"])
+            enviados += 1
+            await asyncio.sleep(1)
+    
+    print(f"\n📊 RESUMO: {enviados} mensagens enviadas")
+    return {"enviados": enviados}
+
+# ==================== API FASTAPI ====================
+app = FastAPI(title="Sistema de Cobrança WhatsApp", version="2.0")
+
+class WebhookPagamento(BaseModel):
+    fatura_id: str
+    status: str
+    transacao_id: Optional[str] = None
+
+scheduler = AsyncIOScheduler()
+
+@app.on_event("startup")
+async def startup_event():
+    print("\n" + "="*60)
+    print("🚀 SISTEMA DE COBRANÇA WHATSAPP INICIADO")
+    print("="*60)
+    stats = db.get_estatisticas()
+    print(f"📊 Estatísticas:")
+    print(f"   - Clientes: {stats['total_clientes']}")
+    print(f"   - Faturas: {stats['total_faturas']}")
+    print(f"   - Pendentes: {stats['faturas_pendentes']}")
+    print(f"   - Horários: 09:00 e 18:00")
+    print("="*60 + "\n")
+    
+    scheduler.add_job(processar_cobrancas, CronTrigger(hour=9, minute=0))
+    scheduler.add_job(processar_cobrancas, CronTrigger(hour=18, minute=0))
+    scheduler.start()
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    scheduler.shutdown()
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard():
+    """Dashboard web principal"""
+    faturas = db.get_faturas_pendentes()
+    stats = db.get_estatisticas()
+    hoje = datetime.now().strftime("%d/%m/%Y %H:%M")
+    
+    html = f"""
+    <!DOCTYPE html>
+    <html lang="pt-br">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>CobraWhats - Sistema de Cobrança com Excel</title>
+        <style>
+            * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+            body {{ 
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                min-height: 100vh;
+                padding: 20px;
+            }}
+            .container {{ max-width: 1400px; margin: 0 auto; }}
+            .header {{
+                background: white;
+                border-radius: 15px;
+                padding: 25px;
+                margin-bottom: 25px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            }}
+            h1 {{ color: #075E54; margin-bottom: 5px; }}
+            .subtitle {{ color: #666; margin-bottom: 20px; }}
+            .stats {{
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                gap: 20px;
+                margin-bottom: 25px;
+            }}
+            .stat-card {{
+                background: white;
+                padding: 20px;
+                border-radius: 15px;
+                text-align: center;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+                transition: transform 0.2s;
+            }}
+            .stat-card:hover {{ transform: translateY(-5px); }}
+            .stat-number {{
+                font-size: 2em;
+                font-weight: bold;
+                color: #25D366;
+            }}
+            .stat-label {{ color: #666; margin-top: 10px; font-size: 14px; }}
+            .actions {{
+                background: white;
+                padding: 20px;
+                border-radius: 15px;
+                margin-bottom: 25px;
+                display: flex;
+                gap: 15px;
+                flex-wrap: wrap;
+            }}
+            button, .btn {{
+                background: #25D366;
+                color: white;
+                border: none;
+                padding: 12px 24px;
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: bold;
+                transition: all 0.2s;
+                text-decoration: none;
+                display: inline-block;
+            }}
+            button:hover, .btn:hover {{ transform: translateY(-2px); background: #128C7E; }}
+            .btn-excel {{ background: #217346; }}
+            .btn-excel:hover {{ background: #1E5C3A; }}
+            .btn-warning {{ background: #FF9800; }}
+            .btn-warning:hover {{ background: #F57C00; }}
+            .btn-danger {{ background: #f44336; }}
+            .btn-danger:hover {{ background: #d32f2f; }}
+            .upload-area {{
+                border: 2px dashed #ccc;
+                border-radius: 10px;
+                padding: 20px;
+                text-align: center;
+                background: #f9f9f9;
+                margin-top: 10px;
+            }}
+            .table-wrapper {{
+                background: white;
+                border-radius: 15px;
+                overflow-x: auto;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            th {{
+                background: #075E54;
+                color: white;
+                padding: 12px 15px;
+                text-align: left;
+                font-size: 13px;
+            }}
+            td {{
+                padding: 10px 15px;
+                border-bottom: 1px solid #eee;
+                font-size: 13px;
+            }}
+            .status-pendente {{ color: #FF9800; font-weight: bold; }}
+            .status-atrasado {{ color: #f44336; font-weight: bold; }}
+            .footer {{
+                text-align: center;
+                margin-top: 25px;
+                color: white;
+                font-size: 12px;
+            }}
+            .modal {{
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 1000;
+            }}
+            .modal-content {{
+                background: white;
+                margin: 10% auto;
+                padding: 30px;
+                width: 90%;
+                max-width: 500px;
+                border-radius: 15px;
+            }}
+            @media (max-width: 768px) {{
+                th, td {{ padding: 8px; font-size: 11px; }}
+                .stat-number {{ font-size: 1.5em; }}
+                button {{ padding: 8px 16px; font-size: 12px; }}
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>💰 CobraWhats - Sistema Inteligente de Cobrança</h1>
+                <div class="subtitle">📅 {hoje} | 📊 Importação de Excel Automática | 🌐 WhatsApp API</div>
+            </div>
+            
+            <div class="stats">
+                <div class="stat-card"><div class="stat-number">{stats['total_clientes']}</div><div class="stat-label">Clientes</div></div>
+                <div class="stat-card"><div class="stat-number">{stats['total_faturas']}</div><div class="stat-label">Total Faturas</div></div>
+                <div class="stat-card"><div class="stat-number">{stats['faturas_pendentes']}</div><div class="stat-label">Pendentes</div></div>
+                <div class="stat-card"><div class="stat-number">{stats['faturas_atrasadas']}</div><div class="stat-label">Em Atraso</div></div>
+                <div class="stat-card"><div class="stat-number">R$ {stats['valor_total_pendente']:,.2f}</div><div class="stat-label">Valor Pendente</div></div>
+                <div class="stat-card"><div class="stat-number">{stats['total_envios']}</div><div class="stat-label">Mensagens Enviadas</div></div>
+            </div>
+            
+            <div class="actions">
+                <button onclick="executarCobranca()">▶️ Executar Cobranças</button>
+                <button onclick="abrirModalExcel()" class="btn-excel">📊 Importar Excel</button>
+                <button onclick="simularPagamento()" class="btn-warning">✅ Simular Pagamento</button>
+                <button onclick="verHistorico()">📜 Ver Histórico</button>
+                <button onclick="exportarDados()" class="btn-excel">💾 Exportar Dados</button>
+                <button onclick="window.location.reload()">🔄 Atualizar</button>
+            </div>
+            
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Cliente</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Atraso</th><th>Ação</th></tr>
+                    </thead>
+                    <tbody>
+    """
+    
+    for f in faturas[:50]:  # Limitar a 50 para performance
+        status_class = "status-atrasado" if f['status'] == 'atrasado' else "status-pendente"
+        status_texto = "🔴 ATRASADO" if f['status'] == 'atrasado' else "🟡 PENDENTE"
+        dias_atraso = f"{f['dias_atraso']} dias" if f['dias_atraso'] > 0 else "-"
+        venc = f['vencimento'].strftime('%d/%m/%Y')
+        
+        html += f"""
+            <tr>
+                <td><strong>{f['id']}</strong></td>
+                <td>{f['cliente_nome']}</td>
+                <td>{f.get('descricao', '-')[:30]}</td>
+                <td>R$ {f['valor']:.2f}</td>
+                <td>{venc}</td>
+                <td class="{status_class}">{status_texto}</td>
+                <td>{dias_atraso}</td>
+                <td><button onclick="pagarFatura('{f['id']}')" style="padding:5px 10px; font-size:11px;">✅ Pagar</button></td>
+            </tr>
+        """
+    
+    html += f"""
+                    </tbody>
+                </table>
+                <div style="padding: 10px; text-align: center; color: #666; font-size: 12px;">
+                    Mostrando {min(50, len(faturas))} de {len(faturas)} faturas pendentes
+                </div>
+            </div>
+            
+            <div class="footer">
+                <p>⚡ Envio automático às 09:00 e 18:00 | 📱 Modo demonstração - Mensagens no console</p>
+                <p>🔐 Para produção: Configure o TOKEN do WhatsApp Business API</p>
+            </div>
+        </div>
+        
+        <!-- Modal Excel -->
+        <div id="modalExcel" class="modal">
+            <div class="modal-content">
+                <h2 style="margin-bottom: 20px;">📊 Importar Planilha Excel</h2>
+                <p style="margin-bottom: 15px;">Formatos aceitos: .xls, .xlsx (conversão automática para formato novo)</p>
+                <div class="upload-area">
+                    <input type="file" id="excelFile" accept=".xls,.xlsx,.xlsm,.xlsb" style="margin-bottom: 15px;">
+                    <button onclick="uploadExcel()" class="btn-excel">📤 Enviar e Importar</button>
+                </div>
+                <div id="uploadStatus" style="margin-top: 15px; font-size: 12px;"></div>
+                <button onclick="fecharModal()" style="margin-top: 15px; background: #999;">Fechar</button>
+            </div>
+        </div>
+        
+        <script>
+            function abrirModalExcel() {{
+                document.getElementById('modalExcel').style.display = 'block';
+            }}
+            
+            function fecharModal() {{
+                document.getElementById('modalExcel').style.display = 'none';
+            }}
+            
+            async function uploadExcel() {{
+                const fileInput = document.getElementById('excelFile');
+                const file = fileInput.files[0];
+                if (!file) {{
+                    alert('Selecione um arquivo Excel primeiro!');
+                    return;
+                }}
+                
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                document.getElementById('uploadStatus').innerHTML = '<span style="color: blue;">⏳ Processando arquivo...</span>';
+                
+                try {{
+                    const response = await fetch('/importar_excel', {{
+                        method: 'POST',
+                        body: formData
+                    }});
+                    const result = await response.json();
+                    
+                    if (result.success) {{
+                        let msg = `✅ Importação concluída!\\n`;
+                        msg += `📊 Registros importados: ${result.importados}\\n`;
+                        msg += `👥 Total clientes: ${result.total_clientes}\\n`;
+                        msg += `📄 Total faturas: ${result.total_faturas}`;
+                        if (result.erros && result.erros.length > 0) {{
+                            msg += `\\n\\n⚠️ Erros: ${result.erros.length}`;
+                            console.log('Erros:', result.erros);
+                        }}
+                        alert(msg);
+                        document.getElementById('uploadStatus').innerHTML = '<span style="color: green;">✅ Importado com sucesso!</span>';
+                        setTimeout(() => window.location.reload(), 2000);
+                    }} else {{
+                        alert('❌ Erro: ' + (result.error || 'Falha na importação'));
+                        document.getElementById('uploadStatus').innerHTML = '<span style="color: red;">❌ Erro na importação</span>';
+                    }}
+                }} catch (error) {{
+                    alert('Erro ao enviar arquivo: ' + error.message);
+                    document.getElementById('uploadStatus').innerHTML = '<span style="color: red;">❌ Erro na importação</span>';
+                }}
+            }}
+            
+            async function executarCobranca() {{
+                if(confirm('Executar cobranças agora? Isso enviará mensagens conforme a régua de cobrança.')) {{
+                    const response = await fetch('/disparar_manual', {{ method: 'POST' }});
+                    const result = await response.json();
+                    alert(`✅ Cobranças enviadas!\\nEnviados: ${result.enviados} mensagens\\nVerifique o console para detalhes.`);
+                }}
+            }}
+            
+            async function simularPagamento() {{
+                const faturaId = prompt('Digite o ID da fatura para simular pagamento (ex: F20260510_0):');
+                if(faturaId) {{
+                    const response = await fetch('/webhook/pagamento', {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ fatura_id: faturaId, status: 'pago', transacao_id: 'SIM_' + Date.now() }})
+                    }});
+                    if(response.ok) {{
+                        alert('✅ Pagamento simulado com sucesso!');
+                        window.location.reload();
+                    }} else {{
+                        alert('❌ Fatura não encontrada!');
+                    }}
+                }}
+            }}
+            
+            async function pagarFatura(faturaId) {{
+                if(confirm(`Marcar fatura ${{faturaId}} como paga?`)) {{
+                    const response = await fetch('/webhook/pagamento', {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ fatura_id: faturaId, status: 'pago', transacao_id: 'WEB_' + Date.now() }})
+                    }});
+                    if(response.ok) {{
+                        alert('✅ Pagamento registrado!');
+                        window.location.reload();
+                    }} else {{
+                        alert('❌ Erro ao registrar pagamento!');
+                    }}
+                }}
+            }}
+            
+            async function verHistorico() {{
+                const response = await fetch('/historico');
+                const historico = await response.json();
+                if(historico.length === 0) {{
+                    alert('Nenhum envio registrado ainda.');
+                }} else {{
+                    let msg = '📜 ÚLTIMOS 20 ENVIOS:\\n\\n';
+                    historico.slice(-20).forEach(item => {{
+                        msg += `📅 ${{item.data.split('T')[0]}} - ${{item.tipo}} - ${{item.fatura_id}}\\n`;
+                    }});
+                    alert(msg);
+                }}
+            }}
+            
+            async function exportarDados() {{
+                window.open('/exportar_dados', '_blank');
+            }}
+            
+            window.onclick = function(event) {{
+                const modal = document.getElementById('modalExcel');
+                if (event.target == modal) {{
+                    fecharModal();
+                }}
+            }}
+        </script>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html)
+
+@app.post("/importar_excel")
+async def importar_excel(file: UploadFile = File(...)):
+    """Importa dados de planilha Excel com conversão automática"""
+    try:
+        conteudo = await file.read()
+        resultado = db.importar_excel(conteudo, file.filename)
+        return JSONResponse(content=resultado)
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@app.post("/disparar_manual")
+async def disparar_manual():
+    """Dispara cobranças manualmente"""
+    resultado = await processar_cobrancas()
+    return {"status": "success", "enviados": resultado["enviados"]}
+
+@app.post("/webhook/pagamento")
+async def webhook_pagamento(pagamento: WebhookPagamento):
+    """Webhook para receber confirmação de pagamento"""
+    if pagamento.status == "pago":
+        atualizado = db.update_status_fatura(pagamento.fatura_id, "pago")
+        if atualizado:
+            return {"status": "ok", "fatura": pagamento.fatura_id, "mensagem": "Pagamento registrado"}
+    raise HTTPException(status_code=404, detail="Fatura não encontrada")
+
+@app.get("/historico")
+async def get_historico():
+    """Retorna histórico de envios"""
+    return db.historico_envios
+
+@app.get("/exportar_dados")
+async def exportar_dados():
+    """Exporta todos os dados para Excel"""
+    from fastapi.responses import StreamingResponse
+    
+    # Criar DataFrame com todos os dados
+    dados_exportacao = []
+    for fatura in db.faturas:
+        cliente = db.clientes.get(fatura["cliente_id"], {})
+        dados_exportacao.append({
+            "ID Fatura": fatura["id"],
+            "Código Cliente": fatura["cliente_id"],
+            "Nome Cliente": cliente.get("nome", ""),
+            "CNPJ": cliente.get("cnpj", ""),
+            "Telefone": cliente.get("telefone", ""),
+            "Cidade": cliente.get("cidade", ""),
+            "Emissão": fatura["emissao"].strftime("%Y-%m-%d") if fatura.get("emissao") else "",
+            "Vencimento": fatura["vencimento"].strftime("%Y-%m-%d") if fatura.get("vencimento") else "",
+            "Valor": fatura["valor"],
+            "Status": fatura["status"],
+            "Descrição": fatura.get("descricao", ""),
+            "Data Pagamento": fatura["data_pagamento"].strftime("%Y-%m-%d") if fatura.get("data_pagamento") else "",
+            "Observação": fatura.get("observacao", "")
+        })
+    
+    df = pd.DataFrame(dados_exportacao)
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df.to_excel(writer, sheet_name='Faturas', index=False)
+    
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=dados_cobranca_{datetime.now().strftime('%Y%m%d')}.xlsx"}
+    )
+
+@app.get("/status")
+async def get_status():
+    """Status do sistema"""
+    stats = db.get_estatisticas()
+    return {
+        "sistema": "online",
+        "versao": "2.0",
+        "horario": datetime.now().isoformat(),
+        **stats
+    }
+
+# ==================== MAIN ====================
+if __name__ == "__main__":
+    print("""
+    ╔═══════════════════════════════════════════════════════════════╗
+    ║   🚀 SISTEMA DE COBRANÇA WHATSAPP - VERSÃO 2.0               ║
+    ║                                                               ║
+    ║   ✅ Dashboard: http://localhost:3000                        ║
+    ║   ✅ Importação Excel (conversão automática .xls → .xlsx)   ║
+    ║   ✅ Envio automático: 09:00 e 18:00                         ║
+    ║   ✅ 5 estágios de cobrança implementados                    ║
+    ║   ✅ Persistência de dados em JSON                           ║
+    ║                                                               ║
+    ║   📱 Modo demonstração - Mensagens no console                ║
+    ╚═══════════════════════════════════════════════════════════════╝
+    """)
+    uvicorn.run(app, host="0.0.0.0", port=3000, log_level="info")
