@@ -13,8 +13,9 @@ import {
   useDeleteFatura,
   useListClientes,
   ListFaturasStatus,
-  Fatura
+  Fatura,
 } from "@workspace/api-client-react";
+
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download } from "lucide-react";
+import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -53,6 +54,36 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 
+const A_VENCER_TAB = "a_vencer" as const;
+type TabStatus = ListFaturasStatus | typeof A_VENCER_TAB;
+
+function diasParaVencer(vencimento: string): number {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = new Date(vencimento + "T00:00:00");
+  return Math.round((venc.getTime() - hoje.getTime()) / 86400000);
+}
+
+function BadgeVencer({ vencimento }: { vencimento: string }) {
+  const dias = diasParaVencer(vencimento);
+  if (dias < 0) return null;
+  if (dias === 0) return (
+    <span className="inline-flex items-center gap-0.5 text-xs font-medium text-orange-600 dark:text-orange-400">
+      <Clock className="h-3 w-3" /> Vence hoje
+    </span>
+  );
+  if (dias === 1) return (
+    <span className="inline-flex items-center gap-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+      <Clock className="h-3 w-3" /> Vence amanhã
+    </span>
+  );
+  return (
+    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+      <Clock className="h-3 w-3" /> Vence em {dias} dias
+    </span>
+  );
+}
+
 const novaFaturaSchema = z.object({
   clienteId: z.string().min(1, "Selecione um cliente"),
   descricao: z.string().optional().or(z.literal("")),
@@ -77,7 +108,7 @@ export default function Faturas() {
     return ListFaturasStatus.todos;
   })();
 
-  const [status, setStatus] = useState<ListFaturasStatus>(initialStatus);
+  const [status, setStatus] = useState<TabStatus>(initialStatus);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
@@ -98,12 +129,26 @@ export default function Faturas() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Map the "a_vencer" UI tab to the API "pendente" filter
+  const apiStatus: ListFaturasStatus | undefined = (() => {
+    if (status === A_VENCER_TAB) return ListFaturasStatus.pendente;
+    if (status === ListFaturasStatus.todos) return undefined;
+    return status;
+  })();
+
   const { data: faturas, isLoading } = useListFaturas({
-    status: status === ListFaturasStatus.todos ? undefined : status,
+    status: apiStatus,
     search: debouncedSearch || undefined,
     dataInicio: dataInicio || undefined,
     dataFim: dataFim || undefined,
   });
+
+  // When on "A Vencer" tab, sort by closest due date first
+  const displayFaturas = useMemo(() => {
+    if (!faturas) return faturas;
+    if (status !== A_VENCER_TAB) return faturas;
+    return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  }, [faturas, status]);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -151,23 +196,23 @@ export default function Faturas() {
   const clearDateFilter = () => { setDataInicio(""); setDataFim(""); };
 
   const totals = useMemo(() => {
-    const list = faturas ?? [];
+    const list = displayFaturas ?? [];
     const total = list.reduce((s, f) => s + f.valor, 0);
     const pendente = list.filter((f) => f.status === "pendente").reduce((s, f) => s + f.valor, 0);
     const atrasado = list.filter((f) => f.status === "atrasado").reduce((s, f) => s + f.valor, 0);
     const pago = list.filter((f) => f.status === "pago").reduce((s, f) => s + f.valor, 0);
     return { count: list.length, total, pendente, atrasado, pago };
-  }, [faturas]);
+  }, [displayFaturas]);
 
   function handleExportExcel() {
-    if (!faturas || faturas.length === 0) {
+    if (!displayFaturas || displayFaturas.length === 0) {
       toast({ title: "Sem dados para exportar", description: "Nenhuma fatura encontrada com os filtros atuais." });
       return;
     }
 
     const statusLabel: Record<string, string> = { pendente: "Pendente", atrasado: "Atrasado", pago: "Pago" };
 
-    const rows = faturas.map((f) => ({
+    const rows = displayFaturas.map((f) => ({
       "Cliente": f.clienteNome,
       "Telefone": f.clienteTelefone,
       "Descrição": f.descricao ?? "",
@@ -196,7 +241,7 @@ export default function Faturas() {
     const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
     XLSX.writeFile(wb, `faturas_${stamp}.xlsx`);
 
-    toast({ title: "Exportado com sucesso", description: `${faturas.length} fatura(s) exportada(s).` });
+    toast({ title: "Exportado com sucesso", description: `${displayFaturas.length} fatura(s) exportada(s).` });
   }
 
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
@@ -263,7 +308,7 @@ export default function Faturas() {
     });
   };
 
-  const unpaidIds = (faturas ?? []).filter((f) => f.status !== "pago").map((f) => f.id);
+  const unpaidIds = (displayFaturas ?? []).filter((f) => f.status !== "pago").map((f) => f.id);
   const allUnpaidSelected = unpaidIds.length > 0 && unpaidIds.every((id) => selectedIds.has(id));
 
   const toggleSelectAll = () => {
@@ -368,7 +413,7 @@ export default function Faturas() {
           <Button
             variant="outline"
             onClick={handleExportExcel}
-            disabled={!faturas || faturas.length === 0}
+            disabled={!displayFaturas || displayFaturas.length === 0}
             data-testid="button-exportar-excel"
             title="Exportar lista atual para Excel"
           >
@@ -393,10 +438,11 @@ export default function Faturas() {
       <Card>
         <CardHeader className="pb-3 space-y-3">
           <div className="flex flex-col sm:flex-row justify-between gap-4">
-            <Tabs value={status} onValueChange={(v) => setStatus(v as ListFaturasStatus)} className="w-full sm:w-auto">
+            <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)} className="w-full sm:w-auto">
               <TabsList>
                 <TabsTrigger value={ListFaturasStatus.todos} data-testid="tab-todos">Todas</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.pendente} data-testid="tab-pendentes">Pendentes</TabsTrigger>
+                <TabsTrigger value={A_VENCER_TAB} data-testid="tab-a-vencer">A Vencer</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.atrasado} data-testid="tab-atrasadas">Atrasadas</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.pago} data-testid="tab-pagas">Pagas</TabsTrigger>
               </TabsList>
@@ -473,7 +519,7 @@ export default function Faturas() {
         </CardHeader>
 
         {/* Summary totals bar */}
-        {!isLoading && faturas && (
+        {!isLoading && displayFaturas && (
           <div className="px-6 py-3 border-t bg-muted/30 grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground uppercase tracking-wide">Faturas</span>
@@ -557,8 +603,8 @@ export default function Faturas() {
                       <TableCell className="text-right"><Skeleton className="h-8 w-[120px] ml-auto" /></TableCell>
                     </TableRow>
                   ))
-                ) : faturas && faturas.length > 0 ? (
-                  faturas.map((fatura, i) => {
+                ) : displayFaturas && displayFaturas.length > 0 ? (
+                  displayFaturas.map((fatura, i) => {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
                     return (
@@ -589,10 +635,13 @@ export default function Faturas() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-col">
+                          <div className="flex flex-col gap-0.5">
                             <span>{formatDate(fatura.vencimento)}</span>
                             {fatura.status === 'atrasado' && fatura.diasAtraso > 0 && (
                               <span className="text-xs text-destructive">{fatura.diasAtraso} dias de atraso</span>
+                            )}
+                            {status === A_VENCER_TAB && fatura.status === 'pendente' && (
+                              <BadgeVencer vencimento={fatura.vencimento} />
                             )}
                           </div>
                         </TableCell>
