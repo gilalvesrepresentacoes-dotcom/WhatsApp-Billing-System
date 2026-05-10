@@ -165,7 +165,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       observacao: fatura.observacao ?? "",
       parcelaAtual: fatura.parcelaAtual != null ? String(fatura.parcelaAtual) : "",
       parcelaTotal: fatura.parcelaTotal != null ? String(fatura.parcelaTotal) : "",
-      caixaConta: fatura.caixaConta ?? "",
+      caixaConta: fatura.caixaConta ?? fatura.carteiraCnab ?? "",
       detalhePagamento: fatura.detalhePagamento ?? "",
       status: fatura.status,
     };
