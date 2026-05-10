@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./agingBucket";
 export * from "./cliente";
 export * from "./clienteInput";
 export * from "./clienteUpdate";
@@ -33,4 +34,7 @@ export * from "./listFaturasStatus";
 export * from "./marcarPagoLote200";
 export * from "./marcarPagoLoteInput";
 export * from "./processarResult";
+export * from "./receitaMensalItem";
+export * from "./relatorioStats";
 export * from "./statusCount";
+export * from "./topDevedor";

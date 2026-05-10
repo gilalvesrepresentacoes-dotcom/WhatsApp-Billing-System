@@ -22,8 +22,23 @@ tags:
     description: System settings operations
   - name: excel
     description: Excel import operations
+  - name: relatorios
+    description: Reporting and analytics operations
 
 paths:
+  /relatorios/stats:
+    get:
+      operationId: getRelatorioStats
+      tags: [relatorios]
+      summary: Get reporting statistics
+      responses:
+        "200":
+          description: Relatorio stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelatorioStats"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -868,6 +883,68 @@ components:
           type: string
         templateFormal:
           type: string
+
+    ReceitaMensalItem:
+      type: object
+      required: [mes, recebido, emitido]
+      properties:
+        mes:
+          type: string
+          description: "YYYY-MM"
+        recebido:
+          type: number
+        emitido:
+          type: number
+
+    AgingBucket:
+      type: object
+      required: [faixa, count, valor]
+      properties:
+        faixa:
+          type: string
+        count:
+          type: integer
+        valor:
+          type: number
+
+    TopDevedor:
+      type: object
+      required: [clienteId, clienteNome, totalDevido, quantidadeFaturas]
+      properties:
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        totalDevido:
+          type: number
+        quantidadeFaturas:
+          type: integer
+
+    RelatorioStats:
+      type: object
+      required: [taxaCobranca, receitaMensal, agingBuckets, topDevedores, totalRecebido, totalPendente, totalAtrasado]
+      properties:
+        taxaCobranca:
+          type: number
+          description: Percentage of invoices paid (0-100)
+        totalRecebido:
+          type: number
+        totalPendente:
+          type: number
+        totalAtrasado:
+          type: number
+        receitaMensal:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceitaMensalItem"
+        agingBuckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgingBucket"
+        topDevedores:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopDevedor"
 
     ImportarExcelRequest:
       type: object

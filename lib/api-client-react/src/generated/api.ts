@@ -37,6 +37,7 @@ import type {
   MarcarPagoLote200,
   MarcarPagoLoteInput,
   ProcessarResult,
+  RelatorioStats,
   StatusCount,
 } from "./api.schemas";
 
@@ -48,6 +49,81 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Get reporting statistics
+ */
+export const getGetRelatorioStatsUrl = () => {
+  return `/api/relatorios/stats`;
+};
+
+export const getRelatorioStats = async (
+  options?: RequestInit,
+): Promise<RelatorioStats> => {
+  return customFetch<RelatorioStats>(getGetRelatorioStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRelatorioStatsQueryKey = () => {
+  return [`/api/relatorios/stats`] as const;
+};
+
+export const getGetRelatorioStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRelatorioStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRelatorioStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRelatorioStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRelatorioStats>>
+  > = ({ signal }) => getRelatorioStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRelatorioStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRelatorioStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRelatorioStats>>
+>;
+export type GetRelatorioStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get reporting statistics
+ */
+
+export function useGetRelatorioStats<
+  TData = Awaited<ReturnType<typeof getRelatorioStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRelatorioStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRelatorioStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Health check

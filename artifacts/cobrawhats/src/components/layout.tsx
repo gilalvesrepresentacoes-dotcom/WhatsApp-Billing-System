@@ -8,7 +8,8 @@ import {
   Settings, 
   Upload,
   LogOut,
-  Bell
+  Bell,
+  BarChart2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetDashboardStats } from "@workspace/api-client-react";
@@ -22,6 +23,7 @@ const navItems = [
   { href: "/faturas", label: "Faturas", icon: FileText },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/envios", label: "Envios", icon: Send },
+  { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
   { href: "/excel", label: "Importar Excel", icon: Upload },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];

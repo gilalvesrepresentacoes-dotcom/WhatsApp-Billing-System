@@ -8,6 +8,38 @@
 import * as zod from "zod";
 
 /**
+ * @summary Get reporting statistics
+ */
+export const GetRelatorioStatsResponse = zod.object({
+  taxaCobranca: zod.number().describe("Percentage of invoices paid (0-100)"),
+  totalRecebido: zod.number(),
+  totalPendente: zod.number(),
+  totalAtrasado: zod.number(),
+  receitaMensal: zod.array(
+    zod.object({
+      mes: zod.string().describe("YYYY-MM"),
+      recebido: zod.number(),
+      emitido: zod.number(),
+    }),
+  ),
+  agingBuckets: zod.array(
+    zod.object({
+      faixa: zod.string(),
+      count: zod.number(),
+      valor: zod.number(),
+    }),
+  ),
+  topDevedores: zod.array(
+    zod.object({
+      clienteId: zod.number(),
+      clienteNome: zod.string(),
+      totalDevido: zod.number(),
+      quantidadeFaturas: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

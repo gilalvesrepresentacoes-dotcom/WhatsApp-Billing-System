@@ -294,6 +294,37 @@ export interface ConfiguracoesUpdate {
   templateFormal?: string;
 }
 
+export interface ReceitaMensalItem {
+  /** YYYY-MM */
+  mes: string;
+  recebido: number;
+  emitido: number;
+}
+
+export interface AgingBucket {
+  faixa: string;
+  count: number;
+  valor: number;
+}
+
+export interface TopDevedor {
+  clienteId: number;
+  clienteNome: string;
+  totalDevido: number;
+  quantidadeFaturas: number;
+}
+
+export interface RelatorioStats {
+  /** Percentage of invoices paid (0-100) */
+  taxaCobranca: number;
+  totalRecebido: number;
+  totalPendente: number;
+  totalAtrasado: number;
+  receitaMensal: ReceitaMensalItem[];
+  agingBuckets: AgingBucket[];
+  topDevedores: TopDevedor[];
+}
+
 export interface ImportarExcelRequest {
   /** Base64-encoded Excel file content */
   dados: string;

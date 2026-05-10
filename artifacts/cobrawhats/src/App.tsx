@@ -10,6 +10,7 @@ import Clientes from "@/pages/clientes";
 import Envios from "@/pages/envios";
 import Excel from "@/pages/excel";
 import Configuracoes from "@/pages/configuracoes";
+import Relatorios from "@/pages/relatorios";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -31,6 +32,7 @@ function Router() {
         <Route path="/envios" component={Envios} />
         <Route path="/excel" component={Excel} />
         <Route path="/configuracoes" component={Configuracoes} />
+        <Route path="/relatorios" component={Relatorios} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

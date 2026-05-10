@@ -6,6 +6,7 @@ import enviosRouter from "./envios";
 import dashboardRouter from "./dashboard";
 import configuracoesRouter from "./configuracoes";
 import excelRouter from "./excel";
+import relatoriosRouter from "./relatorios";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(enviosRouter);
 router.use(dashboardRouter);
 router.use(configuracoesRouter);
 router.use(excelRouter);
+router.use(relatoriosRouter);
 
 export default router;
