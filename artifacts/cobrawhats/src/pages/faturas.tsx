@@ -17,6 +17,7 @@ import {
 } from "@workspace/api-client-react";
 
 import { formatCurrency, formatDate } from "@/lib/format";
+import { DatePickerButton } from "@/components/DatePickerButton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -477,21 +478,17 @@ export default function Faturas() {
               <span>Vencimento:</span>
             </div>
             <div className="flex items-center gap-1">
-              <Input
-                type="date"
+              <DatePickerButton
                 value={dataInicio}
-                onChange={(e) => setDataInicio(e.target.value)}
-                className="h-7 w-32 text-xs pl-2 pr-1 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-0.5"
-                lang="pt-BR"
+                onChange={setDataInicio}
+                placeholder="Data início"
                 data-testid="input-data-inicio"
               />
               <span className="text-muted-foreground text-xs">até</span>
-              <Input
-                type="date"
+              <DatePickerButton
                 value={dataFim}
-                onChange={(e) => setDataFim(e.target.value)}
-                className="h-7 w-32 text-xs pl-2 pr-1 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-0.5"
-                lang="pt-BR"
+                onChange={setDataFim}
+                placeholder="Data fim"
                 data-testid="input-data-fim"
               />
               {hasDateFilter && (
