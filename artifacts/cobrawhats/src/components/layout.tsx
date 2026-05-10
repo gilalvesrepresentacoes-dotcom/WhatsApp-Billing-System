@@ -101,7 +101,7 @@ export function Layout({ children }: LayoutProps) {
         </header>
         
         <div className="flex-1 overflow-auto p-8 flex flex-col">
-          <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col min-h-0">
+          <div className="w-full flex-1 flex flex-col min-h-0">
             {children}
           </div>
         </div>
