@@ -7,6 +7,12 @@
  */
 
 export * from "./agingBucket";
+export * from "./authAlterarInput";
+export * from "./authCredenciais";
+export * from "./authLoginResult";
+export * from "./authOkResult";
+export * from "./authRemoverInput";
+export * from "./authStatus";
 export * from "./autoBackupResult";
 export * from "./backupItem";
 export * from "./backupItemTipo";

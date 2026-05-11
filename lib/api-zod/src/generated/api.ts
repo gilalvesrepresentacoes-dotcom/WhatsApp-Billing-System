@@ -8,6 +8,47 @@
 import * as zod from "zod";
 
 /**
+ * @summary Verifica se há senha de acesso configurada
+ */
+export const GetAuthStatusResponse = zod.object({
+  senhaConfigurada: zod.boolean(),
+});
+
+/**
+ * @summary Realiza login com senha
+ */
+export const LoginBody = zod.object({
+  senha: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  token: zod.string(),
+});
+
+/**
+ * @summary Define ou altera a senha de acesso
+ */
+export const AlterarSenhaBody = zod.object({
+  senhaAtual: zod.string().optional(),
+  senhaNova: zod.string(),
+});
+
+export const AlterarSenhaResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Remove a proteção por senha
+ */
+export const RemoverSenhaBody = zod.object({
+  senhaAtual: zod.string().optional(),
+});
+
+export const RemoverSenhaResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Get reporting statistics
  */
 export const GetRelatorioStatsResponse = zod.object({

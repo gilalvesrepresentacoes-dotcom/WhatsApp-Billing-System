@@ -26,8 +26,82 @@ tags:
     description: Reporting and analytics operations
   - name: backups
     description: Backup operations
+  - name: auth
+    description: Authentication operations
 
 paths:
+  /auth/status:
+    get:
+      operationId: getAuthStatus
+      tags: [auth]
+      summary: Verifica se há senha de acesso configurada
+      responses:
+        "200":
+          description: Status da autenticação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Realiza login com senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCredenciais"
+      responses:
+        "200":
+          description: Token de sessão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthLoginResult"
+        "401":
+          description: Senha incorreta
+
+  /auth/alterar-senha:
+    post:
+      operationId: alterarSenha
+      tags: [auth]
+      summary: Define ou altera a senha de acesso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthAlterarInput"
+      responses:
+        "200":
+          description: Senha alterada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+
+  /auth/remover-senha:
+    post:
+      operationId: removerSenha
+      tags: [auth]
+      summary: Remove a proteção por senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthRemoverInput"
+      responses:
+        "200":
+          description: Senha removida com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+
   /relatorios/stats:
     get:
       operationId: getRelatorioStats
@@ -1158,3 +1232,46 @@ components:
           type: integer
         nomeArquivo:
           type: ["string", "null"]
+
+    AuthStatus:
+      type: object
+      required: [senhaConfigurada]
+      properties:
+        senhaConfigurada:
+          type: boolean
+
+    AuthCredenciais:
+      type: object
+      required: [senha]
+      properties:
+        senha:
+          type: string
+
+    AuthAlterarInput:
+      type: object
+      required: [senhaNova]
+      properties:
+        senhaAtual:
+          type: string
+        senhaNova:
+          type: string
+
+    AuthRemoverInput:
+      type: object
+      properties:
+        senhaAtual:
+          type: string
+
+    AuthLoginResult:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    AuthOkResult:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean

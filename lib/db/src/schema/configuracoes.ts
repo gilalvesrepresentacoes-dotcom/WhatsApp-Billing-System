@@ -19,6 +19,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   backupAtivo: boolean("backup_ativo").notNull().default(true),
   backupHorario: text("backup_horario").notNull().default("06:00"),
   backupRetencaoDias: integer("backup_retencao_dias").notNull().default(30),
+  senhaAcesso: text("senha_acesso"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

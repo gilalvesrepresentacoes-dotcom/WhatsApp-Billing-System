@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { autoBackup } from "@workspace/api-client-react";
+import { AuthGuard } from "@/components/auth-guard";
 
 import Dashboard from "@/pages/dashboard";
 import Faturas from "@/pages/faturas";
@@ -55,8 +56,10 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <AutoBackupOnLoad />
-          <Router />
+          <AuthGuard>
+            <AutoBackupOnLoad />
+            <Router />
+          </AuthGuard>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

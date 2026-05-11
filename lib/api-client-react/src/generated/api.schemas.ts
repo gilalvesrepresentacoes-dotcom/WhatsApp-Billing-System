@@ -416,6 +416,31 @@ export interface ImportarExcelResult {
   nomeArquivo?: string | null;
 }
 
+export interface AuthStatus {
+  senhaConfigurada: boolean;
+}
+
+export interface AuthCredenciais {
+  senha: string;
+}
+
+export interface AuthAlterarInput {
+  senhaAtual?: string;
+  senhaNova: string;
+}
+
+export interface AuthRemoverInput {
+  senhaAtual?: string;
+}
+
+export interface AuthLoginResult {
+  token: string;
+}
+
+export interface AuthOkResult {
+  ok: boolean;
+}
+
 export type ListClientesParams = {
   search?: string;
 };
