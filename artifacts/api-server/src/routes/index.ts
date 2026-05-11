@@ -9,10 +9,12 @@ import excelRouter from "./excel";
 import relatoriosRouter from "./relatorios";
 import backupsRouter from "./backups";
 import authRouter from "./auth";
+import usuariosRouter from "./usuarios";
 
 const router: IRouter = Router();
 
 router.use(authRouter);
+router.use(usuariosRouter);
 router.use(healthRouter);
 router.use(clientesRouter);
 router.use(faturasRouter);

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useGetAuthStatus } from "@workspace/api-client-react";
 import Login from "@/pages/login";
 
 const TOKEN_KEY = "cobrawhats_token";
 const TOKEN_EXPIRY_KEY = "cobrawhats_token_expiry";
+const ROLE_KEY = "cobrawhats_role";
+const NOME_KEY = "cobrawhats_nome";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function getAuthToken(): string | null {
@@ -11,21 +13,50 @@ export function getAuthToken(): string | null {
   const expiry = localStorage.getItem(TOKEN_EXPIRY_KEY);
   if (!token || !expiry) return null;
   if (Date.now() > Number(expiry)) {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(TOKEN_EXPIRY_KEY);
+    clearAuthToken();
     return null;
   }
   return token;
 }
 
-export function saveAuthToken(token: string) {
+export function saveAuthSession(token: string, role: string, nome: string) {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(TOKEN_EXPIRY_KEY, String(Date.now() + TTL_MS));
+  localStorage.setItem(ROLE_KEY, role);
+  localStorage.setItem(NOME_KEY, nome);
 }
 
 export function clearAuthToken() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TOKEN_EXPIRY_KEY);
+  localStorage.removeItem(ROLE_KEY);
+  localStorage.removeItem(NOME_KEY);
+}
+
+export function getAuthRole(): string {
+  return localStorage.getItem(ROLE_KEY) ?? "usuario";
+}
+
+export function getAuthNome(): string {
+  return localStorage.getItem(NOME_KEY) ?? "";
+}
+
+interface AuthContextValue {
+  role: string;
+  nome: string;
+  userId: number | null;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  role: "usuario",
+  nome: "",
+  userId: null,
+  logout: () => {},
+});
+
+export function useAuth() {
+  return useContext(AuthContext);
 }
 
 interface AuthGuardProps {
@@ -34,20 +65,37 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children }: AuthGuardProps) {
   const [autenticado, setAutenticado] = useState<boolean | null>(null);
+  const [role, setRole] = useState("usuario");
+  const [nome, setNome] = useState("");
 
   const { data: status, isLoading } = useGetAuthStatus();
 
   useEffect(() => {
     if (isLoading || !status) return;
 
-    if (!status.senhaConfigurada) {
-      setAutenticado(true);
-      return;
-    }
-
     const token = getAuthToken();
-    setAutenticado(!!token);
+    if (token) {
+      setRole(getAuthRole());
+      setNome(getAuthNome());
+      setAutenticado(true);
+    } else {
+      setAutenticado(false);
+    }
   }, [status, isLoading]);
+
+  function handleSuccess(token: string, role: string, nome: string) {
+    saveAuthSession(token, role, nome);
+    setRole(role);
+    setNome(nome);
+    setAutenticado(true);
+  }
+
+  function handleLogout() {
+    clearAuthToken();
+    setAutenticado(false);
+    setRole("usuario");
+    setNome("");
+  }
 
   if (isLoading || autenticado === null) {
     return (
@@ -58,15 +106,12 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   if (!autenticado) {
-    return (
-      <Login
-        onSuccess={(token) => {
-          saveAuthToken(token);
-          setAutenticado(true);
-        }}
-      />
-    );
+    return <Login onSuccess={handleSuccess} />;
   }
 
-  return <>{children}</>;
+  return (
+    <AuthContext.Provider value={{ role, nome, userId: null, logout: handleLogout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }

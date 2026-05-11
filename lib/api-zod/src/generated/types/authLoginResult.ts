@@ -8,4 +8,6 @@
 
 export interface AuthLoginResult {
   token: string;
+  role: string;
+  nome: string;
 }

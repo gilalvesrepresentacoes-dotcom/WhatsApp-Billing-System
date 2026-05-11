@@ -7,11 +7,11 @@
  */
 
 export * from "./agingBucket";
-export * from "./authAlterarInput";
+export * from "./alterarSenhaUsuarioInput";
+export * from "./atualizarUsuarioInput";
 export * from "./authCredenciais";
 export * from "./authLoginResult";
 export * from "./authOkResult";
-export * from "./authRemoverInput";
 export * from "./authStatus";
 export * from "./autoBackupResult";
 export * from "./backupItem";
@@ -23,6 +23,7 @@ export * from "./clienteInput";
 export * from "./clienteUpdate";
 export * from "./configuracoes";
 export * from "./configuracoesUpdate";
+export * from "./criarUsuarioInput";
 export * from "./dashboardStats";
 export * from "./devedor";
 export * from "./downloadBackup200";
@@ -50,3 +51,6 @@ export * from "./receitaMensalItem";
 export * from "./relatorioStats";
 export * from "./statusCount";
 export * from "./topDevedor";
+export * from "./usuarioItem";
+export * from "./verificarEmailInput";
+export * from "./verificarEmailResult";

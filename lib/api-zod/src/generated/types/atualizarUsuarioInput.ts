@@ -6,7 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface AuthAlterarInput {
-  senhaAtual?: string;
-  senhaNova: string;
+export interface AtualizarUsuarioInput {
+  nome?: string;
+  role?: string;
+  ativo?: boolean;
 }

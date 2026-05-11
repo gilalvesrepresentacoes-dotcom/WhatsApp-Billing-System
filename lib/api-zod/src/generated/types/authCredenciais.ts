@@ -7,5 +7,6 @@
  */
 
 export interface AuthCredenciais {
+  email: string;
   senha: string;
 }

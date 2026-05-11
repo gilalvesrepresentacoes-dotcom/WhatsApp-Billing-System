@@ -3,3 +3,4 @@ export * from "./faturas";
 export * from "./envios";
 export * from "./configuracoes";
 export * from "./backups";
+export * from "./usuarios";

@@ -8,43 +8,141 @@
 import * as zod from "zod";
 
 /**
- * @summary Verifica se há senha de acesso configurada
+ * @summary Verifica se o sistema tem usuários cadastrados
  */
 export const GetAuthStatusResponse = zod.object({
-  senhaConfigurada: zod.boolean(),
+  sistemaConfigurado: zod.boolean(),
 });
 
 /**
- * @summary Realiza login com senha
+ * @summary Verifica se o email está cadastrado e se é primeiro acesso
+ */
+export const VerificarEmailBody = zod.object({
+  email: zod.string(),
+});
+
+export const VerificarEmailResponse = zod.object({
+  existe: zod.boolean(),
+  primeiroAcesso: zod.boolean(),
+  nome: zod.string().optional(),
+});
+
+/**
+ * @summary Realiza login com email e senha
  */
 export const LoginBody = zod.object({
+  email: zod.string(),
   senha: zod.string(),
 });
 
 export const LoginResponse = zod.object({
   token: zod.string(),
+  role: zod.string(),
+  nome: zod.string(),
 });
 
 /**
- * @summary Define ou altera a senha de acesso
+ * @summary Define senha no primeiro acesso
  */
-export const AlterarSenhaBody = zod.object({
-  senhaAtual: zod.string().optional(),
-  senhaNova: zod.string(),
+export const PrimeiroAcessoBody = zod.object({
+  email: zod.string(),
+  senha: zod.string(),
 });
 
-export const AlterarSenhaResponse = zod.object({
+export const PrimeiroAcessoResponse = zod.object({
+  token: zod.string(),
+  role: zod.string(),
+  nome: zod.string(),
+});
+
+/**
+ * @summary Encerra a sessão
+ */
+export const LogoutResponse = zod.object({
   ok: zod.boolean(),
 });
 
 /**
- * @summary Remove a proteção por senha
+ * @summary Lista todos os usuários (admin)
  */
-export const RemoverSenhaBody = zod.object({
-  senhaAtual: zod.string().optional(),
+export const ListUsuariosResponseItem = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  nome: zod.string(),
+  role: zod.string(),
+  ativo: zod.boolean(),
+  primeiroAcesso: zod.boolean(),
+  createdAt: zod.string(),
+});
+export const ListUsuariosResponse = zod.array(ListUsuariosResponseItem);
+
+/**
+ * @summary Cria um novo usuário (admin)
+ */
+export const CriarUsuarioBody = zod.object({
+  email: zod.string(),
+  nome: zod.string(),
+  role: zod.string().optional(),
 });
 
-export const RemoverSenhaResponse = zod.object({
+/**
+ * @summary Atualiza dados de um usuário (admin)
+ */
+export const AtualizarUsuarioParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AtualizarUsuarioBody = zod.object({
+  nome: zod.string().optional(),
+  role: zod.string().optional(),
+  ativo: zod.boolean().optional(),
+});
+
+export const AtualizarUsuarioResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  nome: zod.string(),
+  role: zod.string(),
+  ativo: zod.boolean(),
+  primeiroAcesso: zod.boolean(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Remove um usuário (admin)
+ */
+export const DeletarUsuarioParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeletarUsuarioResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Reseta a senha de um usuário para primeiro acesso (admin)
+ */
+export const ResetarSenhaUsuarioParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ResetarSenhaUsuarioResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Usuário altera sua própria senha
+ */
+export const AlterarSenhaUsuarioParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AlterarSenhaUsuarioBody = zod.object({
+  senhaAtual: zod.string().optional(),
+  senhaNova: zod.string(),
+});
+
+export const AlterarSenhaUsuarioResponse = zod.object({
   ok: zod.boolean(),
 });
 

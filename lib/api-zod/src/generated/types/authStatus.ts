@@ -7,5 +7,5 @@
  */
 
 export interface AuthStatus {
-  senhaConfigurada: boolean;
+  sistemaConfigurado: boolean;
 }

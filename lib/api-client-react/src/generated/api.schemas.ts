@@ -417,28 +417,59 @@ export interface ImportarExcelResult {
 }
 
 export interface AuthStatus {
-  senhaConfigurada: boolean;
+  sistemaConfigurado: boolean;
+}
+
+export interface VerificarEmailInput {
+  email: string;
+}
+
+export interface VerificarEmailResult {
+  existe: boolean;
+  primeiroAcesso: boolean;
+  nome?: string;
 }
 
 export interface AuthCredenciais {
+  email: string;
   senha: string;
-}
-
-export interface AuthAlterarInput {
-  senhaAtual?: string;
-  senhaNova: string;
-}
-
-export interface AuthRemoverInput {
-  senhaAtual?: string;
 }
 
 export interface AuthLoginResult {
   token: string;
+  role: string;
+  nome: string;
 }
 
 export interface AuthOkResult {
   ok: boolean;
+}
+
+export interface UsuarioItem {
+  id: number;
+  email: string;
+  nome: string;
+  role: string;
+  ativo: boolean;
+  primeiroAcesso: boolean;
+  createdAt: string;
+}
+
+export interface CriarUsuarioInput {
+  email: string;
+  nome: string;
+  role?: string;
+}
+
+export interface AtualizarUsuarioInput {
+  nome?: string;
+  role?: string;
+  ativo?: boolean;
+}
+
+export interface AlterarSenhaUsuarioInput {
+  senhaAtual?: string;
+  senhaNova: string;
 }
 
 export type ListClientesParams = {

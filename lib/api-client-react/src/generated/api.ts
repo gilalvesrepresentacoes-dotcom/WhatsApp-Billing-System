@@ -17,11 +17,11 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
-  AuthAlterarInput,
+  AlterarSenhaUsuarioInput,
+  AtualizarUsuarioInput,
   AuthCredenciais,
   AuthLoginResult,
   AuthOkResult,
-  AuthRemoverInput,
   AuthStatus,
   AutoBackupResult,
   BackupItem,
@@ -31,6 +31,7 @@ import type {
   ClienteUpdate,
   Configuracoes,
   ConfiguracoesUpdate,
+  CriarUsuarioInput,
   DashboardStats,
   Devedor,
   DownloadBackup200,
@@ -49,6 +50,9 @@ import type {
   ProcessarResult,
   RelatorioStats,
   StatusCount,
+  UsuarioItem,
+  VerificarEmailInput,
+  VerificarEmailResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -61,7 +65,7 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary Verifica se há senha de acesso configurada
+ * @summary Verifica se o sistema tem usuários cadastrados
  */
 export const getGetAuthStatusUrl = () => {
   return `/api/auth/status`;
@@ -112,7 +116,7 @@ export type GetAuthStatusQueryResult = NonNullable<
 export type GetAuthStatusQueryError = ErrorType<unknown>;
 
 /**
- * @summary Verifica se há senha de acesso configurada
+ * @summary Verifica se o sistema tem usuários cadastrados
  */
 
 export function useGetAuthStatus<
@@ -136,7 +140,93 @@ export function useGetAuthStatus<
 }
 
 /**
- * @summary Realiza login com senha
+ * @summary Verifica se o email está cadastrado e se é primeiro acesso
+ */
+export const getVerificarEmailUrl = () => {
+  return `/api/auth/verificar-email`;
+};
+
+export const verificarEmail = async (
+  verificarEmailInput: VerificarEmailInput,
+  options?: RequestInit,
+): Promise<VerificarEmailResult> => {
+  return customFetch<VerificarEmailResult>(getVerificarEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(verificarEmailInput),
+  });
+};
+
+export const getVerificarEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verificarEmail>>,
+    TError,
+    { data: BodyType<VerificarEmailInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verificarEmail>>,
+  TError,
+  { data: BodyType<VerificarEmailInput> },
+  TContext
+> => {
+  const mutationKey = ["verificarEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verificarEmail>>,
+    { data: BodyType<VerificarEmailInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verificarEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerificarEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verificarEmail>>
+>;
+export type VerificarEmailMutationBody = BodyType<VerificarEmailInput>;
+export type VerificarEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Verifica se o email está cadastrado e se é primeiro acesso
+ */
+export const useVerificarEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verificarEmail>>,
+    TError,
+    { data: BodyType<VerificarEmailInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verificarEmail>>,
+  TError,
+  { data: BodyType<VerificarEmailInput> },
+  TContext
+> => {
+  return useMutation(getVerificarEmailMutationOptions(options));
+};
+
+/**
+ * @summary Realiza login com email e senha
  */
 export const getLoginUrl = () => {
   return `/api/auth/login`;
@@ -199,7 +289,7 @@ export type LoginMutationBody = BodyType<AuthCredenciais>;
 export type LoginMutationError = ErrorType<void>;
 
 /**
- * @summary Realiza login com senha
+ * @summary Realiza login com email e senha
  */
 export const useLogin = <
   TError = ErrorType<void>,
@@ -222,42 +312,42 @@ export const useLogin = <
 };
 
 /**
- * @summary Define ou altera a senha de acesso
+ * @summary Define senha no primeiro acesso
  */
-export const getAlterarSenhaUrl = () => {
-  return `/api/auth/alterar-senha`;
+export const getPrimeiroAcessoUrl = () => {
+  return `/api/auth/primeiro-acesso`;
 };
 
-export const alterarSenha = async (
-  authAlterarInput: AuthAlterarInput,
+export const primeiroAcesso = async (
+  authCredenciais: AuthCredenciais,
   options?: RequestInit,
-): Promise<AuthOkResult> => {
-  return customFetch<AuthOkResult>(getAlterarSenhaUrl(), {
+): Promise<AuthLoginResult> => {
+  return customFetch<AuthLoginResult>(getPrimeiroAcessoUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(authAlterarInput),
+    body: JSON.stringify(authCredenciais),
   });
 };
 
-export const getAlterarSenhaMutationOptions = <
+export const getPrimeiroAcessoMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof alterarSenha>>,
+    Awaited<ReturnType<typeof primeiroAcesso>>,
     TError,
-    { data: BodyType<AuthAlterarInput> },
+    { data: BodyType<AuthCredenciais> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof alterarSenha>>,
+  Awaited<ReturnType<typeof primeiroAcesso>>,
   TError,
-  { data: BodyType<AuthAlterarInput> },
+  { data: BodyType<AuthCredenciais> },
   TContext
 > => {
-  const mutationKey = ["alterarSenha"];
+  const mutationKey = ["primeiroAcesso"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -267,83 +357,78 @@ export const getAlterarSenhaMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof alterarSenha>>,
-    { data: BodyType<AuthAlterarInput> }
+    Awaited<ReturnType<typeof primeiroAcesso>>,
+    { data: BodyType<AuthCredenciais> }
   > = (props) => {
     const { data } = props ?? {};
 
-    return alterarSenha(data, requestOptions);
+    return primeiroAcesso(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type AlterarSenhaMutationResult = NonNullable<
-  Awaited<ReturnType<typeof alterarSenha>>
+export type PrimeiroAcessoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof primeiroAcesso>>
 >;
-export type AlterarSenhaMutationBody = BodyType<AuthAlterarInput>;
-export type AlterarSenhaMutationError = ErrorType<unknown>;
+export type PrimeiroAcessoMutationBody = BodyType<AuthCredenciais>;
+export type PrimeiroAcessoMutationError = ErrorType<unknown>;
 
 /**
- * @summary Define ou altera a senha de acesso
+ * @summary Define senha no primeiro acesso
  */
-export const useAlterarSenha = <
+export const usePrimeiroAcesso = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof alterarSenha>>,
+    Awaited<ReturnType<typeof primeiroAcesso>>,
     TError,
-    { data: BodyType<AuthAlterarInput> },
+    { data: BodyType<AuthCredenciais> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof alterarSenha>>,
+  Awaited<ReturnType<typeof primeiroAcesso>>,
   TError,
-  { data: BodyType<AuthAlterarInput> },
+  { data: BodyType<AuthCredenciais> },
   TContext
 > => {
-  return useMutation(getAlterarSenhaMutationOptions(options));
+  return useMutation(getPrimeiroAcessoMutationOptions(options));
 };
 
 /**
- * @summary Remove a proteção por senha
+ * @summary Encerra a sessão
  */
-export const getRemoverSenhaUrl = () => {
-  return `/api/auth/remover-senha`;
+export const getLogoutUrl = () => {
+  return `/api/auth/logout`;
 };
 
-export const removerSenha = async (
-  authRemoverInput: AuthRemoverInput,
-  options?: RequestInit,
-): Promise<AuthOkResult> => {
-  return customFetch<AuthOkResult>(getRemoverSenhaUrl(), {
+export const logout = async (options?: RequestInit): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getLogoutUrl(), {
     ...options,
     method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(authRemoverInput),
   });
 };
 
-export const getRemoverSenhaMutationOptions = <
+export const getLogoutMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof removerSenha>>,
+    Awaited<ReturnType<typeof logout>>,
     TError,
-    { data: BodyType<AuthRemoverInput> },
+    void,
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof removerSenha>>,
+  Awaited<ReturnType<typeof logout>>,
   TError,
-  { data: BodyType<AuthRemoverInput> },
+  void,
   TContext
 > => {
-  const mutationKey = ["removerSenha"];
+  const mutationKey = ["logout"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -353,44 +438,546 @@ export const getRemoverSenhaMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof removerSenha>>,
-    { data: BodyType<AuthRemoverInput> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return removerSenha(data, requestOptions);
+    Awaited<ReturnType<typeof logout>>,
+    void
+  > = () => {
+    return logout(requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type RemoverSenhaMutationResult = NonNullable<
-  Awaited<ReturnType<typeof removerSenha>>
+export type LogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logout>>
 >;
-export type RemoverSenhaMutationBody = BodyType<AuthRemoverInput>;
-export type RemoverSenhaMutationError = ErrorType<unknown>;
+
+export type LogoutMutationError = ErrorType<unknown>;
 
 /**
- * @summary Remove a proteção por senha
+ * @summary Encerra a sessão
  */
-export const useRemoverSenha = <
+export const useLogout = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof removerSenha>>,
+    Awaited<ReturnType<typeof logout>>,
     TError,
-    { data: BodyType<AuthRemoverInput> },
+    void,
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof removerSenha>>,
+  Awaited<ReturnType<typeof logout>>,
   TError,
-  { data: BodyType<AuthRemoverInput> },
+  void,
   TContext
 > => {
-  return useMutation(getRemoverSenhaMutationOptions(options));
+  return useMutation(getLogoutMutationOptions(options));
+};
+
+/**
+ * @summary Lista todos os usuários (admin)
+ */
+export const getListUsuariosUrl = () => {
+  return `/api/usuarios`;
+};
+
+export const listUsuarios = async (
+  options?: RequestInit,
+): Promise<UsuarioItem[]> => {
+  return customFetch<UsuarioItem[]>(getListUsuariosUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListUsuariosQueryKey = () => {
+  return [`/api/usuarios`] as const;
+};
+
+export const getListUsuariosQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUsuarios>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listUsuarios>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUsuariosQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsuarios>>> = ({
+    signal,
+  }) => listUsuarios({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUsuarios>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListUsuariosQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listUsuarios>>
+>;
+export type ListUsuariosQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Lista todos os usuários (admin)
+ */
+
+export function useListUsuarios<
+  TData = Awaited<ReturnType<typeof listUsuarios>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listUsuarios>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListUsuariosQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Cria um novo usuário (admin)
+ */
+export const getCriarUsuarioUrl = () => {
+  return `/api/usuarios`;
+};
+
+export const criarUsuario = async (
+  criarUsuarioInput: CriarUsuarioInput,
+  options?: RequestInit,
+): Promise<UsuarioItem> => {
+  return customFetch<UsuarioItem>(getCriarUsuarioUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(criarUsuarioInput),
+  });
+};
+
+export const getCriarUsuarioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarUsuario>>,
+    TError,
+    { data: BodyType<CriarUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof criarUsuario>>,
+  TError,
+  { data: BodyType<CriarUsuarioInput> },
+  TContext
+> => {
+  const mutationKey = ["criarUsuario"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof criarUsuario>>,
+    { data: BodyType<CriarUsuarioInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return criarUsuario(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CriarUsuarioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof criarUsuario>>
+>;
+export type CriarUsuarioMutationBody = BodyType<CriarUsuarioInput>;
+export type CriarUsuarioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cria um novo usuário (admin)
+ */
+export const useCriarUsuario = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarUsuario>>,
+    TError,
+    { data: BodyType<CriarUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof criarUsuario>>,
+  TError,
+  { data: BodyType<CriarUsuarioInput> },
+  TContext
+> => {
+  return useMutation(getCriarUsuarioMutationOptions(options));
+};
+
+/**
+ * @summary Atualiza dados de um usuário (admin)
+ */
+export const getAtualizarUsuarioUrl = (id: number) => {
+  return `/api/usuarios/${id}`;
+};
+
+export const atualizarUsuario = async (
+  id: number,
+  atualizarUsuarioInput: AtualizarUsuarioInput,
+  options?: RequestInit,
+): Promise<UsuarioItem> => {
+  return customFetch<UsuarioItem>(getAtualizarUsuarioUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(atualizarUsuarioInput),
+  });
+};
+
+export const getAtualizarUsuarioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof atualizarUsuario>>,
+    TError,
+    { id: number; data: BodyType<AtualizarUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof atualizarUsuario>>,
+  TError,
+  { id: number; data: BodyType<AtualizarUsuarioInput> },
+  TContext
+> => {
+  const mutationKey = ["atualizarUsuario"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof atualizarUsuario>>,
+    { id: number; data: BodyType<AtualizarUsuarioInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return atualizarUsuario(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AtualizarUsuarioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof atualizarUsuario>>
+>;
+export type AtualizarUsuarioMutationBody = BodyType<AtualizarUsuarioInput>;
+export type AtualizarUsuarioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Atualiza dados de um usuário (admin)
+ */
+export const useAtualizarUsuario = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof atualizarUsuario>>,
+    TError,
+    { id: number; data: BodyType<AtualizarUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof atualizarUsuario>>,
+  TError,
+  { id: number; data: BodyType<AtualizarUsuarioInput> },
+  TContext
+> => {
+  return useMutation(getAtualizarUsuarioMutationOptions(options));
+};
+
+/**
+ * @summary Remove um usuário (admin)
+ */
+export const getDeletarUsuarioUrl = (id: number) => {
+  return `/api/usuarios/${id}`;
+};
+
+export const deletarUsuario = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getDeletarUsuarioUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeletarUsuarioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarUsuario>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletarUsuario>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deletarUsuario"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletarUsuario>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deletarUsuario(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletarUsuarioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletarUsuario>>
+>;
+
+export type DeletarUsuarioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Remove um usuário (admin)
+ */
+export const useDeletarUsuario = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarUsuario>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deletarUsuario>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeletarUsuarioMutationOptions(options));
+};
+
+/**
+ * @summary Reseta a senha de um usuário para primeiro acesso (admin)
+ */
+export const getResetarSenhaUsuarioUrl = (id: number) => {
+  return `/api/usuarios/${id}/resetar-senha`;
+};
+
+export const resetarSenhaUsuario = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getResetarSenhaUsuarioUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getResetarSenhaUsuarioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetarSenhaUsuario>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetarSenhaUsuario>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["resetarSenhaUsuario"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetarSenhaUsuario>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return resetarSenhaUsuario(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetarSenhaUsuarioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetarSenhaUsuario>>
+>;
+
+export type ResetarSenhaUsuarioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Reseta a senha de um usuário para primeiro acesso (admin)
+ */
+export const useResetarSenhaUsuario = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetarSenhaUsuario>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetarSenhaUsuario>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getResetarSenhaUsuarioMutationOptions(options));
+};
+
+/**
+ * @summary Usuário altera sua própria senha
+ */
+export const getAlterarSenhaUsuarioUrl = (id: number) => {
+  return `/api/usuarios/${id}/senha`;
+};
+
+export const alterarSenhaUsuario = async (
+  id: number,
+  alterarSenhaUsuarioInput: AlterarSenhaUsuarioInput,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getAlterarSenhaUsuarioUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(alterarSenhaUsuarioInput),
+  });
+};
+
+export const getAlterarSenhaUsuarioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof alterarSenhaUsuario>>,
+    TError,
+    { id: number; data: BodyType<AlterarSenhaUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof alterarSenhaUsuario>>,
+  TError,
+  { id: number; data: BodyType<AlterarSenhaUsuarioInput> },
+  TContext
+> => {
+  const mutationKey = ["alterarSenhaUsuario"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof alterarSenhaUsuario>>,
+    { id: number; data: BodyType<AlterarSenhaUsuarioInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return alterarSenhaUsuario(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AlterarSenhaUsuarioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof alterarSenhaUsuario>>
+>;
+export type AlterarSenhaUsuarioMutationBody =
+  BodyType<AlterarSenhaUsuarioInput>;
+export type AlterarSenhaUsuarioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Usuário altera sua própria senha
+ */
+export const useAlterarSenhaUsuario = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof alterarSenhaUsuario>>,
+    TError,
+    { id: number; data: BodyType<AlterarSenhaUsuarioInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof alterarSenhaUsuario>>,
+  TError,
+  { id: number; data: BodyType<AlterarSenhaUsuarioInput> },
+  TContext
+> => {
+  return useMutation(getAlterarSenhaUsuarioMutationOptions(options));
 };
 
 /**

@@ -34,20 +34,41 @@ paths:
     get:
       operationId: getAuthStatus
       tags: [auth]
-      summary: Verifica se há senha de acesso configurada
+      summary: Verifica se o sistema tem usuários cadastrados
       responses:
         "200":
-          description: Status da autenticação
+          description: Status do sistema
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthStatus"
 
+  /auth/verificar-email:
+    post:
+      operationId: verificarEmail
+      tags: [auth]
+      summary: Verifica se o email está cadastrado e se é primeiro acesso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificarEmailInput"
+      responses:
+        "200":
+          description: Resultado da verificação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificarEmailResult"
+        "404":
+          description: Email não cadastrado
+
   /auth/login:
     post:
       operationId: login
       tags: [auth]
-      summary: Realiza login com senha
+      summary: Realiza login com email e senha
       requestBody:
         required: true
         content:
@@ -62,41 +83,149 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthLoginResult"
         "401":
-          description: Senha incorreta
+          description: Credenciais inválidas
 
-  /auth/alterar-senha:
+  /auth/primeiro-acesso:
     post:
-      operationId: alterarSenha
+      operationId: primeiroAcesso
       tags: [auth]
-      summary: Define ou altera a senha de acesso
+      summary: Define senha no primeiro acesso
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AuthAlterarInput"
+              $ref: "#/components/schemas/AuthCredenciais"
       responses:
         "200":
-          description: Senha alterada com sucesso
+          description: Senha definida e logado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthLoginResult"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Encerra a sessão
+      responses:
+        "200":
+          description: Sessão encerrada
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthOkResult"
 
-  /auth/remover-senha:
-    post:
-      operationId: removerSenha
+  /usuarios:
+    get:
+      operationId: listUsuarios
       tags: [auth]
-      summary: Remove a proteção por senha
+      summary: Lista todos os usuários (admin)
+      responses:
+        "200":
+          description: Lista de usuários
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UsuarioItem"
+    post:
+      operationId: criarUsuario
+      tags: [auth]
+      summary: Cria um novo usuário (admin)
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AuthRemoverInput"
+              $ref: "#/components/schemas/CriarUsuarioInput"
+      responses:
+        "201":
+          description: Usuário criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsuarioItem"
+
+  /usuarios/{id}:
+    patch:
+      operationId: atualizarUsuario
+      tags: [auth]
+      summary: Atualiza dados de um usuário (admin)
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AtualizarUsuarioInput"
       responses:
         "200":
-          description: Senha removida com sucesso
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsuarioItem"
+    delete:
+      operationId: deletarUsuario
+      tags: [auth]
+      summary: Remove um usuário (admin)
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      responses:
+        "200":
+          description: Usuário removido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+
+  /usuarios/{id}/resetar-senha:
+    post:
+      operationId: resetarSenhaUsuario
+      tags: [auth]
+      summary: Reseta a senha de um usuário para primeiro acesso (admin)
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      responses:
+        "200":
+          description: Senha resetada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+
+  /usuarios/{id}/senha:
+    patch:
+      operationId: alterarSenhaUsuario
+      tags: [auth]
+      summary: Usuário altera sua própria senha
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlterarSenhaUsuarioInput"
+      responses:
+        "200":
+          description: Senha alterada
           content:
             application/json:
               schema:
@@ -1235,38 +1364,47 @@ components:
 
     AuthStatus:
       type: object
-      required: [senhaConfigurada]
+      required: [sistemaConfigurado]
       properties:
-        senhaConfigurada:
+        sistemaConfigurado:
           type: boolean
+
+    VerificarEmailInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+
+    VerificarEmailResult:
+      type: object
+      required: [existe, primeiroAcesso]
+      properties:
+        existe:
+          type: boolean
+        primeiroAcesso:
+          type: boolean
+        nome:
+          type: string
 
     AuthCredenciais:
       type: object
-      required: [senha]
+      required: [email, senha]
       properties:
+        email:
+          type: string
         senha:
-          type: string
-
-    AuthAlterarInput:
-      type: object
-      required: [senhaNova]
-      properties:
-        senhaAtual:
-          type: string
-        senhaNova:
-          type: string
-
-    AuthRemoverInput:
-      type: object
-      properties:
-        senhaAtual:
           type: string
 
     AuthLoginResult:
       type: object
-      required: [token]
+      required: [token, role, nome]
       properties:
         token:
+          type: string
+        role:
+          type: string
+        nome:
           type: string
 
     AuthOkResult:
@@ -1275,3 +1413,52 @@ components:
       properties:
         ok:
           type: boolean
+
+    UsuarioItem:
+      type: object
+      required: [id, email, nome, role, ativo, primeiroAcesso, createdAt]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        nome:
+          type: string
+        role:
+          type: string
+        ativo:
+          type: boolean
+        primeiroAcesso:
+          type: boolean
+        createdAt:
+          type: string
+
+    CriarUsuarioInput:
+      type: object
+      required: [email, nome]
+      properties:
+        email:
+          type: string
+        nome:
+          type: string
+        role:
+          type: string
+
+    AtualizarUsuarioInput:
+      type: object
+      properties:
+        nome:
+          type: string
+        role:
+          type: string
+        ativo:
+          type: boolean
+
+    AlterarSenhaUsuarioInput:
+      type: object
+      required: [senhaNova]
+      properties:
+        senhaAtual:
+          type: string
+        senhaNova:
+          type: string

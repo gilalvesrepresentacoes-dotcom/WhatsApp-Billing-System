@@ -12,10 +12,12 @@ import {
   BarChart2,
   DatabaseBackup,
   Menu,
-  X
+  X,
+  UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGetDashboardStats } from "@workspace/api-client-react";
+import { useGetDashboardStats, useLogout } from "@workspace/api-client-react";
+import { useAuth } from "@/components/auth-guard";
 
 interface LayoutProps {
   children: ReactNode;
@@ -32,13 +34,32 @@ const navItems = [
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];
 
+const adminItems = [
+  { href: "/usuarios", label: "Usuários", icon: UserCog },
+];
+
 export function Layout({ children }: LayoutProps) {
   const [location, navigate] = useLocation();
   const { data: stats } = useGetDashboardStats();
   const atrasadas = stats?.faturasAtrasadas ?? 0;
+  const { role, nome, logout } = useAuth();
 
   const [expanded, setExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const logoutMutation = useLogout({
+    mutation: {
+      onSettled: () => {
+        logout();
+      },
+    },
+  });
+
+  function handleLogout() {
+    logoutMutation.mutate();
+  }
+
+  const allNavItems = role === "admin" ? [...navItems, ...adminItems] : navItems;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -81,7 +102,7 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Nav items */}
         <div className="flex-1 py-4 px-2 space-y-1 overflow-y-auto overflow-x-hidden">
-          {navItems.map((item) => {
+          {allNavItems.map((item) => {
             const isActive = location === item.href;
             return (
               <Link
@@ -113,6 +134,7 @@ export function Layout({ children }: LayoutProps) {
         {/* Footer */}
         <div className="p-2 border-t border-sidebar-border flex-shrink-0">
           <button
+            onClick={handleLogout}
             className="flex items-center gap-3 px-2 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors text-sm font-medium min-w-0"
             title={!expanded ? "Sair" : undefined}
           >
@@ -149,7 +171,7 @@ export function Layout({ children }: LayoutProps) {
           </button>
         </div>
         <div className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {allNavItems.map((item) => {
             const isActive = location === item.href;
             return (
               <Link
@@ -171,7 +193,10 @@ export function Layout({ children }: LayoutProps) {
           })}
         </div>
         <div className="p-2 border-t border-sidebar-border">
-          <button className="flex items-center gap-3 px-3 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent transition-colors text-sm font-medium">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-3 py-2 w-full rounded-md text-sidebar-foreground hover:bg-sidebar-accent transition-colors text-sm font-medium"
+          >
             <LogOut className="w-4 h-4" />
             Sair
           </button>
@@ -190,7 +215,7 @@ export function Layout({ children }: LayoutProps) {
           </button>
 
           <h1 className="text-xl font-semibold text-foreground">
-            {navItems.find(i => i.href === location)?.label || "CobraWhats"}
+            {allNavItems.find(i => i.href === location)?.label || "CobraWhats"}
           </h1>
 
           <div className="flex items-center gap-4">
@@ -207,8 +232,11 @@ export function Layout({ children }: LayoutProps) {
                 </span>
               )}
             </button>
-            <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-medium text-sm">
-              CW
+            <div
+              className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-medium text-sm cursor-default"
+              title={nome || undefined}
+            >
+              {nome ? nome.charAt(0).toUpperCase() : "U"}
             </div>
           </div>
         </header>

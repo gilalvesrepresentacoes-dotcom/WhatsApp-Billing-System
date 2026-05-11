@@ -4,11 +4,7 @@ import {
   useGetConfiguracoes, 
   useUpdateConfiguracoes,
   getGetConfiguracoesQueryKey,
-  useGetAuthStatus,
-  useAlterarSenha,
-  useRemoverSenha,
 } from "@workspace/api-client-react";
-import { clearAuthToken } from "@/components/auth-guard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, ShieldCheck, ShieldOff, Lock } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -708,157 +704,6 @@ export default function Configuracoes() {
         </form>
       </Form>
 
-      <SecurityCard />
     </div>
-  );
-}
-
-function SecurityCard() {
-  const { toast } = useToast();
-  const { data: authStatus, refetch: refetchStatus } = useGetAuthStatus();
-  const senhaConfigurada = authStatus?.senhaConfigurada ?? false;
-
-  const [senhaAtual, setSenhaAtual] = useState("");
-  const [senhaNova, setSenhaNova] = useState("");
-  const [senhaConfirma, setSenhaConfirma] = useState("");
-  const [mostrar, setMostrar] = useState(false);
-  const [senhaAtualRemover, setSenhaAtualRemover] = useState("");
-
-  const alterarSenha = useAlterarSenha({
-    mutation: {
-      onSuccess: () => {
-        toast({ title: "Senha configurada", description: "A senha de acesso foi salva com sucesso." });
-        setSenhaAtual(""); setSenhaNova(""); setSenhaConfirma("");
-        refetchStatus();
-      },
-      onError: (err: unknown) => {
-        const msg = (err as { data?: { error?: string } })?.data?.error ?? "Erro ao salvar senha.";
-        toast({ title: "Erro", description: msg, variant: "destructive" });
-      },
-    },
-  });
-
-  const removerSenha = useRemoverSenha({
-    mutation: {
-      onSuccess: () => {
-        toast({ title: "Senha removida", description: "O acesso ao sistema ficará livre." });
-        setSenhaAtualRemover("");
-        clearAuthToken();
-        refetchStatus();
-      },
-      onError: (err: unknown) => {
-        const msg = (err as { data?: { error?: string } })?.data?.error ?? "Erro ao remover senha.";
-        toast({ title: "Erro", description: msg, variant: "destructive" });
-      },
-    },
-  });
-
-  function handleSalvarSenha(e: React.FormEvent) {
-    e.preventDefault();
-    if (senhaNova.length < 4) {
-      toast({ title: "Senha muito curta", description: "A senha deve ter pelo menos 4 caracteres.", variant: "destructive" });
-      return;
-    }
-    if (senhaNova !== senhaConfirma) {
-      toast({ title: "Senhas diferentes", description: "A nova senha e a confirmação não coincidem.", variant: "destructive" });
-      return;
-    }
-    alterarSenha.mutate({ data: { senhaAtual: senhaConfigurada ? senhaAtual : undefined, senhaNova } });
-  }
-
-  function handleRemoverSenha(e: React.FormEvent) {
-    e.preventDefault();
-    removerSenha.mutate({ data: { senhaAtual: senhaAtualRemover } });
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <Lock className="h-5 w-5 text-primary" />
-          <CardTitle>Segurança</CardTitle>
-        </div>
-        <CardDescription>
-          Proteja o sistema com uma senha de acesso. Sem senha configurada, qualquer pessoa com o link pode acessar.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className={`flex items-center gap-2 px-4 py-3 rounded-md text-sm font-medium ${senhaConfigurada ? "bg-green-50 text-green-700 border border-green-200" : "bg-amber-50 text-amber-700 border border-amber-200"}`}>
-          {senhaConfigurada ? (
-            <><ShieldCheck className="h-4 w-4" /> Sistema protegido por senha</>
-          ) : (
-            <><ShieldOff className="h-4 w-4" /> Sem proteção — qualquer pessoa com o link pode acessar</>
-          )}
-        </div>
-
-        <form onSubmit={handleSalvarSenha} className="space-y-4">
-          <h3 className="font-medium text-sm">{senhaConfigurada ? "Alterar Senha" : "Definir Senha de Acesso"}</h3>
-          {senhaConfigurada && (
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Senha atual</label>
-              <div className="relative">
-                <Input
-                  type={mostrar ? "text" : "password"}
-                  value={senhaAtual}
-                  onChange={(e) => setSenhaAtual(e.target.value)}
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Nova senha</label>
-              <div className="relative">
-                <Input
-                  type={mostrar ? "text" : "password"}
-                  value={senhaNova}
-                  onChange={(e) => setSenhaNova(e.target.value)}
-                  placeholder="Mínimo 4 caracteres"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Confirmar senha</label>
-              <Input
-                type={mostrar ? "text" : "password"}
-                value={senhaConfirma}
-                onChange={(e) => setSenhaConfirma(e.target.value)}
-                placeholder="Repita a senha"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-6">
-            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-              <input type="checkbox" checked={mostrar} onChange={(e) => setMostrar(e.target.checked)} className="rounded" />
-              Mostrar senhas
-            </label>
-            <Button type="submit" disabled={alterarSenha.isPending} className="bg-green-600 hover:bg-green-700">
-              {alterarSenha.isPending ? "Salvando..." : senhaConfigurada ? "Alterar Senha" : "Definir Senha"}
-            </Button>
-          </div>
-        </form>
-
-        {senhaConfigurada && (
-          <div className="border-t pt-4 space-y-3">
-            <h3 className="font-medium text-sm text-destructive">Remover Proteção</h3>
-            <form onSubmit={handleRemoverSenha} className="flex gap-3 items-end">
-              <div className="space-y-1.5 flex-1">
-                <label className="text-sm font-medium">Senha atual para confirmar</label>
-                <Input
-                  type="password"
-                  value={senhaAtualRemover}
-                  onChange={(e) => setSenhaAtualRemover(e.target.value)}
-                  placeholder="••••••••"
-                />
-              </div>
-              <Button type="submit" variant="destructive" disabled={removerSenha.isPending}>
-                {removerSenha.isPending ? "Removendo..." : "Remover Senha"}
-              </Button>
-            </form>
-          </div>
-        )}
-      </CardContent>
-    </Card>
   );
 }
