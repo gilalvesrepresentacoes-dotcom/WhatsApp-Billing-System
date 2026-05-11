@@ -6,13 +6,13 @@ import { invalidarTokensUsuario, validarToken } from "./auth";
 
 const router = Router();
 
-function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) {
     res.status(401).json({ error: "Não autenticado" });
     return;
   }
-  const session = validarToken(auth.slice(7));
+  const session = await validarToken(auth.slice(7));
   if (!session) {
     res.status(401).json({ error: "Sessão expirada" });
     return;
@@ -140,7 +140,7 @@ router.post("/usuarios/:id/resetar-senha", requireAdmin, async (req, res): Promi
     return;
   }
 
-  invalidarTokensUsuario(id);
+  await invalidarTokensUsuario(id);
   res.json({ ok: true });
 });
 
@@ -157,7 +157,7 @@ router.delete("/usuarios/:id", requireAdmin, async (req, res): Promise<void> => 
     return;
   }
 
-  invalidarTokensUsuario(id);
+  await invalidarTokensUsuario(id);
   res.json({ ok: true });
 });
 
@@ -170,7 +170,7 @@ router.patch("/usuarios/:id/senha", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Não autenticado" });
     return;
   }
-  const session = validarToken(auth.slice(7));
+  const session = await validarToken(auth.slice(7));
   if (!session || session.userId !== id) {
     res.status(403).json({ error: "Sem permissão" });
     return;

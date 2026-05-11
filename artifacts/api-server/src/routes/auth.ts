@@ -1,52 +1,61 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
-import { db, usuariosTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, usuariosTable, sessoesTable } from "@workspace/db";
+import { eq, lt } from "drizzle-orm";
 
 const router = Router();
 
-interface SessionData {
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function limparSessoesExpiradas() {
+  await db.delete(sessoesTable).where(lt(sessoesTable.expiry, new Date()));
+}
+
+async function gerarToken(data: {
   userId: number;
   email: string;
   role: string;
   nome: string;
-  expiry: number;
-}
-
-const sessions = new Map<string, SessionData>();
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-function limparSessoesExpiradas() {
-  const agora = Date.now();
-  for (const [token, data] of sessions) {
-    if (agora > data.expiry) sessions.delete(token);
-  }
-}
-
-function gerarToken(data: Omit<SessionData, "expiry">): string {
-  limparSessoesExpiradas();
+}): Promise<string> {
   const token = randomBytes(32).toString("hex");
-  sessions.set(token, { ...data, expiry: Date.now() + SESSION_TTL_MS });
+  const expiry = new Date(Date.now() + SESSION_TTL_MS);
+  await db.insert(sessoesTable).values({ token, ...data, expiry });
   return token;
 }
 
-export function validarToken(token: string): SessionData | null {
-  limparSessoesExpiradas();
-  const data = sessions.get(token);
-  if (!data) return null;
-  if (Date.now() > data.expiry) {
-    sessions.delete(token);
+export async function validarToken(
+  token: string,
+): Promise<{ userId: number; email: string; role: string; nome: string } | null> {
+  const [sessao] = await db
+    .select()
+    .from(sessoesTable)
+    .where(eq(sessoesTable.token, token))
+    .limit(1);
+
+  if (!sessao) return null;
+
+  if (sessao.expiry < new Date()) {
+    await db.delete(sessoesTable).where(eq(sessoesTable.token, token));
     return null;
   }
-  return data;
+
+  return {
+    userId: sessao.userId,
+    email: sessao.email,
+    role: sessao.role,
+    nome: sessao.nome,
+  };
 }
 
-export function invalidarTokensUsuario(userId: number) {
-  for (const [token, data] of sessions) {
-    if (data.userId === userId) sessions.delete(token);
-  }
+export async function invalidarTokensUsuario(userId: number) {
+  await db.delete(sessoesTable).where(eq(sessoesTable.userId, userId));
 }
+
+// Limpeza automática a cada hora
+setInterval(() => {
+  limparSessoesExpiradas().catch(() => {});
+}, 60 * 60 * 1000);
 
 router.get("/auth/status", async (_req, res): Promise<void> => {
   const [usuario] = await db.select().from(usuariosTable).limit(1);
@@ -113,7 +122,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
-  const token = gerarToken({
+  const token = await gerarToken({
     userId: usuario.id,
     email: usuario.email,
     role: usuario.role,
@@ -158,7 +167,7 @@ router.post("/auth/primeiro-acesso", async (req, res): Promise<void> => {
     .set({ senhaHash: hash })
     .where(eq(usuariosTable.id, usuario.id));
 
-  const token = gerarToken({
+  const token = await gerarToken({
     userId: usuario.id,
     email: usuario.email,
     role: usuario.role,
@@ -168,10 +177,10 @@ router.post("/auth/primeiro-acesso", async (req, res): Promise<void> => {
   res.json({ token, role: usuario.role, nome: usuario.nome });
 });
 
-router.post("/auth/logout", (req, res): void => {
+router.post("/auth/logout", async (req, res): Promise<void> => {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) {
-    sessions.delete(auth.slice(7));
+    await db.delete(sessoesTable).where(eq(sessoesTable.token, auth.slice(7)));
   }
   res.json({ ok: true });
 });
