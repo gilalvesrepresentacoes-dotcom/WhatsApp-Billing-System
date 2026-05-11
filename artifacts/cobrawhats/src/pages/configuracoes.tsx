@@ -16,7 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
+import { useAuth } from "@/components/auth-guard";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -704,6 +706,39 @@ export default function Configuracoes() {
         </form>
       </Form>
 
+      <SecurityCardLink />
     </div>
+  );
+}
+
+function SecurityCardLink() {
+  const { role } = useAuth();
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <UserCog className="h-5 w-5 text-primary" />
+          <CardTitle>Usuários e Senhas</CardTitle>
+        </div>
+        <CardDescription>
+          Gerencie quem tem acesso ao sistema, senhas e permissões de cada usuário.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {role === "admin" ? (
+          <Link href="/usuarios">
+            <Button variant="outline" className="gap-2">
+              <UserCog className="w-4 h-4" />
+              Gerenciar usuários
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </Link>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Apenas administradores podem gerenciar usuários. Contate um administrador para alterar permissões ou redefinir senhas.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
