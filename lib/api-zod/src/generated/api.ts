@@ -600,6 +600,9 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
     ),
+  backupAtivo: zod.boolean().optional(),
+  backupHorario: zod.string().optional(),
+  backupRetencaoDias: zod.number().optional(),
   updatedAt: zod.string().optional(),
 });
 
@@ -619,6 +622,9 @@ export const UpdateConfiguracoesBody = zod.object({
   templateAtrasoCurto: zod.string().optional(),
   templateNegociacao: zod.string().optional(),
   templateFormal: zod.string().optional(),
+  backupAtivo: zod.boolean().optional(),
+  backupHorario: zod.string().optional(),
+  backupRetencaoDias: zod.number().optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -660,7 +666,56 @@ export const UpdateConfiguracoesResponse = zod.object({
     .describe(
       "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
     ),
+  backupAtivo: zod.boolean().optional(),
+  backupHorario: zod.string().optional(),
+  backupRetencaoDias: zod.number().optional(),
   updatedAt: zod.string().optional(),
+});
+
+/**
+ * @summary List all backups (metadata only, no data payload)
+ */
+export const ListBackupsResponseItem = zod.object({
+  id: zod.number(),
+  criadoEm: zod.string(),
+  tipo: zod.enum(["manual", "automatico", "agendado"]),
+  totalClientes: zod.number(),
+  totalFaturas: zod.number(),
+  tamanhoBytes: zod.number(),
+});
+export const ListBackupsResponse = zod.array(ListBackupsResponseItem);
+
+/**
+ * @summary Create backup if none exists for today (first access of day logic)
+ */
+export const AutoBackupResponse = zod.object({
+  criado: zod.boolean(),
+  backup: zod
+    .object({
+      id: zod.number(),
+      criadoEm: zod.string(),
+      tipo: zod.enum(["manual", "automatico", "agendado"]),
+      totalClientes: zod.number(),
+      totalFaturas: zod.number(),
+      tamanhoBytes: zod.number(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Download backup as JSON file
+ */
+export const DownloadBackupParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DownloadBackupResponse = zod.object({}).passthrough();
+
+/**
+ * @summary Delete a backup
+ */
+export const DeletarBackupParams = zod.object({
+  id: zod.coerce.number(),
 });
 
 /**

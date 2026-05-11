@@ -43,5 +43,8 @@ export interface Configuracoes {
    * @nullable
    */
   templateFormal?: string | null;
+  backupAtivo?: boolean;
+  backupHorario?: string;
+  backupRetencaoDias?: number;
   updatedAt?: string;
 }

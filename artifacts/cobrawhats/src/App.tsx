@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
+import { autoBackup } from "@workspace/api-client-react";
 
 import Dashboard from "@/pages/dashboard";
 import Faturas from "@/pages/faturas";
@@ -11,6 +13,7 @@ import Envios from "@/pages/envios";
 import Excel from "@/pages/excel";
 import Configuracoes from "@/pages/configuracoes";
 import Relatorios from "@/pages/relatorios";
+import Backups from "@/pages/backups";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -21,6 +24,13 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function AutoBackupOnLoad() {
+  useEffect(() => {
+    autoBackup().catch(() => {});
+  }, []);
+  return null;
+}
 
 function Router() {
   return (
@@ -33,6 +43,7 @@ function Router() {
         <Route path="/excel" component={Excel} />
         <Route path="/configuracoes" component={Configuracoes} />
         <Route path="/relatorios" component={Relatorios} />
+        <Route path="/backups" component={Backups} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
@@ -44,6 +55,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <AutoBackupOnLoad />
           <Router />
         </WouterRouter>
         <Toaster />

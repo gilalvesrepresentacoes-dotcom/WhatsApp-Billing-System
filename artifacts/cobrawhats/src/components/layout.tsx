@@ -10,6 +10,7 @@ import {
   LogOut,
   Bell,
   BarChart2,
+  DatabaseBackup,
   Menu,
   X
 } from "lucide-react";
@@ -26,6 +27,7 @@ const navItems = [
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/envios", label: "Envios", icon: Send },
   { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
+  { href: "/backups", label: "Backups", icon: DatabaseBackup },
   { href: "/excel", label: "Importar Excel", icon: Upload },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];

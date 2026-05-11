@@ -17,6 +17,9 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AutoBackupResult,
+  BackupItem,
+  BackupResult,
   Cliente,
   ClienteInput,
   ClienteUpdate,
@@ -24,6 +27,7 @@ import type {
   ConfiguracoesUpdate,
   DashboardStats,
   Devedor,
+  DownloadBackup200,
   Envio,
   Fatura,
   FaturaInput,
@@ -1962,6 +1966,414 @@ export const useUpdateConfiguracoes = <
   TContext
 > => {
   return useMutation(getUpdateConfiguracoesMutationOptions(options));
+};
+
+/**
+ * @summary List all backups (metadata only, no data payload)
+ */
+export const getListBackupsUrl = () => {
+  return `/api/backups`;
+};
+
+export const listBackups = async (
+  options?: RequestInit,
+): Promise<BackupItem[]> => {
+  return customFetch<BackupItem[]>(getListBackupsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBackupsQueryKey = () => {
+  return [`/api/backups`] as const;
+};
+
+export const getListBackupsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBackups>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBackupsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listBackups>>> = ({
+    signal,
+  }) => listBackups({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBackups>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBackupsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listBackups>>
+>;
+export type ListBackupsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all backups (metadata only, no data payload)
+ */
+
+export function useListBackups<
+  TData = Awaited<ReturnType<typeof listBackups>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBackupsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a manual backup
+ */
+export const getCriarBackupUrl = () => {
+  return `/api/backups`;
+};
+
+export const criarBackup = async (
+  options?: RequestInit,
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getCriarBackupUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCriarBackupMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarBackup>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof criarBackup>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["criarBackup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof criarBackup>>,
+    void
+  > = () => {
+    return criarBackup(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CriarBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof criarBackup>>
+>;
+
+export type CriarBackupMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a manual backup
+ */
+export const useCriarBackup = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarBackup>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof criarBackup>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCriarBackupMutationOptions(options));
+};
+
+/**
+ * @summary Create backup if none exists for today (first access of day logic)
+ */
+export const getAutoBackupUrl = () => {
+  return `/api/backups/auto`;
+};
+
+export const autoBackup = async (
+  options?: RequestInit,
+): Promise<AutoBackupResult> => {
+  return customFetch<AutoBackupResult>(getAutoBackupUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAutoBackupMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoBackup>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof autoBackup>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["autoBackup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof autoBackup>>,
+    void
+  > = () => {
+    return autoBackup(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AutoBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof autoBackup>>
+>;
+
+export type AutoBackupMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create backup if none exists for today (first access of day logic)
+ */
+export const useAutoBackup = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoBackup>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof autoBackup>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAutoBackupMutationOptions(options));
+};
+
+/**
+ * @summary Download backup as JSON file
+ */
+export const getDownloadBackupUrl = (id: number) => {
+  return `/api/backups/${id}/download`;
+};
+
+export const downloadBackup = async (
+  id: number,
+  options?: RequestInit,
+): Promise<DownloadBackup200> => {
+  return customFetch<DownloadBackup200>(getDownloadBackupUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadBackupQueryKey = (id: number) => {
+  return [`/api/backups/${id}/download`] as const;
+};
+
+export const getDownloadBackupQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getDownloadBackupQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadBackup>>> = ({
+    signal,
+  }) => downloadBackup(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadBackupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadBackup>>
+>;
+export type DownloadBackupQueryError = ErrorType<void>;
+
+/**
+ * @summary Download backup as JSON file
+ */
+
+export function useDownloadBackup<
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadBackupQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a backup
+ */
+export const getDeletarBackupUrl = (id: number) => {
+  return `/api/backups/${id}`;
+};
+
+export const deletarBackup = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeletarBackupUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeletarBackupMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarBackup>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletarBackup>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deletarBackup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletarBackup>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deletarBackup(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletarBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletarBackup>>
+>;
+
+export type DeletarBackupMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a backup
+ */
+export const useDeletarBackup = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarBackup>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deletarBackup>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeletarBackupMutationOptions(options));
 };
 
 /**

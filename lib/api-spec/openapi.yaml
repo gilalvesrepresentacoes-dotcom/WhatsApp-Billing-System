@@ -24,6 +24,8 @@ tags:
     description: Excel import operations
   - name: relatorios
     description: Reporting and analytics operations
+  - name: backups
+    description: Backup operations
 
 paths:
   /relatorios/stats:
@@ -480,6 +482,83 @@ paths:
               schema:
                 $ref: "#/components/schemas/Configuracoes"
 
+  /backups:
+    get:
+      operationId: listBackups
+      tags: [backups]
+      summary: List all backups (metadata only, no data payload)
+      responses:
+        "200":
+          description: List of backups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BackupItem"
+    post:
+      operationId: criarBackup
+      tags: [backups]
+      summary: Create a manual backup
+      responses:
+        "201":
+          description: Backup created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+
+  /backups/auto:
+    post:
+      operationId: autoBackup
+      tags: [backups]
+      summary: Create backup if none exists for today (first access of day logic)
+      responses:
+        "200":
+          description: Auto backup result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoBackupResult"
+
+  /backups/{id}/download:
+    get:
+      operationId: downloadBackup
+      tags: [backups]
+      summary: Download backup as JSON file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Backup JSON file
+          content:
+            application/json:
+              schema:
+                type: object
+        "404":
+          description: Backup not found
+
+  /backups/{id}:
+    delete:
+      operationId: deletarBackup
+      tags: [backups]
+      summary: Delete a backup
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Backup deleted
+        "404":
+          description: Backup not found
+
   /excel/importar:
     post:
       operationId: importarExcel
@@ -903,6 +982,12 @@ components:
         templateFormal:
           type: ["string", "null"]
           description: "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}"
+        backupAtivo:
+          type: boolean
+        backupHorario:
+          type: string
+        backupRetencaoDias:
+          type: integer
         updatedAt:
           type: string
 
@@ -933,6 +1018,12 @@ components:
           type: string
         templateFormal:
           type: string
+        backupAtivo:
+          type: boolean
+        backupHorario:
+          type: string
+        backupRetencaoDias:
+          type: integer
 
     ReceitaMensalItem:
       type: object
@@ -995,6 +1086,51 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TopDevedor"
+
+    BackupItem:
+      type: object
+      required: [id, criadoEm, tipo, totalClientes, totalFaturas, tamanhoBytes]
+      properties:
+        id:
+          type: integer
+        criadoEm:
+          type: string
+        tipo:
+          type: string
+          enum: [manual, automatico, agendado]
+        totalClientes:
+          type: integer
+        totalFaturas:
+          type: integer
+        tamanhoBytes:
+          type: integer
+
+    BackupResult:
+      type: object
+      required: [id, criadoEm, tipo, totalClientes, totalFaturas, tamanhoBytes]
+      properties:
+        id:
+          type: integer
+        criadoEm:
+          type: string
+        tipo:
+          type: string
+          enum: [manual, automatico, agendado]
+        totalClientes:
+          type: integer
+        totalFaturas:
+          type: integer
+        tamanhoBytes:
+          type: integer
+
+    AutoBackupResult:
+      type: object
+      required: [criado]
+      properties:
+        criado:
+          type: boolean
+        backup:
+          $ref: "#/components/schemas/BackupItem"
 
     ImportarExcelRequest:
       type: object

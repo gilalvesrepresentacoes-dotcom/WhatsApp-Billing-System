@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -167,6 +167,9 @@ const configSchema = z.object({
   templateAtrasoCurto: z.string().optional().or(z.literal("")),
   templateNegociacao: z.string().optional().or(z.literal("")),
   templateFormal: z.string().optional().or(z.literal("")),
+  backupAtivo: z.boolean(),
+  backupHorario: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
+  backupRetencaoDias: z.coerce.number().int().min(1).max(365),
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
@@ -310,6 +313,9 @@ export default function Configuracoes() {
       templateAtrasoCurto: "",
       templateNegociacao: "",
       templateFormal: "",
+      backupAtivo: true,
+      backupHorario: "06:00",
+      backupRetencaoDias: 30,
     },
   });
 
@@ -329,6 +335,9 @@ export default function Configuracoes() {
         templateAtrasoCurto: config.templateAtrasoCurto || "",
         templateNegociacao: config.templateNegociacao || "",
         templateFormal: config.templateFormal || "",
+        backupAtivo: config.backupAtivo ?? true,
+        backupHorario: config.backupHorario ?? "06:00",
+        backupRetencaoDias: config.backupRetencaoDias ?? 30,
       });
     }
   }, [config, form]);
@@ -603,6 +612,90 @@ export default function Configuracoes() {
             </CardContent>
             <CardFooter className="border-t bg-muted/50 px-6 py-4">
               <Button type="submit" disabled={updateConfig.isPending} className="ml-auto" data-testid="button-salvar-config">
+                <Save className="mr-2 h-4 w-4" />
+                {updateConfig.isPending ? "Salvando..." : "Salvar Configurações"}
+              </Button>
+            </CardFooter>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DatabaseBackup className="h-5 w-5 text-primary" />
+                Backup Automático
+              </CardTitle>
+              <CardDescription>
+                Configure o backup diário automático dos seus dados. O backup também é criado na primeira vez que o app é acessado no dia.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="backupAtivo"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base">Backup Automático Ativo</FormLabel>
+                      <FormDescription>
+                        Cria um backup automaticamente no horário configurado e na primeira abertura do dia.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="backupHorario"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Horário do Backup Agendado</FormLabel>
+                      <FormControl>
+                        <Input type="time" {...field} />
+                      </FormControl>
+                      <FormDescription>O servidor criará um backup neste horário, se ativo.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="backupRetencaoDias"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Retenção (dias)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={365}
+                          {...field}
+                          onChange={(e) => field.onChange(Number(e.target.value))}
+                        />
+                      </FormControl>
+                      <FormDescription>Backups mais antigos que este período serão excluídos automaticamente.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="bg-muted p-4 rounded-md flex items-start gap-3 text-sm text-muted-foreground">
+                <Info className="h-5 w-5 text-primary flex-shrink-0" />
+                <p>
+                  Os backups armazenam todos os clientes e faturas em formato JSON. Acesse a página <strong>Backups</strong> para ver o histórico, baixar ou excluir backups.
+                </p>
+              </div>
+            </CardContent>
+            <CardFooter className="border-t bg-muted/50 px-6 py-4">
+              <Button type="submit" disabled={updateConfig.isPending} className="ml-auto">
                 <Save className="mr-2 h-4 w-4" />
                 {updateConfig.isPending ? "Salvando..." : "Salvar Configurações"}
               </Button>

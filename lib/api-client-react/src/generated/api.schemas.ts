@@ -305,6 +305,9 @@ export interface Configuracoes {
    * @nullable
    */
   templateFormal?: string | null;
+  backupAtivo?: boolean;
+  backupHorario?: string;
+  backupRetencaoDias?: number;
   updatedAt?: string;
 }
 
@@ -321,6 +324,9 @@ export interface ConfiguracoesUpdate {
   templateAtrasoCurto?: string;
   templateNegociacao?: string;
   templateFormal?: string;
+  backupAtivo?: boolean;
+  backupHorario?: string;
+  backupRetencaoDias?: number;
 }
 
 export interface ReceitaMensalItem {
@@ -352,6 +358,47 @@ export interface RelatorioStats {
   receitaMensal: ReceitaMensalItem[];
   agingBuckets: AgingBucket[];
   topDevedores: TopDevedor[];
+}
+
+export type BackupItemTipo =
+  (typeof BackupItemTipo)[keyof typeof BackupItemTipo];
+
+export const BackupItemTipo = {
+  manual: "manual",
+  automatico: "automatico",
+  agendado: "agendado",
+} as const;
+
+export interface BackupItem {
+  id: number;
+  criadoEm: string;
+  tipo: BackupItemTipo;
+  totalClientes: number;
+  totalFaturas: number;
+  tamanhoBytes: number;
+}
+
+export type BackupResultTipo =
+  (typeof BackupResultTipo)[keyof typeof BackupResultTipo];
+
+export const BackupResultTipo = {
+  manual: "manual",
+  automatico: "automatico",
+  agendado: "agendado",
+} as const;
+
+export interface BackupResult {
+  id: number;
+  criadoEm: string;
+  tipo: BackupResultTipo;
+  totalClientes: number;
+  totalFaturas: number;
+  tamanhoBytes: number;
+}
+
+export interface AutoBackupResult {
+  criado: boolean;
+  backup?: BackupItem;
 }
 
 export interface ImportarExcelRequest {
@@ -438,3 +485,5 @@ export const ListEnviosStatus = {
   simulado: "simulado",
   erro: "erro",
 } as const;
+
+export type DownloadBackup200 = { [key: string]: unknown };

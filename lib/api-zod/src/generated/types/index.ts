@@ -7,6 +7,11 @@
  */
 
 export * from "./agingBucket";
+export * from "./autoBackupResult";
+export * from "./backupItem";
+export * from "./backupItemTipo";
+export * from "./backupResult";
+export * from "./backupResultTipo";
 export * from "./cliente";
 export * from "./clienteInput";
 export * from "./clienteUpdate";
@@ -14,6 +19,7 @@ export * from "./configuracoes";
 export * from "./configuracoesUpdate";
 export * from "./dashboardStats";
 export * from "./devedor";
+export * from "./downloadBackup200";
 export * from "./envio";
 export * from "./envioStatus";
 export * from "./envioTipoMensagem";
