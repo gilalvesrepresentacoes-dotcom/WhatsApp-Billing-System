@@ -1,6 +1,6 @@
-# [Project name]
+# CobraWhats
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Sistema brasileiro de cobrança e gestão de faturas com automação de mensagens via WhatsApp.
 
 ## Run & Operate
 
@@ -34,7 +34,7 @@ _Describe the high-level user-facing capabilities of this app once they exist._
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Responder **sempre em português** em todas as interações.
 
 ## Gotchas
 
