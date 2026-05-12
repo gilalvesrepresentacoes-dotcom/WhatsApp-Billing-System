@@ -12,6 +12,7 @@ import {
   useCreateFatura,
   useDeleteFatura,
   useListClientes,
+  useGetConfiguracoes,
   ListFaturasStatus,
   Fatura,
 } from "@workspace/api-client-react";
@@ -28,9 +29,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
+import { Search, MessageCircle, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { MensagemButtons } from "@/components/MensagemDialog";
+import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
 import {
   AlertDialog,
@@ -560,6 +561,9 @@ export default function Faturas() {
   }
 
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
+
+  const { data: config } = useGetConfiguracoes();
+  const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
 
   const pagarFatura = usePagarFatura();
   const marcarPagoLote = useMarcarPagoLote();
@@ -1098,14 +1102,19 @@ export default function Faturas() {
                         {/* Ações — fixed */}
                         <TableCell className="px-2 py-1 text-right">
                           <div className="flex justify-end items-center gap-1">
-                            <MensagemButtons
-                              mensagem={gerarMensagemParaFatura(fatura).mensagem}
-                              destinatario={fatura.clienteNome}
-                              telefone={fatura.clienteTelefone}
-                              tipo={gerarMensagemParaFatura(fatura).tipo}
-                              titulo="Pré-visualização da Mensagem"
-                              disabled={isPago}
-                            />
+                            {!isPago && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setComposerFatura(fatura)}
+                                data-testid={`button-mensagem-${fatura.id}`}
+                                title="Compor e enviar mensagem WhatsApp"
+                                className="h-7 px-2 gap-1 text-xs text-green-700 hover:text-green-800 hover:bg-green-50"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                Mensagem
+                              </Button>
+                            )}
                             {!isPago && (
                               <Button
                                 variant="outline"
@@ -1119,17 +1128,6 @@ export default function Faturas() {
                                 <Check className="h-3.5 w-3.5 text-green-600" />
                               </Button>
                             )}
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleEnviarWhatsApp(fatura.id)}
-                              disabled={enviarMensagem.isPending}
-                              data-testid={`button-zap-${fatura.id}`}
-                              title="Enviar WhatsApp"
-                              className="h-7 w-7 p-0"
-                            >
-                              <MessageSquare className="h-3.5 w-3.5" />
-                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -1374,6 +1372,16 @@ export default function Faturas() {
         open={!!editFatura}
         onOpenChange={(o) => { if (!o) setEditFatura(null); }}
       />
+
+      {/* Composer de mensagem WhatsApp */}
+      {composerFatura && (
+        <FaturaComposerDialog
+          open={true}
+          onOpenChange={(open) => { if (!open) setComposerFatura(null); }}
+          fatura={composerFatura}
+          nomeEmpresa={config?.nomeEmpresa}
+        />
+      )}
 
       {/* Processar Cobranças Dialog */}
       <AlertDialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>
