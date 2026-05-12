@@ -16,7 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth } from "@/components/auth-guard";
 import { useForm } from "react-hook-form";
@@ -156,6 +157,22 @@ const TEMPLATE_COLORS: Record<string, string> = {
   templateFormal: "bg-red-100 text-red-800",
 };
 
+const TEMPLATE_BORDER_COLORS: Record<string, string> = {
+  templatePreventiva: "border-blue-200 hover:border-blue-400 hover:bg-blue-50",
+  templateDiaVencimento: "border-amber-200 hover:border-amber-400 hover:bg-amber-50",
+  templateAtrasoCurto: "border-orange-200 hover:border-orange-400 hover:bg-orange-50",
+  templateNegociacao: "border-purple-200 hover:border-purple-400 hover:bg-purple-50",
+  templateFormal: "border-red-200 hover:border-red-400 hover:bg-red-50",
+};
+
+const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
+  templatePreventiva: "Enviada dias antes do vencimento para lembrar o cliente",
+  templateDiaVencimento: "Enviada no dia em que a fatura vence",
+  templateAtrasoCurto: "Enviada nos primeiros dias após o vencimento",
+  templateNegociacao: "Oferece desconto ou parcelamento para recuperar dívidas",
+  templateFormal: "Tom jurídico para cobranças com risco de negativação",
+};
+
 const configSchema = z.object({
   nomeEmpresa: z.string().min(2, "Nome da empresa é obrigatório"),
   whatsappApiUrl: z.string().url("URL inválida").optional().or(z.literal("")),
@@ -228,7 +245,6 @@ function TemplateEditor({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const [previewOpen, setPreviewOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const currentText = value || DEFAULTS_TEMPLATE[fieldKey];
 
@@ -251,21 +267,9 @@ function TemplateEditor({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between mb-1">
-        <p className="text-xs text-muted-foreground">
-          Clique em uma variável para inserir no cursor. Passe o mouse para ver a descrição.
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="gap-1.5 text-xs h-7 shrink-0"
-          onClick={() => setPreviewOpen(true)}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          Visualizar
-        </Button>
-      </div>
+      <p className="text-xs text-muted-foreground mb-1">
+        Clique em uma variável para inserir no cursor. Passe o mouse para ver a descrição.
+      </p>
 
       <VarGroupPicker onInsert={insertAtCursor} />
 
@@ -280,15 +284,6 @@ function TemplateEditor({
       <p className="text-xs text-muted-foreground">
         Deixe em branco para usar o template padrão.
       </p>
-
-      <MensagemDialog
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-        titulo={`Pré-visualização — ${TEMPLATE_LABELS[fieldKey]}`}
-        destinatario="João Silva"
-        telefone="5511987654321"
-        mensagem={previewTemplate(currentText)}
-      />
     </div>
   );
 }
@@ -299,6 +294,21 @@ export default function Configuracoes() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const initialized = useRef(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewKey, setPreviewKey] = useState<TemplateKey | null>(null);
+
+  const TEMPLATE_KEYS_CONST: TemplateKey[] = [
+    "templatePreventiva",
+    "templateDiaVencimento",
+    "templateAtrasoCurto",
+    "templateNegociacao",
+    "templateFormal",
+  ];
+
+  function handlePickerSelect(key: TemplateKey) {
+    setPickerOpen(false);
+    setPreviewKey(key);
+  }
 
   const form = useForm<ConfigFormValues>({
     resolver: zodResolver(configSchema),
@@ -550,10 +560,24 @@ export default function Configuracoes() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Templates de Mensagem</CardTitle>
-              <CardDescription>
-                Personalize cada tipo de mensagem. Clique nas variáveis para inserir no cursor. Hover para ver a descrição.
-              </CardDescription>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <CardTitle>Templates de Mensagem</CardTitle>
+                  <CardDescription>
+                    Personalize cada tipo de mensagem. Clique nas variáveis para inserir no cursor. Hover para ver a descrição.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5"
+                  onClick={() => setPickerOpen(true)}
+                >
+                  <Eye className="h-4 w-4" />
+                  Visualizar
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="templatePreventiva">
@@ -707,6 +731,51 @@ export default function Configuracoes() {
       </Form>
 
       <SecurityCardLink />
+
+      {/* Picker: escolha qual template visualizar */}
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Visualizar modelo de mensagem</DialogTitle>
+            <DialogDescription>
+              Escolha qual template deseja pré-visualizar com dados de exemplo.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 mt-2">
+            {TEMPLATE_KEYS_CONST.map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => handlePickerSelect(key)}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border p-4 text-left transition-colors",
+                  TEMPLATE_BORDER_COLORS[key],
+                )}
+              >
+                <Badge variant="secondary" className={cn("shrink-0", TEMPLATE_COLORS[key])}>
+                  {TEMPLATE_LABELS[key]}
+                </Badge>
+                <span className="text-sm text-muted-foreground flex-1">
+                  {TEMPLATE_DESCRIPTIONS[key]}
+                </span>
+                <CheckCircle2 className="h-4 w-4 text-muted-foreground/40 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Preview do template selecionado */}
+      {previewKey && (
+        <MensagemDialog
+          open={!!previewKey}
+          onOpenChange={(open) => { if (!open) setPreviewKey(null); }}
+          titulo={`Pré-visualização — ${TEMPLATE_LABELS[previewKey]}`}
+          destinatario="João Silva"
+          telefone="5511987654321"
+          mensagem={previewTemplate(form.watch(previewKey) || DEFAULTS_TEMPLATE[previewKey])}
+        />
+      )}
     </div>
   );
 }
