@@ -762,7 +762,7 @@ export default function Faturas() {
             <span>Total <span className="font-semibold">{formatCurrency(totals.total)}</span></span>
 
             {/* Filtros rápidos de coluna — próximos ao Total */}
-            <div className="ml-5 flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-1.5">
               <Input
                 placeholder="Filtrar cliente…"
                 value={colFilters.cliente}
