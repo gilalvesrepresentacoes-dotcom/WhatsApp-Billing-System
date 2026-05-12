@@ -32,13 +32,27 @@ function calcDiasParaVencer(vencimento: string): number | null {
 
 async function enrichFatura(f: typeof faturasTable.$inferSelect) {
   const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, f.clienteId));
-  const diasAtraso = f.status !== "pago" ? calcDiasAtraso(f.vencimento) : 0;
-  const diasParaVencer = f.status !== "pago" ? calcDiasParaVencer(f.vencimento) : null;
+
+  // Status calculado dinamicamente: "pago" vem do banco; os demais são derivados da data
+  const status = f.status === "pago"
+    ? "pago"
+    : calcDiasAtraso(f.vencimento) > 0 ? "atrasado" : "pendente";
+
+  const diasAtraso = status !== "pago" ? calcDiasAtraso(f.vencimento) : 0;
+  const diasParaVencer = status !== "pago" ? calcDiasParaVencer(f.vencimento) : null;
+
   return {
     ...f,
+    status,
     valor: parseFloat(f.valor),
+    pagoR: f.pagoR ? parseFloat(f.pagoR) : null,
+    descontoR: f.descontoR ? parseFloat(f.descontoR) : null,
+    abatimentoR: f.abatimentoR ? parseFloat(f.abatimentoR) : null,
     multaR: f.multaR ? parseFloat(f.multaR) : null,
+    multaPercent: f.multaPercent ? parseFloat(f.multaPercent) : null,
     jurosR: f.jurosR ? parseFloat(f.jurosR) : null,
+    jurosMensalPercent: f.jurosMensalPercent ? parseFloat(f.jurosMensalPercent) : null,
+    acrescimoR: f.acrescimoR ? parseFloat(f.acrescimoR) : null,
     clienteNome: cliente?.nome ?? "Desconhecido",
     clienteTelefone: cliente?.telefone ?? "",
     diasAtraso,
