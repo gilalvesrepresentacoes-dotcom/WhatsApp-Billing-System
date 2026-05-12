@@ -760,6 +760,39 @@ export default function Faturas() {
             <span>Pago <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(totals.pago)}</span></span>
             <span className="text-muted-foreground">|</span>
             <span>Total <span className="font-semibold">{formatCurrency(totals.total)}</span></span>
+
+            {/* Filtros rápidos de coluna — alinhados à direita */}
+            <div className="ml-auto flex items-center gap-1.5">
+              <Input
+                placeholder="Filtrar cliente…"
+                value={colFilters.cliente}
+                onChange={(e) => setColFilters((p) => ({ ...p, cliente: e.target.value }))}
+                className="h-6 text-xs px-2 w-32 border-muted"
+              />
+              <Input
+                placeholder="Pedido…"
+                value={colFilters.pedido}
+                onChange={(e) => setColFilters((p) => ({ ...p, pedido: e.target.value }))}
+                className="h-6 text-xs px-2 w-24 border-muted"
+              />
+              <Input
+                placeholder="Referente…"
+                value={colFilters.referente}
+                onChange={(e) => setColFilters((p) => ({ ...p, referente: e.target.value }))}
+                className="h-6 text-xs px-2 w-28 border-muted"
+              />
+              {(colFilters.cliente || colFilters.pedido || colFilters.referente) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setColFilters({ cliente: "", pedido: "", referente: "" })}
+                  className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                  title="Limpar filtros de coluna"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
@@ -825,16 +858,6 @@ export default function Faturas() {
                     <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
                   </TableRow>
 
-                  {/* Per-column filter inputs row */}
-                  <TableRow className="bg-background hover:bg-background border-b sticky top-[36px] z-10 h-7">
-                    <TableHead className="px-2 py-0" />
-                    {visibleLayout.map((col) => (
-                      <TableHead key={col.id} className="px-2 py-0">
-                        {COL_DEFS[col.id].renderFilter?.(colFilters, setColFilters)}
-                      </TableHead>
-                    ))}
-                    <TableHead className="px-2 py-0" />
-                  </TableRow>
                 </TableHeader>
 
               <TableBody>
