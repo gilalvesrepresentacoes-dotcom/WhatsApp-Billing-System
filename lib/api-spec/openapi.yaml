@@ -575,7 +575,7 @@ paths:
           name: tipoMensagem
           schema:
             type: string
-            enum: [condicao_pagamento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+            enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
           required: false
         - in: query
           name: status
@@ -1131,7 +1131,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
         mensagem:
           type: ["string", "null"]
         status:
@@ -1221,6 +1221,9 @@ components:
         templateCondicaoPagamento:
           type: ["string", "null"]
           description: "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}"
+        templateAvisoVencimento:
+          type: ["string", "null"]
+          description: "Custom template for payment notice message. Variables: {primeiroNome}, {numeroPedidoParcela}, {emissao}, {valor}, {vencimento}, {link}, {empresa}"
         templatePreventiva:
           type: ["string", "null"]
           description: "Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}"
@@ -1263,6 +1266,8 @@ components:
         ativo:
           type: boolean
         templateCondicaoPagamento:
+          type: string
+        templateAvisoVencimento:
           type: string
         templatePreventiva:
           type: string
@@ -1530,7 +1535,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
         mensagem:
           type: string
         criadoEm:
@@ -1544,6 +1549,6 @@ components:
           type: ["integer", "null"]
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
         mensagem:
           type: string

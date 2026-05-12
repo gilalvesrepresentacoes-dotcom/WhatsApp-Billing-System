@@ -211,6 +211,7 @@ export type EnvioTipoMensagem =
 
 export const EnvioTipoMensagem = {
   condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",
@@ -287,6 +288,11 @@ export interface Configuracoes {
    */
   templateCondicaoPagamento?: string | null;
   /**
+   * Custom template for payment notice message. Variables: {primeiroNome}, {numeroPedidoParcela}, {emissao}, {valor}, {vencimento}, {link}, {empresa}
+   * @nullable
+   */
+  templateAvisoVencimento?: string | null;
+  /**
    * Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}
    * @nullable
    */
@@ -326,6 +332,7 @@ export interface ConfiguracoesUpdate {
   horarioEnvio2?: string;
   ativo?: boolean;
   templateCondicaoPagamento?: string;
+  templateAvisoVencimento?: string;
   templatePreventiva?: string;
   templateDiaVencimento?: string;
   templateAtrasoCurto?: string;
@@ -484,6 +491,7 @@ export type HistoricoMensagemTipoMensagem =
 
 export const HistoricoMensagemTipoMensagem = {
   condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",
@@ -507,6 +515,7 @@ export type HistoricoMensagemInputTipoMensagem =
 
 export const HistoricoMensagemInputTipoMensagem = {
   condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",
@@ -576,6 +585,7 @@ export type ListEnviosTipoMensagem =
 
 export const ListEnviosTipoMensagem = {
   condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",

@@ -15,6 +15,7 @@ export interface ConfiguracoesUpdate {
   horarioEnvio2?: string;
   ativo?: boolean;
   templateCondicaoPagamento?: string;
+  templateAvisoVencimento?: string;
   templatePreventiva?: string;
   templateDiaVencimento?: string;
   templateAtrasoCurto?: string;

@@ -24,6 +24,11 @@ export interface Configuracoes {
    */
   templateCondicaoPagamento?: string | null;
   /**
+   * Custom template for payment notice message. Variables: {primeiroNome}, {numeroPedidoParcela}, {emissao}, {valor}, {vencimento}, {link}, {empresa}
+   * @nullable
+   */
+  templateAvisoVencimento?: string | null;
+  /**
    * Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}
    * @nullable
    */

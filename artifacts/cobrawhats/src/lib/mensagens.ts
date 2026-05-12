@@ -1,6 +1,6 @@
 import { Fatura } from "@workspace/api-client-react";
 
-export type TipoMensagem = "condicao_pagamento" | "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
+export type TipoMensagem = "condicao_pagamento" | "aviso_vencimento" | "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
 
 export interface ParcelaInfo {
   vencimento: string;
@@ -8,6 +8,26 @@ export interface ParcelaInfo {
   numeroPedido?: string | null;
   parcelaAtual?: number | null;
   parcelaTotal?: number | null;
+}
+
+export function gerarMensagemAvisoVencimento(
+  nome: string,
+  numeroPedido: string | null | undefined,
+  parcelaAtual: number | null | undefined,
+  parcelaTotal: number | null | undefined,
+  emissao: string,
+  valor: number,
+  vencimento: string,
+  link: string,
+  nomeEmpresa = "Minha Empresa"
+): string {
+  const primeiroNome = nome.split(" ")[0];
+  const pedidoParcela = numeroPedido
+    ? parcelaAtual && parcelaTotal && parcelaTotal > 1
+      ? `${numeroPedido}-${parcelaAtual}/${parcelaTotal}`
+      : numeroPedido
+    : "—";
+  return `*Olá, ${primeiroNome}*\n\nAgradecemos por sua compra na *${nomeEmpresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: ${pedidoParcela}\n📆 Emissão: ${formatDataPtBR(emissao)}\n💰 Valor: ${formatMoeda(valor)}\n📅 Vencimento: *${formatDataPtBR(vencimento)}*\n\nCheckout de Pagamentos👇Pix toque copie.\n${link}`;
 }
 
 export function gerarMensagemCondicaoPagamento(

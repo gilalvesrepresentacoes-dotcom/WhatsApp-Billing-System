@@ -10,6 +10,7 @@ import {
   type TipoMensagem,
   type ParcelaInfo,
   gerarMensagemParaFatura,
+  gerarMensagemAvisoVencimento,
   gerarMensagemPreventiva,
   gerarMensagemDiaVencimento,
   gerarMensagemAtrasoCurto,
@@ -32,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const TIPOS: TipoMensagem[] = [
   "condicao_pagamento",
+  "aviso_vencimento",
   "preventiva",
   "dia_vencimento",
   "atraso_curto",
@@ -41,6 +43,7 @@ const TIPOS: TipoMensagem[] = [
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
   condicao_pagamento: "Condição Pagamento",
+  aviso_vencimento: "Aviso Vencimento",
   preventiva: "Preventiva",
   dia_vencimento: "Dia do Vencimento",
   atraso_curto: "Atraso Curto",
@@ -50,6 +53,7 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
 
 const TIPO_COLORS: Record<TipoMensagem, string> = {
   condicao_pagamento: "border-emerald-200 text-emerald-700 hover:bg-emerald-50 bg-white",
+  aviso_vencimento: "border-teal-200 text-teal-700 hover:bg-teal-50 bg-white",
   preventiva: "border-blue-200 text-blue-700 hover:bg-blue-50 bg-white",
   dia_vencimento: "border-amber-200 text-amber-700 hover:bg-amber-50 bg-white",
   atraso_curto: "border-orange-200 text-orange-700 hover:bg-orange-50 bg-white",
@@ -59,6 +63,7 @@ const TIPO_COLORS: Record<TipoMensagem, string> = {
 
 const TIPO_SELECTED: Record<TipoMensagem, string> = {
   condicao_pagamento: "bg-emerald-600 border-emerald-600 text-white",
+  aviso_vencimento: "bg-teal-600 border-teal-600 text-white",
   preventiva: "bg-blue-600 border-blue-600 text-white",
   dia_vencimento: "bg-amber-500 border-amber-500 text-white",
   atraso_curto: "bg-orange-500 border-orange-500 text-white",
@@ -77,6 +82,20 @@ function gerarPorTipo(
   const dias = fatura.diasAtraso ?? 1;
 
   switch (tipo) {
+    case "aviso_vencimento": {
+      const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;
+      return gerarMensagemAvisoVencimento(
+        fatura.clienteNome,
+        fatura.numeroPedido,
+        fatura.parcelaAtual,
+        fatura.parcelaTotal,
+        emissao,
+        fatura.valor,
+        fatura.vencimento,
+        link,
+        nomeEmpresa
+      );
+    }
     case "condicao_pagamento": {
       const numeroPedido = fatura.numeroPedido ?? `#${fatura.id}`;
       const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;

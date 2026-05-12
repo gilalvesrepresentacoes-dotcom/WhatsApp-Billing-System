@@ -11,6 +11,7 @@ export type ListEnviosTipoMensagem =
 
 export const ListEnviosTipoMensagem = {
   condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",

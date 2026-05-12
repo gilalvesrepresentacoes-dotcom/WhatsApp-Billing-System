@@ -327,6 +327,7 @@ export const ListHistoricoMensagensResponseItem = zod.object({
   clienteNome: zod.string(),
   tipoMensagem: zod.enum([
     "condicao_pagamento",
+    "aviso_vencimento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -351,6 +352,7 @@ export const RegistrarHistoricoMensagemBody = zod.object({
   faturaId: zod.number().nullish(),
   tipoMensagem: zod.enum([
     "condicao_pagamento",
+    "aviso_vencimento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -618,6 +620,7 @@ export const ListEnviosQueryParams = zod.object({
   tipoMensagem: zod
     .enum([
       "condicao_pagamento",
+      "aviso_vencimento",
       "preventiva",
       "dia_vencimento",
       "atraso_curto",
@@ -638,6 +641,7 @@ export const ListEnviosResponseItem = zod.object({
   telefone: zod.string(),
   tipoMensagem: zod.enum([
     "condicao_pagamento",
+    "aviso_vencimento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -674,6 +678,7 @@ export const EnviarMensagemFaturaResponse = zod.object({
   telefone: zod.string(),
   tipoMensagem: zod.enum([
     "condicao_pagamento",
+    "aviso_vencimento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -721,6 +726,7 @@ export const GetEnviosRecentesResponseItem = zod.object({
   telefone: zod.string(),
   tipoMensagem: zod.enum([
     "condicao_pagamento",
+    "aviso_vencimento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -765,6 +771,12 @@ export const GetConfiguracoesResponse = zod.object({
     .nullish()
     .describe(
       "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}",
+    ),
+  templateAvisoVencimento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for payment notice message. Variables: {primeiroNome}, {numeroPedidoParcela}, {emissao}, {valor}, {vencimento}, {link}, {empresa}",
     ),
   templatePreventiva: zod
     .string()
@@ -814,6 +826,7 @@ export const UpdateConfiguracoesBody = zod.object({
   horarioEnvio2: zod.string().optional(),
   ativo: zod.boolean().optional(),
   templateCondicaoPagamento: zod.string().optional(),
+  templateAvisoVencimento: zod.string().optional(),
   templatePreventiva: zod.string().optional(),
   templateDiaVencimento: zod.string().optional(),
   templateAtrasoCurto: zod.string().optional(),
@@ -838,6 +851,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .nullish()
     .describe(
       "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}",
+    ),
+  templateAvisoVencimento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for payment notice message. Variables: {primeiroNome}, {numeroPedidoParcela}, {emissao}, {valor}, {vencimento}, {link}, {empresa}",
     ),
   templatePreventiva: zod
     .string()
