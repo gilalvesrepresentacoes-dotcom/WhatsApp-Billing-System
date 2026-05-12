@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useVerificarEmail, useLogin, usePrimeiroAcesso } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Lock, Eye, EyeOff, Mail, ArrowLeft } from "lucide-react";
+
+const LEMBRAR_KEY = "cobrawhats_lembrar_email";
 
 interface LoginProps {
   onSuccess: (token: string, role: string, nome: string) => void;
@@ -19,17 +22,25 @@ export default function Login({ onSuccess }: LoginProps) {
   const [nomeUsuario, setNomeUsuario] = useState("");
   const [mostrar, setMostrar] = useState(false);
   const [erro, setErro] = useState("");
+  const [lembrar, setLembrar] = useState(false);
+  const autoVerificado = useRef(false);
 
   const verificar = useVerificarEmail({
     mutation: {
       onSuccess: (data) => {
         setErro("");
         setNomeUsuario(data.nome ?? "");
+        if (lembrar) {
+          localStorage.setItem(LEMBRAR_KEY, email);
+        } else {
+          localStorage.removeItem(LEMBRAR_KEY);
+        }
         setEtapa(data.primeiroAcesso ? "primeiro-acesso" : "senha");
       },
       onError: (err: unknown) => {
         const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
         setErro(msg ?? "Email não encontrado");
+        autoVerificado.current = false;
       },
     },
   });
@@ -59,6 +70,19 @@ export default function Login({ onSuccess }: LoginProps) {
     },
   });
 
+  // Se há email lembrado, pula direto para a etapa de senha
+  useEffect(() => {
+    if (autoVerificado.current) return;
+    const saved = localStorage.getItem(LEMBRAR_KEY);
+    if (saved) {
+      autoVerificado.current = true;
+      setEmail(saved);
+      setLembrar(true);
+      verificar.mutate({ data: { email: saved } });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleEmail(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
@@ -86,6 +110,13 @@ export default function Login({ onSuccess }: LoginProps) {
     setSenha("");
     setConfirmar("");
     setErro("");
+  }
+
+  function trocarUsuario() {
+    localStorage.removeItem(LEMBRAR_KEY);
+    setLembrar(false);
+    setEmail("");
+    voltarParaEmail();
   }
 
   const isPending = verificar.isPending || loginMutation.isPending || primeiroAcesso.isPending;
@@ -125,6 +156,18 @@ export default function Login({ onSuccess }: LoginProps) {
                 </div>
                 {erro && <p className="text-sm text-red-500">{erro}</p>}
               </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="lembrar"
+                  checked={lembrar}
+                  onCheckedChange={(v) => setLembrar(Boolean(v))}
+                />
+                <label htmlFor="lembrar" className="text-sm text-gray-600 cursor-pointer select-none">
+                  Lembrar meu usuário
+                </label>
+              </div>
+
               <Button
                 type="submit"
                 className="w-full bg-green-600 hover:bg-green-700"
@@ -138,6 +181,12 @@ export default function Login({ onSuccess }: LoginProps) {
           {/* Etapa: Senha normal */}
           {etapa === "senha" && (
             <form onSubmit={handleSenha} className="space-y-4">
+              {/* Email exibido como contexto */}
+              <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center gap-2">
+                <Mail className="w-4 h-4 text-gray-400 shrink-0" />
+                <span className="text-sm text-gray-700 truncate flex-1">{email}</span>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="senha">Senha</Label>
                 <div className="relative">
@@ -160,6 +209,7 @@ export default function Login({ onSuccess }: LoginProps) {
                 </div>
                 {erro && <p className="text-sm text-red-500">{erro}</p>}
               </div>
+
               <Button
                 type="submit"
                 className="w-full bg-green-600 hover:bg-green-700"
@@ -167,12 +217,13 @@ export default function Login({ onSuccess }: LoginProps) {
               >
                 {isPending ? "Entrando..." : "Entrar"}
               </Button>
+
               <button
                 type="button"
-                onClick={voltarParaEmail}
+                onClick={trocarUsuario}
                 className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mx-auto"
               >
-                <ArrowLeft className="w-3 h-3" /> Usar outro email
+                <ArrowLeft className="w-3 h-3" /> Usar outro usuário
               </button>
             </form>
           )}
