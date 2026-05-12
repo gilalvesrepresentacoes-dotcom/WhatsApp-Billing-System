@@ -761,25 +761,25 @@ export default function Faturas() {
             <span className="text-muted-foreground">|</span>
             <span>Total <span className="font-semibold">{formatCurrency(totals.total)}</span></span>
 
-            {/* Filtros rápidos de coluna — alinhados à direita */}
-            <div className="ml-auto flex items-center gap-1.5">
+            {/* Filtros rápidos de coluna — próximos ao Total */}
+            <div className="ml-5 flex items-center gap-1.5">
               <Input
                 placeholder="Filtrar cliente…"
                 value={colFilters.cliente}
                 onChange={(e) => setColFilters((p) => ({ ...p, cliente: e.target.value }))}
-                className="h-6 text-xs px-2 w-32 border-muted"
+                className="h-6 text-xs px-2 w-44 border-muted"
               />
               <Input
                 placeholder="Pedido…"
                 value={colFilters.pedido}
                 onChange={(e) => setColFilters((p) => ({ ...p, pedido: e.target.value }))}
-                className="h-6 text-xs px-2 w-24 border-muted"
+                className="h-6 text-xs px-2 w-36 border-muted"
               />
               <Input
                 placeholder="Referente…"
                 value={colFilters.referente}
                 onChange={(e) => setColFilters((p) => ({ ...p, referente: e.target.value }))}
-                className="h-6 text-xs px-2 w-28 border-muted"
+                className="h-6 text-xs px-2 w-44 border-muted"
               />
               {(colFilters.cliente || colFilters.pedido || colFilters.referente) && (
                 <Button
