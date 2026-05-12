@@ -767,19 +767,19 @@ export default function Faturas() {
                 placeholder="Filtrar cliente…"
                 value={colFilters.cliente}
                 onChange={(e) => setColFilters((p) => ({ ...p, cliente: e.target.value }))}
-                className="h-6 text-xs px-2 w-44 border-muted"
+                className="h-6 text-xs px-2 w-64 border-muted"
               />
               <Input
                 placeholder="Pedido…"
                 value={colFilters.pedido}
                 onChange={(e) => setColFilters((p) => ({ ...p, pedido: e.target.value }))}
-                className="h-6 text-xs px-2 w-36 border-muted"
+                className="h-6 text-xs px-2 w-52 border-muted"
               />
               <Input
                 placeholder="Referente…"
                 value={colFilters.referente}
                 onChange={(e) => setColFilters((p) => ({ ...p, referente: e.target.value }))}
-                className="h-6 text-xs px-2 w-44 border-muted"
+                className="h-6 text-xs px-2 w-64 border-muted"
               />
               {(colFilters.cliente || colFilters.pedido || colFilters.referente) && (
                 <Button
