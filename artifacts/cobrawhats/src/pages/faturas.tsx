@@ -62,7 +62,8 @@ import { SortableColHeader } from "@/components/FaturasColHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const A_VENCER_TAB = "a_vencer" as const;
-type TabStatus = ListFaturasStatus | typeof A_VENCER_TAB;
+const EM_ABERTO_TAB = "em_aberto" as const;
+type TabStatus = ListFaturasStatus | typeof A_VENCER_TAB | typeof EM_ABERTO_TAB;
 
 function diasParaVencer(vencimento: string): number {
   const hoje = new Date();
@@ -431,6 +432,7 @@ export default function Faturas() {
 
   const apiStatus: ListFaturasStatus | undefined = (() => {
     if (status === A_VENCER_TAB) return ListFaturasStatus.pendente;
+    if (status === EM_ABERTO_TAB) return undefined; // busca tudo, filtra pago no cliente
     if (status === ListFaturasStatus.todos) return undefined;
     return status;
   })();
@@ -444,8 +446,11 @@ export default function Faturas() {
 
   const displayFaturas = useMemo(() => {
     if (!faturas) return faturas;
-    if (status !== A_VENCER_TAB) return faturas;
-    return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    if (status === EM_ABERTO_TAB)
+      return faturas.filter((f) => f.status !== "pago");
+    if (status === A_VENCER_TAB)
+      return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    return faturas;
   }, [faturas, status]);
 
   const filteredFaturas = useMemo(() => {
@@ -748,7 +753,7 @@ export default function Faturas() {
             <Tabs value={status} onValueChange={(v) => setStatus(v as TabStatus)}>
               <TabsList className="h-8">
                 <TabsTrigger value={ListFaturasStatus.todos} data-testid="tab-todos" className="text-xs px-3 h-7">Todas</TabsTrigger>
-                <TabsTrigger value={ListFaturasStatus.pendente} data-testid="tab-pendentes" className="text-xs px-3 h-7">Pendentes</TabsTrigger>
+                <TabsTrigger value={EM_ABERTO_TAB} data-testid="tab-em-aberto" className="text-xs px-3 h-7">Em Aberto</TabsTrigger>
                 <TabsTrigger value={A_VENCER_TAB} data-testid="tab-a-vencer" className="text-xs px-3 h-7">A Vencer</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.atrasado} data-testid="tab-atrasadas" className="text-xs px-3 h-7">Atrasadas</TabsTrigger>
                 <TabsTrigger value={ListFaturasStatus.pago} data-testid="tab-pagas" className="text-xs px-3 h-7">Pagas</TabsTrigger>
