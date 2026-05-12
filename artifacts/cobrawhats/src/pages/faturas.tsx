@@ -59,6 +59,7 @@ import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor,
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useFaturasLayout } from "@/hooks/useFaturasLayout";
 import { SortableColHeader } from "@/components/FaturasColHeader";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const A_VENCER_TAB = "a_vencer" as const;
 type TabStatus = ListFaturasStatus | typeof A_VENCER_TAB;
@@ -258,7 +259,8 @@ export default function Faturas() {
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18;
 
-  const { layout, isDirty, resizeCol, reorderCols, save: saveLayout, reset: resetLayout } = useFaturasLayout();
+  const { layout, isDirty, resizeCol, reorderCols, toggleColVisibility, save: saveLayout, reset: resetLayout } = useFaturasLayout();
+  const visibleLayout = layout.filter((c) => c.visible);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -558,7 +560,7 @@ export default function Faturas() {
     setNovaFaturaOpen(true);
   };
 
-  const totalTableWidth = 32 + layout.reduce((s, c) => s + c.width, 0) + 160;
+  const totalTableWidth = 32 + visibleLayout.reduce((s, c) => s + c.width, 0) + 160;
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -673,39 +675,74 @@ export default function Faturas() {
             </div>
 
             {/* Layout controls */}
-            {isDirty ? (
-              <div className="flex items-center gap-1 border-l pl-2">
-                <span className="text-xs text-muted-foreground hidden sm:inline">Layout modificado</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={saveLayout}
-                  className="h-7 text-xs gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-950"
-                  title="Salvar layout atual das colunas"
-                >
-                  <Save className="h-3 w-3" /> Salvar layout
-                </Button>
+            <div className="flex items-center gap-1 border-l pl-2">
+              {/* Column selector */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-7 w-7 p-0 rounded-full shadow-md"
+                    title="Escolher colunas visíveis"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-52 p-2">
+                  <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">Colunas visíveis</p>
+                  <div className="flex flex-col gap-0.5">
+                    {layout.map((col) => (
+                      <label
+                        key={col.id}
+                        className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer select-none"
+                      >
+                        <Checkbox
+                          checked={col.visible}
+                          onCheckedChange={() => toggleColVisibility(col.id)}
+                          className="h-3.5 w-3.5"
+                        />
+                        <span className="text-xs">{COL_DEFS[col.id].label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {isDirty && (
+                <>
+                  <span className="text-xs text-muted-foreground hidden sm:inline">Layout modificado</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={saveLayout}
+                    className="h-7 text-xs gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-950"
+                    title="Salvar layout atual das colunas"
+                  >
+                    <Save className="h-3 w-3" /> Salvar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={resetLayout}
+                    className="h-7 text-xs gap-1 text-muted-foreground"
+                    title="Restaurar colunas para o padrão"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Resetar
+                  </Button>
+                </>
+              )}
+              {!isDirty && (
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={resetLayout}
-                  className="h-7 text-xs gap-1 text-muted-foreground"
+                  className="h-7 w-7 p-0 text-muted-foreground"
                   title="Restaurar colunas para o padrão"
                 >
-                  <RotateCcw className="h-3 w-3" /> Resetar
+                  <Columns3 className="h-3.5 w-3.5" />
                 </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={resetLayout}
-                className="h-7 w-7 p-0 text-muted-foreground"
-                title="Restaurar colunas para o padrão"
-              >
-                <Columns3 className="h-3.5 w-3.5" />
-              </Button>
-            )}
+              )}
+            </div>
           </div>
         </CardHeader>
 
@@ -761,7 +798,7 @@ export default function Faturas() {
             >
               <colgroup>
                 <col style={{ width: 32 }} />
-                {layout.map((col) => (
+                {visibleLayout.map((col) => (
                   <col key={col.id} style={{ width: col.width }} />
                 ))}
                 <col style={{ width: 160 }} />
@@ -778,8 +815,8 @@ export default function Faturas() {
                         data-testid="checkbox-select-all"
                       />
                     </TableHead>
-                    <SortableContext items={layout.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
-                      {layout.map((col) => (
+                    <SortableContext items={visibleLayout.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
+                      {visibleLayout.map((col) => (
                         <SortableColHeader key={col.id} id={col.id} width={col.width} onResize={resizeCol}>
                           {COL_DEFS[col.id].label}
                         </SortableColHeader>
@@ -791,7 +828,7 @@ export default function Faturas() {
                   {/* Per-column filter inputs row */}
                   <TableRow className="bg-background hover:bg-background border-b sticky top-[36px] z-10 h-7">
                     <TableHead className="px-2 py-0" />
-                    {layout.map((col) => (
+                    {visibleLayout.map((col) => (
                       <TableHead key={col.id} className="px-2 py-0">
                         {COL_DEFS[col.id].renderFilter?.(colFilters, setColFilters)}
                       </TableHead>
@@ -804,7 +841,7 @@ export default function Faturas() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      {Array.from({ length: 2 + layout.length }).map((_, j) => (
+                      {Array.from({ length: 2 + visibleLayout.length }).map((_, j) => (
                         <TableCell key={j} className="px-2 py-1.5"><Skeleton className="h-3 w-full" /></TableCell>
                       ))}
                     </TableRow>
@@ -837,7 +874,7 @@ export default function Faturas() {
                         </TableCell>
 
                         {/* Dynamic columns */}
-                        {layout.map((col) => (
+                        {visibleLayout.map((col) => (
                           <TableCell key={col.id} className="px-2 py-1 overflow-hidden">
                             {COL_DEFS[col.id].renderContent(fatura)}
                           </TableCell>
@@ -896,7 +933,7 @@ export default function Faturas() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={2 + layout.length} className="h-24 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={2 + visibleLayout.length} className="h-24 text-center text-sm text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <AlertTriangle className="h-7 w-7 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>
