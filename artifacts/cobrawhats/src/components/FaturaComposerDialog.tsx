@@ -1,14 +1,21 @@
-import { useState, useEffect } from "react";
-import { type Fatura, useRegistrarHistoricoMensagem, getListHistoricoMensagensQueryKey } from "@workspace/api-client-react";
+import { useState, useEffect, useMemo } from "react";
+import {
+  type Fatura,
+  useRegistrarHistoricoMensagem,
+  getListHistoricoMensagensQueryKey,
+  useListFaturas,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
+  type ParcelaInfo,
   gerarMensagemParaFatura,
   gerarMensagemPreventiva,
   gerarMensagemDiaVencimento,
   gerarMensagemAtrasoCurto,
   gerarMensagemNegociacao,
   gerarMensagemFormal,
+  gerarMensagemCondicaoPagamento,
 } from "@/lib/mensagens";
 import {
   Dialog,
@@ -24,6 +31,7 @@ import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles } from "l
 import { useToast } from "@/hooks/use-toast";
 
 const TIPOS: TipoMensagem[] = [
+  "condicao_pagamento",
   "preventiva",
   "dia_vencimento",
   "atraso_curto",
@@ -32,6 +40,7 @@ const TIPOS: TipoMensagem[] = [
 ];
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
+  condicao_pagamento: "Condição Pagamento",
   preventiva: "Preventiva",
   dia_vencimento: "Dia do Vencimento",
   atraso_curto: "Atraso Curto",
@@ -40,6 +49,7 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
 };
 
 const TIPO_COLORS: Record<TipoMensagem, string> = {
+  condicao_pagamento: "border-emerald-200 text-emerald-700 hover:bg-emerald-50 bg-white",
   preventiva: "border-blue-200 text-blue-700 hover:bg-blue-50 bg-white",
   dia_vencimento: "border-amber-200 text-amber-700 hover:bg-amber-50 bg-white",
   atraso_curto: "border-orange-200 text-orange-700 hover:bg-orange-50 bg-white",
@@ -48,6 +58,7 @@ const TIPO_COLORS: Record<TipoMensagem, string> = {
 };
 
 const TIPO_SELECTED: Record<TipoMensagem, string> = {
+  condicao_pagamento: "bg-emerald-600 border-emerald-600 text-white",
   preventiva: "bg-blue-600 border-blue-600 text-white",
   dia_vencimento: "bg-amber-500 border-amber-500 text-white",
   atraso_curto: "bg-orange-500 border-orange-500 text-white",
@@ -55,12 +66,42 @@ const TIPO_SELECTED: Record<TipoMensagem, string> = {
   formal: "bg-red-600 border-red-600 text-white",
 };
 
-function gerarPorTipo(tipo: TipoMensagem, fatura: Fatura, nomeEmpresa: string): string {
+function gerarPorTipo(
+  tipo: TipoMensagem,
+  fatura: Fatura,
+  nomeEmpresa: string,
+  parcelas?: ParcelaInfo[]
+): string {
   const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
   const descricao = fatura.descricao ?? "Fatura";
   const dias = fatura.diasAtraso ?? 1;
 
   switch (tipo) {
+    case "condicao_pagamento": {
+      const numeroPedido = fatura.numeroPedido ?? `#${fatura.id}`;
+      const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;
+      const usarParcelas: ParcelaInfo[] =
+        parcelas && parcelas.length > 0
+          ? parcelas
+          : [
+              {
+                vencimento: fatura.vencimento,
+                valor: fatura.valor,
+                numeroPedido: fatura.numeroPedido,
+                parcelaAtual: fatura.parcelaAtual,
+                parcelaTotal: fatura.parcelaTotal,
+              },
+            ];
+      const total = usarParcelas.reduce((s, p) => s + p.valor, 0);
+      return gerarMensagemCondicaoPagamento(
+        fatura.clienteNome,
+        numeroPedido,
+        total,
+        emissao,
+        usarParcelas,
+        nomeEmpresa
+      );
+    }
     case "preventiva":
       return gerarMensagemPreventiva(fatura.clienteNome, fatura.valor, fatura.vencimento, link, descricao, nomeEmpresa);
     case "dia_vencimento":
@@ -91,21 +132,40 @@ export function FaturaComposerDialog({
   const queryClient = useQueryClient();
   const registrar = useRegistrarHistoricoMensagem();
 
+  const { data: todasFaturas } = useListFaturas({ clienteId: fatura.clienteId });
+
+  const parcelasDoPedido = useMemo((): ParcelaInfo[] => {
+    if (!todasFaturas || !fatura.numeroPedido) return [];
+    return todasFaturas
+      .filter((f) => f.numeroPedido === fatura.numeroPedido && f.status !== "pago")
+      .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
+      .map((f) => ({
+        vencimento: f.vencimento,
+        valor: f.valor,
+        numeroPedido: f.numeroPedido,
+        parcelaAtual: f.parcelaAtual,
+        parcelaTotal: f.parcelaTotal,
+      }));
+  }, [todasFaturas, fatura.numeroPedido]);
+
   const calcTipoAuto = (): TipoMensagem => {
     const { tipo } = gerarMensagemParaFatura(fatura, nomeEmpresa);
     return tipo ?? "atraso_curto";
   };
 
+  const calcMsg = (tipo: TipoMensagem) =>
+    gerarPorTipo(tipo, fatura, nomeEmpresa, tipo === "condicao_pagamento" ? parcelasDoPedido : undefined);
+
   const [tipoAuto, setTipoAuto] = useState<TipoMensagem>(calcTipoAuto);
   const [tipoSelecionado, setTipoSelecionado] = useState<TipoMensagem>(calcTipoAuto);
-  const [mensagem, setMensagem] = useState(() => gerarPorTipo(calcTipoAuto(), fatura, nomeEmpresa));
-  const [mensagemGerada, setMensagemGerada] = useState(() => gerarPorTipo(calcTipoAuto(), fatura, nomeEmpresa));
+  const [mensagem, setMensagem] = useState(() => calcMsg(calcTipoAuto()));
+  const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg(calcTipoAuto()));
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const t = calcTipoAuto();
-    const msg = gerarPorTipo(t, fatura, nomeEmpresa);
+    const msg = calcMsg(t);
     setTipoAuto(t);
     setTipoSelecionado(t);
     setMensagem(msg);
@@ -114,8 +174,16 @@ export function FaturaComposerDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
 
+  useEffect(() => {
+    if (!open || tipoSelecionado !== "condicao_pagamento") return;
+    const msg = calcMsg("condicao_pagamento");
+    setMensagem(msg);
+    setMensagemGerada(msg);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parcelasDoPedido, open]);
+
   function handleTipoChange(t: TipoMensagem) {
-    const msg = gerarPorTipo(t, fatura, nomeEmpresa);
+    const msg = calcMsg(t);
     setTipoSelecionado(t);
     setMensagem(msg);
     setMensagemGerada(msg);
@@ -175,6 +243,16 @@ export function FaturaComposerDialog({
         ? `vence em ${fatura.diasParaVencer} dia(s)`
         : null;
 
+  const parcelas = parcelasDoPedido;
+  const condicaoHint =
+    tipoSelecionado === "condicao_pagamento" && fatura.numeroPedido
+      ? parcelas.length > 1
+        ? `${parcelas.length} parcelas do Pedido ${fatura.numeroPedido}`
+        : parcelas.length === 1
+          ? `Pedido ${fatura.numeroPedido} — parcela única`
+          : null
+      : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] flex flex-col">
@@ -229,7 +307,13 @@ export function FaturaComposerDialog({
                 </button>
               ))}
             </div>
-            {statusHint && (
+            {condicaoHint && (
+              <p className="text-xs text-emerald-700 flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {condicaoHint}
+              </p>
+            )}
+            {!condicaoHint && statusHint && (
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Sparkles className="h-3 w-3 inline" />
                 Tipo sugerido automaticamente com base no status da fatura

@@ -10,6 +10,7 @@ export type HistoricoMensagemTipoMensagem =
   (typeof HistoricoMensagemTipoMensagem)[keyof typeof HistoricoMensagemTipoMensagem];
 
 export const HistoricoMensagemTipoMensagem = {
+  condicao_pagamento: "condicao_pagamento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",

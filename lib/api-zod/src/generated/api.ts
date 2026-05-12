@@ -326,6 +326,7 @@ export const ListHistoricoMensagensResponseItem = zod.object({
   faturaId: zod.number().nullish(),
   clienteNome: zod.string(),
   tipoMensagem: zod.enum([
+    "condicao_pagamento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -349,6 +350,7 @@ export const RegistrarHistoricoMensagemParams = zod.object({
 export const RegistrarHistoricoMensagemBody = zod.object({
   faturaId: zod.number().nullish(),
   tipoMensagem: zod.enum([
+    "condicao_pagamento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -615,6 +617,7 @@ export const ListEnviosQueryParams = zod.object({
   faturaId: zod.coerce.number().optional(),
   tipoMensagem: zod
     .enum([
+      "condicao_pagamento",
       "preventiva",
       "dia_vencimento",
       "atraso_curto",
@@ -634,6 +637,7 @@ export const ListEnviosResponseItem = zod.object({
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
+    "condicao_pagamento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -669,6 +673,7 @@ export const EnviarMensagemFaturaResponse = zod.object({
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
+    "condicao_pagamento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",
@@ -715,6 +720,7 @@ export const GetEnviosRecentesResponseItem = zod.object({
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
+    "condicao_pagamento",
     "preventiva",
     "dia_vencimento",
     "atraso_curto",

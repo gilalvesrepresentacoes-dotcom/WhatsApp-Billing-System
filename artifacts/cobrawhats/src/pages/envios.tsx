@@ -13,6 +13,7 @@ import { MensagemButtons } from "@/components/MensagemDialog";
 import { cn } from "@/lib/utils";
 
 const TIPO_LABELS: Record<string, string> = {
+  condicao_pagamento: "Condição Pag.",
   preventiva: "Preventiva",
   dia_vencimento: "Dia do Venc.",
   atraso_curto: "Atraso Curto",
@@ -21,6 +22,7 @@ const TIPO_LABELS: Record<string, string> = {
 };
 
 const TIPO_COLORS: Record<string, string> = {
+  condicao_pagamento: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   preventiva: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
   dia_vencimento: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
   atraso_curto: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
@@ -120,6 +122,7 @@ export default function Envios() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos os tipos</SelectItem>
+                <SelectItem value="condicao_pagamento">Condição Pagamento</SelectItem>
                 <SelectItem value="preventiva">Preventiva</SelectItem>
                 <SelectItem value="dia_vencimento">Dia do Vencimento</SelectItem>
                 <SelectItem value="atraso_curto">Atraso Curto</SelectItem>

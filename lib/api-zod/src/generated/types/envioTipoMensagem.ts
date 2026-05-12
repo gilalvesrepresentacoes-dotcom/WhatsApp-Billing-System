@@ -10,6 +10,7 @@ export type EnvioTipoMensagem =
   (typeof EnvioTipoMensagem)[keyof typeof EnvioTipoMensagem];
 
 export const EnvioTipoMensagem = {
+  condicao_pagamento: "condicao_pagamento",
   preventiva: "preventiva",
   dia_vencimento: "dia_vencimento",
   atraso_curto: "atraso_curto",

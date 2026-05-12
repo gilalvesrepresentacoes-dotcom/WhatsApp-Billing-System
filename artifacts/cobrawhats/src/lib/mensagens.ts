@@ -1,6 +1,35 @@
 import { Fatura } from "@workspace/api-client-react";
 
-export type TipoMensagem = "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
+export type TipoMensagem = "condicao_pagamento" | "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal";
+
+export interface ParcelaInfo {
+  vencimento: string;
+  valor: number;
+  numeroPedido?: string | null;
+  parcelaAtual?: number | null;
+  parcelaTotal?: number | null;
+}
+
+export function gerarMensagemCondicaoPagamento(
+  nome: string,
+  numeroPedido: string,
+  valorTotal: number,
+  dataEmissao: string,
+  parcelas: ParcelaInfo[],
+  nomeEmpresa = "Minha Empresa"
+): string {
+  const primeiroNome = nome.split(" ")[0];
+  const parcelasStr = parcelas
+    .map((p) => {
+      const label = p.parcelaAtual && p.parcelaTotal && p.parcelaTotal > 1
+        ? `${p.numeroPedido ?? numeroPedido}-${p.parcelaAtual}/${p.parcelaTotal}   `
+        : "";
+      return `${label}${formatDataPtBR(p.vencimento)}   ${formatMoeda(p.valor)}`;
+    })
+    .join("\n");
+
+  return `*Olá, ${primeiroNome}*\n\nO vencimento de sua compra *Pedido N° ${numeroPedido} valor total de R$ ${valorTotal.toFixed(2).replace(".", ",")}* emitido em ${formatDataPtBR(dataEmissao)} foi programado para:\n\n*CONDIÇÃO DE PAGAMENTO:*\n\n${parcelasStr}\n\nBom trabalho para você!\n\nFique por dentro das nossas novidades no Instagram:\n👉 @sabbathprofissionalmoc\n—\n${nomeEmpresa}`;
+}
 
 export function formatMoeda(valor: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);

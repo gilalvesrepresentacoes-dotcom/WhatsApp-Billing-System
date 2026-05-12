@@ -125,6 +125,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 const TIPO_LABEL: Record<string, string> = {
+  condicao_pagamento: "Condição Pagamento",
   preventiva: "Preventiva",
   dia_vencimento: "Dia do Vencimento",
   atraso_curto: "Atraso Curto",
@@ -133,6 +134,7 @@ const TIPO_LABEL: Record<string, string> = {
 };
 
 const TIPO_COLOR: Record<string, string> = {
+  condicao_pagamento: "bg-emerald-100 text-emerald-700",
   preventiva: "bg-blue-100 text-blue-700",
   dia_vencimento: "bg-amber-100 text-amber-700",
   atraso_curto: "bg-orange-100 text-orange-700",
