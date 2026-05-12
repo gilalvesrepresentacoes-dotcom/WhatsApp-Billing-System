@@ -11,6 +11,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   horarioEnvio1: text("horario_envio1").notNull().default("09:00"),
   horarioEnvio2: text("horario_envio2").notNull().default("18:00"),
   ativo: boolean("ativo").notNull().default(true),
+  templateCondicaoPagamento: text("template_condicao_pagamento"),
   templatePreventiva: text("template_preventiva"),
   templateDiaVencimento: text("template_dia_vencimento"),
   templateAtrasoCurto: text("template_atraso_curto"),

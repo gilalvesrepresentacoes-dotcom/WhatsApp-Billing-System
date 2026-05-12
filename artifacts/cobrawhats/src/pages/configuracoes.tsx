@@ -41,6 +41,16 @@ const VAR_GROUPS = [
     ],
   },
   {
+    id: "condicao",
+    label: "Condição Pagamento",
+    color: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
+    vars: [
+      { key: "{primeiroNome}", desc: "Primeiro nome do cliente" },
+      { key: "{valorTotal}", desc: "Valor total do pedido (R$)" },
+      { key: "{lista_parcelas}", desc: "Lista de parcelas gerada automaticamente" },
+    ],
+  },
+  {
     id: "fatura",
     label: "Fatura",
     color: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
@@ -96,6 +106,7 @@ const VAR_GROUPS = [
 ];
 
 const DEFAULTS_TEMPLATE: Record<string, string> = {
+  templateCondicaoPagamento: `*Olá, {primeiroNome}*\n\nO vencimento de sua compra *Pedido N° {pedido} valor total de R$ {valorTotal}* emitido em {emissao} foi programado para:\n\n*CONDIÇÃO DE PAGAMENTO:*\n\n{lista_parcelas}\n\nBom trabalho para você!\n\nFique por dentro das nossas novidades no Instagram:\n👉 @sabbathprofissionalmoc\n—\n{empresa}`,
   templatePreventiva: `PREVISAO DE VENCIMENTO\n\nOla {nome},\n\nLembramos que sua fatura {descricao} no valor de {valor} vence em {vencimento}.\n\nPague antecipadamente:\n{link}\n\nDica: Pagamento antecipado evita esquecimentos e multas.\n\n---\n{empresa} - Cuidando do seu credito`,
   templateDiaVencimento: `HOJE E O DIA DO VENCIMENTO\n\n{nome}, sua fatura {descricao} de {valor} vence HOJE!\n\nPague agora:\n{link}\n\nAgradecemos pela preferencia!\n\n---\n{empresa}`,
   templateAtrasoCurto: `FATURA EM ATRASO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dia(s) em atraso.\n\nRegularize agora:\n{link}\n\nMulta atual: {multa} ({multaPercent})\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n{empresa} - Evite juros`,
@@ -104,6 +115,9 @@ const DEFAULTS_TEMPLATE: Record<string, string> = {
 };
 
 const EXEMPLO_VARS: Record<string, string> = {
+  primeiroNome: "João",
+  valorTotal: "3.750,00",
+  lista_parcelas: "2085-1/3   15/05/2026   R$ 1.250,00\n2085-2/3   15/06/2026   R$ 1.250,00\n2085-3/3   15/07/2026   R$ 1.250,00",
   nome: "João Silva",
   cnpj: "123.456.789-00",
   codigo: "CLI-2085",
@@ -142,6 +156,7 @@ function previewTemplate(template: string): string {
 }
 
 const TEMPLATE_LABELS: Record<string, string> = {
+  templateCondicaoPagamento: "Condição Pagamento",
   templatePreventiva: "Preventiva",
   templateDiaVencimento: "Dia do Vencimento",
   templateAtrasoCurto: "Atraso Curto",
@@ -150,6 +165,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
 };
 
 const TEMPLATE_COLORS: Record<string, string> = {
+  templateCondicaoPagamento: "bg-emerald-100 text-emerald-800",
   templatePreventiva: "bg-blue-100 text-blue-800",
   templateDiaVencimento: "bg-amber-100 text-amber-800",
   templateAtrasoCurto: "bg-orange-100 text-orange-800",
@@ -158,6 +174,7 @@ const TEMPLATE_COLORS: Record<string, string> = {
 };
 
 const TEMPLATE_BORDER_COLORS: Record<string, string> = {
+  templateCondicaoPagamento: "border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50",
   templatePreventiva: "border-blue-200 hover:border-blue-400 hover:bg-blue-50",
   templateDiaVencimento: "border-amber-200 hover:border-amber-400 hover:bg-amber-50",
   templateAtrasoCurto: "border-orange-200 hover:border-orange-400 hover:bg-orange-50",
@@ -166,6 +183,7 @@ const TEMPLATE_BORDER_COLORS: Record<string, string> = {
 };
 
 const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
+  templateCondicaoPagamento: "Cronograma completo de parcelas enviado na formalização da venda",
   templatePreventiva: "Enviada dias antes do vencimento para lembrar o cliente",
   templateDiaVencimento: "Enviada no dia em que a fatura vence",
   templateAtrasoCurto: "Enviada nos primeiros dias após o vencimento",
@@ -181,6 +199,7 @@ const configSchema = z.object({
   horarioEnvio1: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   horarioEnvio2: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   ativo: z.boolean(),
+  templateCondicaoPagamento: z.string().optional().or(z.literal("")),
   templatePreventiva: z.string().optional().or(z.literal("")),
   templateDiaVencimento: z.string().optional().or(z.literal("")),
   templateAtrasoCurto: z.string().optional().or(z.literal("")),
@@ -192,7 +211,7 @@ const configSchema = z.object({
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
-type TemplateKey = "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal";
+type TemplateKey = "templateCondicaoPagamento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal";
 
 function VarGroupPicker({ onInsert }: { onInsert: (v: string) => void }) {
   const [openGroup, setOpenGroup] = useState<string | null>("cliente");
@@ -298,6 +317,7 @@ export default function Configuracoes() {
   const [previewKey, setPreviewKey] = useState<TemplateKey | null>(null);
 
   const TEMPLATE_KEYS_CONST: TemplateKey[] = [
+    "templateCondicaoPagamento",
     "templatePreventiva",
     "templateDiaVencimento",
     "templateAtrasoCurto",
@@ -320,6 +340,7 @@ export default function Configuracoes() {
       horarioEnvio1: "09:00",
       horarioEnvio2: "15:00",
       ativo: false,
+      templateCondicaoPagamento: "",
       templatePreventiva: "",
       templateDiaVencimento: "",
       templateAtrasoCurto: "",
@@ -342,6 +363,7 @@ export default function Configuracoes() {
         horarioEnvio1: config.horarioEnvio1,
         horarioEnvio2: config.horarioEnvio2,
         ativo: config.ativo,
+        templateCondicaoPagamento: config.templateCondicaoPagamento || "",
         templatePreventiva: config.templatePreventiva || "",
         templateDiaVencimento: config.templateDiaVencimento || "",
         templateAtrasoCurto: config.templateAtrasoCurto || "",
@@ -357,6 +379,7 @@ export default function Configuracoes() {
   const onSubmit = (values: ConfigFormValues) => {
     const data = {
       ...values,
+      templateCondicaoPagamento: values.templateCondicaoPagamento || undefined,
       templatePreventiva: values.templatePreventiva || undefined,
       templateDiaVencimento: values.templateDiaVencimento || undefined,
       templateAtrasoCurto: values.templateAtrasoCurto || undefined,
@@ -399,6 +422,7 @@ export default function Configuracoes() {
   }
 
   const TEMPLATE_KEYS: TemplateKey[] = [
+    "templateCondicaoPagamento",
     "templatePreventiva",
     "templateDiaVencimento",
     "templateAtrasoCurto",

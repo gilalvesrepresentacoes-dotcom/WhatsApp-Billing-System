@@ -760,6 +760,12 @@ export const GetConfiguracoesResponse = zod.object({
   horarioEnvio1: zod.string(),
   horarioEnvio2: zod.string(),
   ativo: zod.boolean(),
+  templateCondicaoPagamento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}",
+    ),
   templatePreventiva: zod
     .string()
     .nullish()
@@ -807,6 +813,7 @@ export const UpdateConfiguracoesBody = zod.object({
   horarioEnvio1: zod.string().optional(),
   horarioEnvio2: zod.string().optional(),
   ativo: zod.boolean().optional(),
+  templateCondicaoPagamento: zod.string().optional(),
   templatePreventiva: zod.string().optional(),
   templateDiaVencimento: zod.string().optional(),
   templateAtrasoCurto: zod.string().optional(),
@@ -826,6 +833,12 @@ export const UpdateConfiguracoesResponse = zod.object({
   horarioEnvio1: zod.string(),
   horarioEnvio2: zod.string(),
   ativo: zod.boolean(),
+  templateCondicaoPagamento: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}",
+    ),
   templatePreventiva: zod
     .string()
     .nullish()

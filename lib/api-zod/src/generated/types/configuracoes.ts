@@ -19,6 +19,11 @@ export interface Configuracoes {
   horarioEnvio2: string;
   ativo: boolean;
   /**
+   * Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}
+   * @nullable
+   */
+  templateCondicaoPagamento?: string | null;
+  /**
    * Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}
    * @nullable
    */

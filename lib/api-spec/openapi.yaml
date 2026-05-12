@@ -1218,6 +1218,9 @@ components:
           type: string
         ativo:
           type: boolean
+        templateCondicaoPagamento:
+          type: ["string", "null"]
+          description: "Custom template for payment condition message. Variables: {nome}, {primeiroNome}, {pedido}, {valorTotal}, {emissao}, {lista_parcelas}, {empresa}"
         templatePreventiva:
           type: ["string", "null"]
           description: "Custom template for preventive message. Variables: {nome}, {valor}, {vencimento}, {link}, {descricao}, {empresa}"
@@ -1259,6 +1262,8 @@ components:
           type: string
         ativo:
           type: boolean
+        templateCondicaoPagamento:
+          type: string
         templatePreventiva:
           type: string
         templateDiaVencimento:
