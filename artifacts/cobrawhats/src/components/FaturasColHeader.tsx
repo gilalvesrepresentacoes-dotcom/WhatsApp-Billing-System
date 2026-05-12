@@ -50,21 +50,19 @@ export function SortableColHeader({ id, width, children, onResize }: SortableCol
     minWidth: width,
     maxWidth: width,
     position: "relative",
-    opacity: isDragging ? 0.4 : 1,
-    transform: CSS.Transform.toString(transform),
-    transition: transition ?? undefined,
+    // Quando arrastando: célula vira placeholder invisível (sem transform)
+    // O DragOverlay cuida do elemento flutuante
+    opacity: isDragging ? 0 : 1,
+    transform: isDragging ? undefined : CSS.Transform.toString(transform),
+    transition: isDragging ? undefined : (transition ?? undefined),
     boxShadow: isOver && !isDragging ? "inset 2px 0 0 hsl(var(--primary))" : undefined,
-    zIndex: isDragging ? 20 : undefined,
   };
 
   return (
     <TableHead
       ref={setNodeRef}
       style={style}
-      className={cn(
-        "px-1.5 text-xs font-semibold select-none overflow-hidden",
-        isDragging && "bg-muted/80"
-      )}
+      className="px-1.5 text-xs font-semibold select-none overflow-hidden"
     >
       <div className="flex items-center gap-0.5 group pr-2">
         <span
@@ -84,5 +82,25 @@ export function SortableColHeader({ id, width, children, onResize }: SortableCol
         title="Arrastar para redimensionar"
       />
     </TableHead>
+  );
+}
+
+interface ColHeaderOverlayProps {
+  label: string;
+  width: number;
+}
+
+export function ColHeaderOverlay({ label, width }: ColHeaderOverlayProps) {
+  return (
+    <div
+      style={{ width, minWidth: width, maxWidth: width }}
+      className={cn(
+        "flex items-center gap-1 px-1.5 text-xs font-semibold",
+        "bg-muted border border-border rounded shadow-lg opacity-95 h-9",
+      )}
+    >
+      <GripVertical className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+      <span className="truncate">{label}</span>
+    </div>
   );
 }

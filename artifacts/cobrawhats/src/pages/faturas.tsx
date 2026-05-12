@@ -55,10 +55,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
-import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useFaturasLayout } from "@/hooks/useFaturasLayout";
-import { SortableColHeader } from "@/components/FaturasColHeader";
+import { SortableColHeader, ColHeaderOverlay } from "@/components/FaturasColHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const A_VENCER_TAB = "a_vencer" as const;
@@ -412,7 +412,14 @@ export default function Faturas() {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
 
+  const [activeColId, setActiveColId] = useState<string | null>(null);
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveColId(String(event.active.id));
+  }
+
   function handleDragEnd(event: DragEndEvent) {
+    setActiveColId(null);
     const { active, over } = event;
     if (over && active.id !== over.id) {
       reorderCols(String(active.id), String(over.id));
@@ -713,7 +720,15 @@ export default function Faturas() {
   const totalTableWidth = 32 + visibleLayout.reduce((s, c) => s + c.width, 0) + 160;
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+      <DragOverlay dropAnimation={null}>
+        {activeColId ? (
+          <ColHeaderOverlay
+            label={COL_DEFS[activeColId]?.label ?? ""}
+            width={visibleLayout.find((c) => c.id === activeColId)?.width ?? 100}
+          />
+        ) : null}
+      </DragOverlay>
     <div className="flex-1 min-h-0 flex flex-col gap-3 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
         <div>
