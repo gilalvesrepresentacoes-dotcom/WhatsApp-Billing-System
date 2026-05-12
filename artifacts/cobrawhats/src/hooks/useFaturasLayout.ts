@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 
 export interface ColLayout {
@@ -44,7 +44,7 @@ export const DEFAULT_LAYOUT: ColLayout[] = [
   { id: "diasParaVencer",    width: 90,  visible: false },
 ];
 
-const STORAGE_KEY = "cobrawhats_faturas_layout_v1";
+const STORAGE_KEY = "cobrawhats_faturas_layout_v2";
 
 function loadLayout(): ColLayout[] {
   try {
@@ -73,23 +73,6 @@ function loadLayout(): ColLayout[] {
 export function useFaturasLayout() {
   const [layout, setLayout] = useState<ColLayout[]>(loadLayout);
   const [savedLayout, setSavedLayout] = useState<ColLayout[]>(loadLayout);
-
-  // Garante que colunas novas adicionadas ao DEFAULT_LAYOUT aparecem mesmo
-  // quando o estado foi preservado pelo HMR ou o localStorage estava desatualizado
-  useEffect(() => {
-    setLayout((prev) => {
-      const prevIds = new Set(prev.map((c) => c.id));
-      const missing = DEFAULT_LAYOUT.filter((def) => !prevIds.has(def.id));
-      if (missing.length === 0) return prev;
-      return [...prev, ...missing];
-    });
-    setSavedLayout((prev) => {
-      const prevIds = new Set(prev.map((c) => c.id));
-      const missing = DEFAULT_LAYOUT.filter((def) => !prevIds.has(def.id));
-      if (missing.length === 0) return prev;
-      return [...prev, ...missing];
-    });
-  }, []);
 
   const isDirty = JSON.stringify(layout) !== JSON.stringify(savedLayout);
 
