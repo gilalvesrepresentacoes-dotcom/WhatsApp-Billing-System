@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { eq, ilike, or } from "drizzle-orm";
-import { db, clientesTable } from "@workspace/db";
+import { eq, desc } from "drizzle-orm";
+import { db, clientesTable, historicoMensagensTable } from "@workspace/db";
 import {
   ListClientesQueryParams,
   CreateClienteBody,
@@ -8,6 +8,9 @@ import {
   UpdateClienteParams,
   UpdateClienteBody,
   DeleteClienteParams,
+  ListHistoricoMensagensParams,
+  RegistrarHistoricoMensagemParams,
+  RegistrarHistoricoMensagemBody,
 } from "@workspace/api-zod";
 
 const router = Router();
@@ -109,6 +112,61 @@ router.delete("/clientes/:id", async (req, res): Promise<void> => {
   }
 
   res.sendStatus(204);
+});
+
+router.get("/clientes/:id/historico", async (req, res): Promise<void> => {
+  const params = ListHistoricoMensagensParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, params.data.id));
+  if (!cliente) {
+    res.status(404).json({ error: "Cliente não encontrado" });
+    return;
+  }
+
+  const rows = await db
+    .select()
+    .from(historicoMensagensTable)
+    .where(eq(historicoMensagensTable.clienteId, params.data.id))
+    .orderBy(desc(historicoMensagensTable.criadoEm));
+
+  res.json(rows.map((r) => ({ ...r, criadoEm: r.criadoEm.toISOString() })));
+});
+
+router.post("/clientes/:id/historico", async (req, res): Promise<void> => {
+  const params = RegistrarHistoricoMensagemParams.safeParse({ id: Number(req.params.id) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const body = RegistrarHistoricoMensagemBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, params.data.id));
+  if (!cliente) {
+    res.status(404).json({ error: "Cliente não encontrado" });
+    return;
+  }
+
+  const [row] = await db
+    .insert(historicoMensagensTable)
+    .values({
+      clienteId: params.data.id,
+      clienteNome: cliente.nome,
+      faturaId: body.data.faturaId ?? null,
+      tipoMensagem: body.data.tipoMensagem,
+      mensagem: body.data.mensagem,
+    })
+    .returning();
+
+  res.status(201).json({ ...row, criadoEm: row.criadoEm.toISOString() });
 });
 
 export default router;

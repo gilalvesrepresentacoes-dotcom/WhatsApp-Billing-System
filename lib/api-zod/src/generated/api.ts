@@ -314,6 +314,51 @@ export const DeleteClienteParams = zod.object({
 });
 
 /**
+ * @summary List message history for a customer
+ */
+export const ListHistoricoMensagensParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListHistoricoMensagensResponseItem = zod.object({
+  id: zod.number(),
+  clienteId: zod.number(),
+  faturaId: zod.number().nullish(),
+  clienteNome: zod.string(),
+  tipoMensagem: zod.enum([
+    "preventiva",
+    "dia_vencimento",
+    "atraso_curto",
+    "negociacao",
+    "formal",
+  ]),
+  mensagem: zod.string(),
+  criadoEm: zod.string(),
+});
+export const ListHistoricoMensagensResponse = zod.array(
+  ListHistoricoMensagensResponseItem,
+);
+
+/**
+ * @summary Register a manually sent WhatsApp message for a customer
+ */
+export const RegistrarHistoricoMensagemParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RegistrarHistoricoMensagemBody = zod.object({
+  faturaId: zod.number().nullish(),
+  tipoMensagem: zod.enum([
+    "preventiva",
+    "dia_vencimento",
+    "atraso_curto",
+    "negociacao",
+    "formal",
+  ]),
+  mensagem: zod.string(),
+});
+
+/**
  * @summary List invoices
  */
 export const ListFaturasQueryParams = zod.object({

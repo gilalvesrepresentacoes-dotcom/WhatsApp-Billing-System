@@ -472,6 +472,46 @@ export interface AlterarSenhaUsuarioInput {
   senhaNova: string;
 }
 
+export type HistoricoMensagemTipoMensagem =
+  (typeof HistoricoMensagemTipoMensagem)[keyof typeof HistoricoMensagemTipoMensagem];
+
+export const HistoricoMensagemTipoMensagem = {
+  preventiva: "preventiva",
+  dia_vencimento: "dia_vencimento",
+  atraso_curto: "atraso_curto",
+  negociacao: "negociacao",
+  formal: "formal",
+} as const;
+
+export interface HistoricoMensagem {
+  id: number;
+  clienteId: number;
+  /** @nullable */
+  faturaId?: number | null;
+  clienteNome: string;
+  tipoMensagem: HistoricoMensagemTipoMensagem;
+  mensagem: string;
+  criadoEm: string;
+}
+
+export type HistoricoMensagemInputTipoMensagem =
+  (typeof HistoricoMensagemInputTipoMensagem)[keyof typeof HistoricoMensagemInputTipoMensagem];
+
+export const HistoricoMensagemInputTipoMensagem = {
+  preventiva: "preventiva",
+  dia_vencimento: "dia_vencimento",
+  atraso_curto: "atraso_curto",
+  negociacao: "negociacao",
+  formal: "formal",
+} as const;
+
+export interface HistoricoMensagemInput {
+  /** @nullable */
+  faturaId?: number | null;
+  tipoMensagem: HistoricoMensagemInputTipoMensagem;
+  mensagem: string;
+}
+
 export type ListClientesParams = {
   search?: string;
 };

@@ -40,6 +40,8 @@ import type {
   FaturaInput,
   FaturaUpdate,
   HealthStatus,
+  HistoricoMensagem,
+  HistoricoMensagemInput,
   ImportarExcelRequest,
   ImportarExcelResult,
   ListClientesParams,
@@ -1566,6 +1568,182 @@ export const useDeleteCliente = <
   TContext
 > => {
   return useMutation(getDeleteClienteMutationOptions(options));
+};
+
+/**
+ * @summary List message history for a customer
+ */
+export const getListHistoricoMensagensUrl = (id: number) => {
+  return `/api/clientes/${id}/historico`;
+};
+
+export const listHistoricoMensagens = async (
+  id: number,
+  options?: RequestInit,
+): Promise<HistoricoMensagem[]> => {
+  return customFetch<HistoricoMensagem[]>(getListHistoricoMensagensUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListHistoricoMensagensQueryKey = (id: number) => {
+  return [`/api/clientes/${id}/historico`] as const;
+};
+
+export const getListHistoricoMensagensQueryOptions = <
+  TData = Awaited<ReturnType<typeof listHistoricoMensagens>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listHistoricoMensagens>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListHistoricoMensagensQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listHistoricoMensagens>>
+  > = ({ signal }) => listHistoricoMensagens(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listHistoricoMensagens>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListHistoricoMensagensQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listHistoricoMensagens>>
+>;
+export type ListHistoricoMensagensQueryError = ErrorType<void>;
+
+/**
+ * @summary List message history for a customer
+ */
+
+export function useListHistoricoMensagens<
+  TData = Awaited<ReturnType<typeof listHistoricoMensagens>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listHistoricoMensagens>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListHistoricoMensagensQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Register a manually sent WhatsApp message for a customer
+ */
+export const getRegistrarHistoricoMensagemUrl = (id: number) => {
+  return `/api/clientes/${id}/historico`;
+};
+
+export const registrarHistoricoMensagem = async (
+  id: number,
+  historicoMensagemInput: HistoricoMensagemInput,
+  options?: RequestInit,
+): Promise<HistoricoMensagem> => {
+  return customFetch<HistoricoMensagem>(getRegistrarHistoricoMensagemUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(historicoMensagemInput),
+  });
+};
+
+export const getRegistrarHistoricoMensagemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof registrarHistoricoMensagem>>,
+    TError,
+    { id: number; data: BodyType<HistoricoMensagemInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof registrarHistoricoMensagem>>,
+  TError,
+  { id: number; data: BodyType<HistoricoMensagemInput> },
+  TContext
+> => {
+  const mutationKey = ["registrarHistoricoMensagem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof registrarHistoricoMensagem>>,
+    { id: number; data: BodyType<HistoricoMensagemInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return registrarHistoricoMensagem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegistrarHistoricoMensagemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof registrarHistoricoMensagem>>
+>;
+export type RegistrarHistoricoMensagemMutationBody =
+  BodyType<HistoricoMensagemInput>;
+export type RegistrarHistoricoMensagemMutationError = ErrorType<void>;
+
+/**
+ * @summary Register a manually sent WhatsApp message for a customer
+ */
+export const useRegistrarHistoricoMensagem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof registrarHistoricoMensagem>>,
+    TError,
+    { id: number; data: BodyType<HistoricoMensagemInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof registrarHistoricoMensagem>>,
+  TError,
+  { id: number; data: BodyType<HistoricoMensagemInput> },
+  TContext
+> => {
+  return useMutation(getRegistrarHistoricoMensagemMutationOptions(options));
 };
 
 /**

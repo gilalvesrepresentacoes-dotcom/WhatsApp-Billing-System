@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import type { Fatura } from "@workspace/api-client-react";
+import { type Fatura, useRegistrarHistoricoMensagem, getListHistoricoMensagensQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
   gerarMensagemParaFatura,
@@ -87,6 +88,8 @@ export function FaturaComposerDialog({
   nomeEmpresa = "Minha Empresa",
 }: FaturaComposerDialogProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const registrar = useRegistrarHistoricoMensagem();
 
   const calcTipoAuto = (): TipoMensagem => {
     const { tipo } = gerarMensagemParaFatura(fatura, nomeEmpresa);
@@ -145,6 +148,22 @@ export function FaturaComposerDialog({
     }
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(mensagem)}`;
     window.open(url, "_blank", "noopener,noreferrer");
+
+    registrar.mutate(
+      {
+        id: fatura.clienteId,
+        data: {
+          faturaId: fatura.id,
+          tipoMensagem: tipoSelecionado,
+          mensagem,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListHistoricoMensagensQueryKey(fatura.clienteId) });
+        },
+      }
+    );
   }
 
   const isEditado = mensagem !== mensagemGerada;

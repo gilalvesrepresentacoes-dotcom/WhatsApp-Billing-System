@@ -352,6 +352,54 @@ paths:
         "204":
           description: Deleted
 
+  /clientes/{id}/historico:
+    get:
+      operationId: listHistoricoMensagens
+      tags: [clientes]
+      summary: List message history for a customer
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Message history list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoricoMensagem"
+        "404":
+          description: Not found
+    post:
+      operationId: registrarHistoricoMensagem
+      tags: [clientes]
+      summary: Register a manually sent WhatsApp message for a customer
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HistoricoMensagemInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoricoMensagem"
+        "404":
+          description: Not found
+
   /faturas:
     get:
       operationId: listFaturas
@@ -1461,4 +1509,36 @@ components:
         senhaAtual:
           type: string
         senhaNova:
+          type: string
+
+    HistoricoMensagem:
+      type: object
+      required: [id, clienteId, clienteNome, tipoMensagem, mensagem, criadoEm]
+      properties:
+        id:
+          type: integer
+        clienteId:
+          type: integer
+        faturaId:
+          type: ["integer", "null"]
+        clienteNome:
+          type: string
+        tipoMensagem:
+          type: string
+          enum: [preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+        mensagem:
+          type: string
+        criadoEm:
+          type: string
+
+    HistoricoMensagemInput:
+      type: object
+      required: [tipoMensagem, mensagem]
+      properties:
+        faturaId:
+          type: ["integer", "null"]
+        tipoMensagem:
+          type: string
+          enum: [preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+        mensagem:
           type: string

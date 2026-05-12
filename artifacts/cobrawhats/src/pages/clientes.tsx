@@ -6,6 +6,7 @@ import {
   useUpdateCliente, 
   useDeleteCliente,
   useListFaturas,
+  useListHistoricoMensagens,
   getListClientesQueryKey,
   Cliente,
 } from "@workspace/api-client-react";
@@ -17,9 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User } from "lucide-react";
-import { MensagemButtons } from "@/components/MensagemDialog";
-import { gerarMensagemParaCliente } from "@/lib/mensagens";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   Sheet,
@@ -124,8 +124,25 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+const TIPO_LABEL: Record<string, string> = {
+  preventiva: "Preventiva",
+  dia_vencimento: "Dia do Vencimento",
+  atraso_curto: "Atraso Curto",
+  negociacao: "Negociação",
+  formal: "Formal",
+};
+
+const TIPO_COLOR: Record<string, string> = {
+  preventiva: "bg-blue-100 text-blue-700",
+  dia_vencimento: "bg-amber-100 text-amber-700",
+  atraso_curto: "bg-orange-100 text-orange-700",
+  negociacao: "bg-purple-100 text-purple-700",
+  formal: "bg-red-100 text-red-700",
+};
+
 function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => void }) {
   const { data: faturas, isLoading } = useListFaturas({ clienteId: cliente.id });
+  const { data: historico, isLoading: historicoLoading } = useListHistoricoMensagens(cliente.id);
 
   const totals = useMemo(() => {
     const list = faturas ?? [];
@@ -227,81 +244,132 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
         </div>
       )}
 
-      <div className="flex-1 overflow-auto pt-4">
-        <p className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
-          <FileText className="h-3.5 w-3.5" /> Faturas
-        </p>
-        {isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-14 w-full rounded-lg" />
-            ))}
-          </div>
-        ) : faturas && faturas.length > 0 ? (
-          <div className="space-y-2">
-            {faturas.map((f) => {
-              const extras: { label: string; value: string }[] = [];
-              if (f.categoria) extras.push({ label: "Categoria", value: f.categoria });
-              if (f.formaPagamento) extras.push({ label: "Pagamento", value: f.formaPagamento });
-              if (f.representada) extras.push({ label: "Representada", value: f.representada });
-              if (f.multaR != null && f.multaR > 0) extras.push({ label: "Multa", value: formatCurrency(f.multaR) });
-              if (f.jurosR != null && f.jurosR > 0) extras.push({ label: "Juros", value: formatCurrency(f.jurosR) });
-              if (f.descontoR != null && f.descontoR > 0) extras.push({ label: "Desconto", value: `-${formatCurrency(f.descontoR)}` });
-              if (f.pagoR != null && f.pagoR > 0 && f.status === "pago") extras.push({ label: "Pago", value: formatCurrency(f.pagoR) });
-              if (f.vendedor) extras.push({ label: "Vendedor", value: f.vendedor });
-              if (f.numeroNfe) extras.push({ label: "NF-e", value: f.numeroNfe });
-              if (f.numeroPedido) extras.push({ label: "Pedido", value: f.numeroPedido });
-              if (f.carteiraCnab) extras.push({ label: "CNAB", value: f.carteiraCnab });
-              if (f.observacao) extras.push({ label: "Obs.", value: f.observacao });
+      <Tabs defaultValue="faturas" className="flex-1 flex flex-col min-h-0 pt-2">
+        <TabsList className="w-full shrink-0">
+          <TabsTrigger value="faturas" className="flex-1 gap-1.5">
+            <FileText className="h-3.5 w-3.5" />
+            Faturas {faturas && faturas.length > 0 && <span className="text-xs opacity-70">({faturas.length})</span>}
+          </TabsTrigger>
+          <TabsTrigger value="historico" className="flex-1 gap-1.5">
+            <MessageCircle className="h-3.5 w-3.5" />
+            Histórico {historico && historico.length > 0 && <span className="text-xs opacity-70">({historico.length})</span>}
+          </TabsTrigger>
+        </TabsList>
 
-              return (
-                <div
-                  key={f.id}
-                  className={cn(
-                    "rounded-lg border px-3 py-2.5 text-sm",
-                    f.status === "atrasado" && "border-destructive/30 bg-destructive/5"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium truncate">{f.descricao || "Sem descrição"}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Venc. {formatDate(f.vencimento)}
-                        {f.status === "atrasado" && f.diasAtraso > 0 && (
-                          <span className="text-destructive ml-1.5">· {f.diasAtraso}d de atraso</span>
-                        )}
-                        {f.status === "pago" && f.dataPagamento && (
-                          <span className="text-emerald-600 ml-1.5">· Pago em {formatDate(f.dataPagamento.split("T")[0])}</span>
-                        )}
-                      </p>
+        <TabsContent value="faturas" className="flex-1 overflow-auto mt-3">
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : faturas && faturas.length > 0 ? (
+            <div className="space-y-2">
+              {faturas.map((f) => {
+                const extras: { label: string; value: string }[] = [];
+                if (f.categoria) extras.push({ label: "Categoria", value: f.categoria });
+                if (f.formaPagamento) extras.push({ label: "Pagamento", value: f.formaPagamento });
+                if (f.representada) extras.push({ label: "Representada", value: f.representada });
+                if (f.multaR != null && f.multaR > 0) extras.push({ label: "Multa", value: formatCurrency(f.multaR) });
+                if (f.jurosR != null && f.jurosR > 0) extras.push({ label: "Juros", value: formatCurrency(f.jurosR) });
+                if (f.descontoR != null && f.descontoR > 0) extras.push({ label: "Desconto", value: `-${formatCurrency(f.descontoR)}` });
+                if (f.pagoR != null && f.pagoR > 0 && f.status === "pago") extras.push({ label: "Pago", value: formatCurrency(f.pagoR) });
+                if (f.vendedor) extras.push({ label: "Vendedor", value: f.vendedor });
+                if (f.numeroNfe) extras.push({ label: "NF-e", value: f.numeroNfe });
+                if (f.numeroPedido) extras.push({ label: "Pedido", value: f.numeroPedido });
+                if (f.carteiraCnab) extras.push({ label: "CNAB", value: f.carteiraCnab });
+                if (f.observacao) extras.push({ label: "Obs.", value: f.observacao });
+
+                return (
+                  <div
+                    key={f.id}
+                    className={cn(
+                      "rounded-lg border px-3 py-2.5 text-sm",
+                      f.status === "atrasado" && "border-destructive/30 bg-destructive/5"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium truncate">{f.descricao || "Sem descrição"}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Venc. {formatDate(f.vencimento)}
+                          {f.status === "atrasado" && f.diasAtraso > 0 && (
+                            <span className="text-destructive ml-1.5">· {f.diasAtraso}d de atraso</span>
+                          )}
+                          {f.status === "pago" && f.dataPagamento && (
+                            <span className="text-emerald-600 ml-1.5">· Pago em {formatDate(f.dataPagamento.split("T")[0])}</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-semibold">{formatCurrency(f.valor)}</span>
+                        <Badge variant={STATUS_VARIANT[f.status] ?? "outline"} className="text-[10px] px-1.5 py-0">
+                          {STATUS_LABEL[f.status] ?? f.status}
+                        </Badge>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-semibold">{formatCurrency(f.valor)}</span>
-                      <Badge variant={STATUS_VARIANT[f.status] ?? "outline"} className="text-[10px] px-1.5 py-0">
-                        {STATUS_LABEL[f.status] ?? f.status}
-                      </Badge>
-                    </div>
+                    {extras.length > 0 && (
+                      <div className="mt-2 pt-2 border-t flex flex-wrap gap-x-3 gap-y-1">
+                        {extras.map((e) => (
+                          <span key={e.label} className="text-[11px] text-muted-foreground">
+                            <span className="font-medium text-foreground/70">{e.label}:</span> {e.value}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  {extras.length > 0 && (
-                    <div className="mt-2 pt-2 border-t flex flex-wrap gap-x-3 gap-y-1">
-                      {extras.map((e) => (
-                        <span key={e.label} className="text-[11px] text-muted-foreground">
-                          <span className="font-medium text-foreground/70">{e.label}:</span> {e.value}
-                        </span>
-                      ))}
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <FileText className="h-8 w-8 mb-2 opacity-20" />
+              <p className="text-sm">Nenhuma fatura para este cliente.</p>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="historico" className="flex-1 overflow-auto mt-3">
+          {historicoLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : historico && historico.length > 0 ? (
+            <div className="space-y-2">
+              {historico.map((h) => {
+                const data = new Date(h.criadoEm);
+                const dataStr = data.toLocaleDateString("pt-BR");
+                const horaStr = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <div key={h.id} className="rounded-lg border px-3 py-2.5 text-sm">
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                      <span className={cn("text-[11px] font-medium px-2 py-0.5 rounded-full", TIPO_COLOR[h.tipoMensagem] ?? "bg-gray-100 text-gray-700")}>
+                        {TIPO_LABEL[h.tipoMensagem] ?? h.tipoMensagem}
+                      </span>
+                      <span className="flex items-center gap-1 text-[11px] text-muted-foreground shrink-0">
+                        <Clock className="h-3 w-3" />
+                        {dataStr} {horaStr}
+                      </span>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-            <FileText className="h-8 w-8 mb-2 opacity-20" />
-            <p className="text-sm">Nenhuma fatura para este cliente.</p>
-          </div>
-        )}
-      </div>
+                    {h.faturaId && (
+                      <p className="text-[11px] text-muted-foreground mb-1">Fatura #{h.faturaId}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-3">{h.mensagem}</p>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <MessageCircle className="h-8 w-8 mb-2 opacity-20" />
+              <p className="text-sm">Nenhuma mensagem enviada ainda.</p>
+              <p className="text-xs mt-1 text-center">As mensagens enviadas via WhatsApp Web aparecerão aqui.</p>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -817,12 +885,6 @@ export default function Clientes() {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end items-center gap-1 flex-wrap">
-                          <MensagemButtons
-                            mensagem={gerarMensagemParaCliente(cliente.nome, cliente.telefone)}
-                            destinatario={cliente.nome}
-                            telefone={cliente.telefone}
-                            titulo="Mensagem de Lembrete"
-                          />
                           <Button
                             variant="ghost"
                             size="icon"
