@@ -174,7 +174,7 @@ const COL_DEFS: Record<string, {
         className={cn(
           "font-semibold whitespace-nowrap",
           f.status === "atrasado" && "text-destructive",
-          f.status === "pendente" && "text-amber-600 dark:text-amber-400",
+          f.status === "pendente" && "text-emerald-600 dark:text-emerald-400",
           f.status === "pago" && "text-emerald-600 dark:text-emerald-400",
         )}
         data-testid={`status-fatura-${f.id}`}
