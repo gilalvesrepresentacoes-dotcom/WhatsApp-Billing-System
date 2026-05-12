@@ -146,8 +146,8 @@ export function FaturaComposerDialog({
       });
       return;
     }
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(mensagem)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    const url = `https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(mensagem)}`;
+    window.open(url, "cobrawhats_whatsapp");
 
     registrar.mutate(
       {
