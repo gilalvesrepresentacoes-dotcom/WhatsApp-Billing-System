@@ -833,22 +833,49 @@ export default function Faturas() {
                     <Plus className="h-4 w-4" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-52 p-2">
+                <PopoverContent align="end" className="w-56 p-2">
                   <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">Colunas visíveis</p>
-                  <div className="flex flex-col gap-0.5">
-                    {layout.map((col) => (
-                      <label
-                        key={col.id}
-                        className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer select-none"
-                      >
-                        <Checkbox
-                          checked={col.visible}
-                          onCheckedChange={() => toggleColVisibility(col.id)}
-                          className="h-3.5 w-3.5"
-                        />
-                        <span className="text-xs">{COL_DEFS[col.id].label}</span>
-                      </label>
-                    ))}
+                  <div className="flex flex-col gap-0.5 max-h-[70vh] overflow-y-auto pr-1">
+                    {(() => {
+                      const visible = layout.filter((c) => c.visible);
+                      const hidden = layout.filter((c) => !c.visible);
+                      return (
+                        <>
+                          {visible.map((col) => (
+                            <label
+                              key={col.id}
+                              className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer select-none"
+                            >
+                              <Checkbox
+                                checked={true}
+                                onCheckedChange={() => toggleColVisibility(col.id)}
+                                className="h-3.5 w-3.5"
+                              />
+                              <span className="text-xs">{COL_DEFS[col.id].label}</span>
+                            </label>
+                          ))}
+                          {hidden.length > 0 && (
+                            <>
+                              <div className="border-t my-1.5" />
+                              <p className="text-[10px] font-semibold text-muted-foreground px-2 pb-0.5 uppercase tracking-wide">Disponíveis</p>
+                              {hidden.map((col) => (
+                                <label
+                                  key={col.id}
+                                  className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer select-none"
+                                >
+                                  <Checkbox
+                                    checked={false}
+                                    onCheckedChange={() => toggleColVisibility(col.id)}
+                                    className="h-3.5 w-3.5"
+                                  />
+                                  <span className="text-xs text-muted-foreground">{COL_DEFS[col.id].label}</span>
+                                </label>
+                              ))}
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </PopoverContent>
               </Popover>
