@@ -137,7 +137,7 @@ export function FaturaComposerDialog({
   const parcelasDoPedido = useMemo((): ParcelaInfo[] => {
     if (!todasFaturas || !fatura.numeroPedido) return [];
     return todasFaturas
-      .filter((f) => f.numeroPedido === fatura.numeroPedido && f.status !== "pago")
+      .filter((f) => f.numeroPedido === fatura.numeroPedido)
       .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
       .map((f) => ({
         vencimento: f.vencimento,
