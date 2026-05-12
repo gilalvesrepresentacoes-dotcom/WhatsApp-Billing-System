@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useSearch } from "wouter";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, MessageSquare, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -55,6 +55,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
+import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
+import { useFaturasLayout } from "@/hooks/useFaturasLayout";
+import { SortableColHeader } from "@/components/FaturasColHeader";
 
 const A_VENCER_TAB = "a_vencer" as const;
 type TabStatus = ListFaturasStatus | typeof A_VENCER_TAB;
@@ -79,12 +83,142 @@ function BadgeVencer({ vencimento }: { vencimento: string }) {
       <Clock className="h-3 w-3" /> Vence amanhã
     </span>
   );
-  return (
-    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
-      <Clock className="h-3 w-3" /> Vence em {dias} dias
-    </span>
-  );
+  return null;
 }
+
+type ColFilters = { cliente: string; pedido: string; referente: string };
+
+const COL_DEFS: Record<string, {
+  label: string;
+  renderContent: (fatura: Fatura) => ReactNode;
+  renderFilter?: (filters: ColFilters, setFilters: React.Dispatch<React.SetStateAction<ColFilters>>) => ReactNode;
+}> = {
+  emissao: {
+    label: "Emissão",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.emissao ? formatDate(f.emissao) : "—"}</span>
+    ),
+  },
+  cliente: {
+    label: "Cliente",
+    renderContent: (f) => (
+      <span className="font-medium truncate block" data-testid={`text-fatura-cliente-${f.id}`}>
+        {f.clienteNome}
+      </span>
+    ),
+    renderFilter: (filters, setFilters) => (
+      <Input
+        placeholder="Filtrar cliente…"
+        value={filters.cliente}
+        onChange={(e) => setFilters((p) => ({ ...p, cliente: e.target.value }))}
+        className="h-5 text-xs px-1.5 border-muted"
+      />
+    ),
+  },
+  pedido: {
+    label: "Pedido",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.numeroPedido ?? "—"}</span>
+    ),
+    renderFilter: (filters, setFilters) => (
+      <Input
+        placeholder="Pedido…"
+        value={filters.pedido}
+        onChange={(e) => setFilters((p) => ({ ...p, pedido: e.target.value }))}
+        className="h-5 text-xs px-1.5 border-muted"
+      />
+    ),
+  },
+  vencimento: {
+    label: "Vencimento",
+    renderContent: (f) => {
+      const isAtrasado = f.status === "atrasado";
+      return (
+        <div className="whitespace-nowrap">
+          {formatDate(f.vencimento)}
+          {isAtrasado && f.diasAtraso > 0 && (
+            <div className="text-[10px] text-destructive leading-tight">({f.diasAtraso} dias)</div>
+          )}
+          {!isAtrasado && f.status !== "pago" && <BadgeVencer vencimento={f.vencimento} />}
+        </div>
+      );
+    },
+  },
+  valor: {
+    label: "Valor R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(f.valor)}</span>
+    ),
+  },
+  dataPag: {
+    label: "Data Pag.",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap text-muted-foreground">
+        {f.dataPagamento ? formatDate(f.dataPagamento.split("T")[0]) : "—"}
+      </span>
+    ),
+  },
+  pagoR: {
+    label: "Pago R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.pagoR != null ? formatCurrency(f.pagoR) : "—"}
+      </span>
+    ),
+  },
+  status: {
+    label: "Status",
+    renderContent: (f) => (
+      <span
+        className={cn(
+          "font-semibold whitespace-nowrap",
+          f.status === "atrasado" && "text-destructive",
+          f.status === "pendente" && "text-amber-600 dark:text-amber-400",
+          f.status === "pago" && "text-emerald-600 dark:text-emerald-400",
+        )}
+        data-testid={`status-fatura-${f.id}`}
+      >
+        {f.status === "atrasado" ? "Vencido" : f.status === "pendente" ? "A Vencer" : "Pago"}
+      </span>
+    ),
+  },
+  formaPag: {
+    label: "Forma Pag.",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.formaPagamento ?? "—"}</span>
+    ),
+  },
+  referente: {
+    label: "Referente",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.descricao ?? ""}>
+        {f.descricao ?? "—"}
+      </span>
+    ),
+    renderFilter: (filters, setFilters) => (
+      <Input
+        placeholder="Referente…"
+        value={filters.referente}
+        onChange={(e) => setFilters((p) => ({ ...p, referente: e.target.value }))}
+        className="h-5 text-xs px-1.5 border-muted"
+      />
+    ),
+  },
+  carteira: {
+    label: "Carteira",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.carteiraCnab ?? "—"}</span>
+    ),
+  },
+  representada: {
+    label: "Representada",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.representada ?? ""}>
+        {f.representada ?? "—"}
+      </span>
+    ),
+  },
+};
 
 const novaFaturaSchema = z.object({
   clienteId: z.string().min(1, "Selecione um cliente"),
@@ -120,9 +254,22 @@ export default function Faturas() {
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [colFilters, setColFilters] = useState({ cliente: "", pedido: "", referente: "" });
+  const [colFilters, setColFilters] = useState<ColFilters>({ cliente: "", pedido: "", referente: "" });
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18;
+
+  const { layout, isDirty, resizeCol, reorderCols, save: saveLayout, reset: resetLayout } = useFaturasLayout();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      reorderCols(String(active.id), String(over.id));
+    }
+  }
 
   useEffect(() => {
     const p = new URLSearchParams(searchString).get("status");
@@ -135,7 +282,6 @@ export default function Faturas() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Map the "a_vencer" UI tab to the API "pendente" filter
   const apiStatus: ListFaturasStatus | undefined = (() => {
     if (status === A_VENCER_TAB) return ListFaturasStatus.pendente;
     if (status === ListFaturasStatus.todos) return undefined;
@@ -149,14 +295,12 @@ export default function Faturas() {
     dataFim: dataFim || undefined,
   });
 
-  // When on "A Vencer" tab, sort by closest due date first
   const displayFaturas = useMemo(() => {
     if (!faturas) return faturas;
     if (status !== A_VENCER_TAB) return faturas;
     return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   }, [faturas, status]);
 
-  // Client-side column filters applied on top of the server-filtered + sorted list
   const filteredFaturas = useMemo(() => {
     let list = displayFaturas ?? [];
     if (colFilters.cliente) list = list.filter(f => f.clienteNome.toLowerCase().includes(colFilters.cliente.toLowerCase()));
@@ -165,7 +309,6 @@ export default function Faturas() {
     return list;
   }, [displayFaturas, colFilters]);
 
-  // Reset page when filters change
   useEffect(() => { setPage(0); }, [filteredFaturas]);
 
   const totalPages = Math.max(1, Math.ceil(filteredFaturas.length / PAGE_SIZE));
@@ -227,42 +370,33 @@ export default function Faturas() {
   }, [displayFaturas]);
 
   function handleExportExcel() {
-    if (!displayFaturas || displayFaturas.length === 0) {
-      toast({ title: "Sem dados para exportar", description: "Nenhuma fatura encontrada com os filtros atuais." });
-      return;
-    }
-
-    const statusLabel: Record<string, string> = { pendente: "Pendente", atrasado: "Atrasado", pago: "Pago" };
-
+    if (!displayFaturas || displayFaturas.length === 0) return;
     const rows = displayFaturas.map((f) => ({
-      "Cliente": f.clienteNome,
-      "Telefone": f.clienteTelefone,
-      "Descrição": f.descricao ?? "",
-      "Vencimento": f.vencimento,
-      "Valor (R$)": f.valor,
-      "Status": statusLabel[f.status] ?? f.status,
-      "Dias de Atraso": f.diasAtraso ?? 0,
-      "Data Pagamento": f.dataPagamento ? f.dataPagamento.split("T")[0] : "",
-      "Nº NF-e": f.numeroNfe ?? "",
-      "Link Pagamento": f.linkPagamento ?? "",
-      "Observação": f.observacao ?? "",
+      Emissão: f.emissao ?? "",
+      Cliente: f.clienteNome,
+      Pedido: f.numeroPedido ?? "",
+      Vencimento: f.vencimento,
+      "Valor R$": f.valor,
+      "Data Pag.": f.dataPagamento ?? "",
+      "Pago R$": f.pagoR ?? "",
+      Status: f.status,
+      "Forma Pag.": f.formaPagamento ?? "",
+      Referente: f.descricao ?? "",
+      Carteira: f.carteiraCnab ?? "",
+      Representada: f.representada ?? "",
     }));
-
     const ws = XLSX.utils.json_to_sheet(rows);
-
     const colWidths = [
-      { wch: 28 }, { wch: 18 }, { wch: 30 }, { wch: 14 }, { wch: 14 },
-      { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 35 }, { wch: 30 },
+      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 12 },
+      { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 10 },
+      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 20 },
     ];
     ws["!cols"] = colWidths;
-
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Faturas");
-
     const now = new Date();
     const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
     XLSX.writeFile(wb, `faturas_${stamp}.xlsx`);
-
     toast({ title: "Exportado com sucesso", description: `${displayFaturas.length} fatura(s) exportada(s).` });
   }
 
@@ -424,7 +558,10 @@ export default function Faturas() {
     setNovaFaturaOpen(true);
   };
 
+  const totalTableWidth = 32 + layout.reduce((s, c) => s + c.width, 0) + 160;
+
   return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
     <div className="flex-1 min-h-0 flex flex-col gap-3 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
         <div>
@@ -534,10 +671,45 @@ export default function Faturas() {
                 data-testid="input-search-faturas"
               />
             </div>
+
+            {/* Layout controls */}
+            {isDirty ? (
+              <div className="flex items-center gap-1 border-l pl-2">
+                <span className="text-xs text-muted-foreground hidden sm:inline">Layout modificado</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={saveLayout}
+                  className="h-7 text-xs gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-950"
+                  title="Salvar layout atual das colunas"
+                >
+                  <Save className="h-3 w-3" /> Salvar layout
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={resetLayout}
+                  className="h-7 text-xs gap-1 text-muted-foreground"
+                  title="Restaurar colunas para o padrão"
+                >
+                  <RotateCcw className="h-3 w-3" /> Resetar
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={resetLayout}
+                className="h-7 w-7 p-0 text-muted-foreground"
+                title="Restaurar colunas para o padrão"
+              >
+                <Columns3 className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </div>
         </CardHeader>
 
-        {/* Summary totals bar — single-line, PedidoOK style */}
+        {/* Summary totals bar */}
         {!isLoading && displayFaturas && (
           <div className="px-4 py-2 border-t bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <span className="font-semibold text-foreground">{filteredFaturas.length} cobranças encontradas</span>
@@ -583,76 +755,56 @@ export default function Faturas() {
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
           <div className="overflow-auto flex-1 min-h-0">
-            <Table className="text-xs min-w-[1200px] border-separate border-spacing-0">
-              <TableHeader>
-                {/* Column names row */}
-                <TableRow className="bg-muted/90 hover:bg-muted/90 sticky top-0 z-20 shadow-sm">
-                  <TableHead className="w-8 px-2">
-                    <Checkbox
-                      checked={allUnpaidSelected}
-                      onCheckedChange={toggleSelectAll}
-                      aria-label="Selecionar todas não pagas"
-                      data-testid="checkbox-select-all"
-                    />
-                  </TableHead>
-                  <TableHead className="px-2 w-20 text-xs font-semibold">Emissão</TableHead>
-                  <TableHead className="px-2 min-w-[160px] text-xs font-semibold">Cliente</TableHead>
-                  <TableHead className="px-2 w-20 text-xs font-semibold">Pedido</TableHead>
-                  <TableHead className="px-2 w-24 text-xs font-semibold">Vencimento</TableHead>
-                  <TableHead className="px-2 w-24 text-xs font-semibold">Valor R$</TableHead>
-                  <TableHead className="px-2 w-24 text-xs font-semibold">Data Pag.</TableHead>
-                  <TableHead className="px-2 w-24 text-xs font-semibold">Pago R$</TableHead>
-                  <TableHead className="px-2 w-24 text-xs font-semibold">Status</TableHead>
-                  <TableHead className="px-2 w-20 text-xs font-semibold">Forma Pag.</TableHead>
-                  <TableHead className="px-2 min-w-[160px] text-xs font-semibold">Referente</TableHead>
-                  <TableHead className="px-2 w-20 text-xs font-semibold">Carteira</TableHead>
-                  <TableHead className="px-2 min-w-[120px] text-xs font-semibold">Representada</TableHead>
-                  <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
-                </TableRow>
-                {/* Per-column filter inputs row */}
-                <TableRow className="bg-background hover:bg-background border-b sticky top-[36px] z-10 h-7">
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0">
-                    <Input
-                      placeholder="Filtrar cliente…"
-                      value={colFilters.cliente}
-                      onChange={e => setColFilters(p => ({ ...p, cliente: e.target.value }))}
-                      className="h-5 text-xs px-1.5 border-muted"
-                    />
-                  </TableHead>
-                  <TableHead className="px-2 py-0">
-                    <Input
-                      placeholder="Pedido…"
-                      value={colFilters.pedido}
-                      onChange={e => setColFilters(p => ({ ...p, pedido: e.target.value }))}
-                      className="h-5 text-xs px-1.5 border-muted"
-                    />
-                  </TableHead>
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0" />
-                  <TableHead className="px-2 py-0">
-                    <Input
-                      placeholder="Referente…"
-                      value={colFilters.referente}
-                      onChange={e => setColFilters(p => ({ ...p, referente: e.target.value }))}
-                      className="h-5 text-xs px-1.5 border-muted"
-                    />
-                  </TableHead>
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                  <TableHead className="px-2" />
-                </TableRow>
-              </TableHeader>
+            <Table
+              className="text-xs border-separate border-spacing-0"
+              style={{ width: totalTableWidth, minWidth: totalTableWidth, tableLayout: "fixed" }}
+            >
+              <colgroup>
+                <col style={{ width: 32 }} />
+                {layout.map((col) => (
+                  <col key={col.id} style={{ width: col.width }} />
+                ))}
+                <col style={{ width: 160 }} />
+              </colgroup>
+
+                <TableHeader>
+                  {/* Column names row */}
+                  <TableRow className="bg-muted/90 hover:bg-muted/90 sticky top-0 z-20 shadow-sm">
+                    <TableHead className="w-8 px-2 shrink-0">
+                      <Checkbox
+                        checked={allUnpaidSelected}
+                        onCheckedChange={toggleSelectAll}
+                        aria-label="Selecionar todas não pagas"
+                        data-testid="checkbox-select-all"
+                      />
+                    </TableHead>
+                    <SortableContext items={layout.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
+                      {layout.map((col) => (
+                        <SortableColHeader key={col.id} id={col.id} width={col.width} onResize={resizeCol}>
+                          {COL_DEFS[col.id].label}
+                        </SortableColHeader>
+                      ))}
+                    </SortableContext>
+                    <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
+                  </TableRow>
+
+                  {/* Per-column filter inputs row */}
+                  <TableRow className="bg-background hover:bg-background border-b sticky top-[36px] z-10 h-7">
+                    <TableHead className="px-2 py-0" />
+                    {layout.map((col) => (
+                      <TableHead key={col.id} className="px-2 py-0">
+                        {COL_DEFS[col.id].renderFilter?.(colFilters, setColFilters)}
+                      </TableHead>
+                    ))}
+                    <TableHead className="px-2 py-0" />
+                  </TableRow>
+                </TableHeader>
+
               <TableBody>
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      {Array.from({ length: 14 }).map((_, j) => (
+                      {Array.from({ length: 2 + layout.length }).map((_, j) => (
                         <TableCell key={j} className="px-2 py-1.5"><Skeleton className="h-3 w-full" /></TableCell>
                       ))}
                     </TableRow>
@@ -672,7 +824,7 @@ export default function Faturas() {
                         )}
                         onDoubleClick={() => setEditFatura(fatura)}
                       >
-                        {/* Checkbox */}
+                        {/* Checkbox — fixed */}
                         <TableCell className="px-2 py-1">
                           {!isPago ? (
                             <Checkbox
@@ -684,88 +836,14 @@ export default function Faturas() {
                           ) : <div className="w-4" />}
                         </TableCell>
 
-                        {/* Emissão */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap">
-                          {fatura.emissao ? formatDate(fatura.emissao) : "—"}
-                        </TableCell>
+                        {/* Dynamic columns */}
+                        {layout.map((col) => (
+                          <TableCell key={col.id} className="px-2 py-1 overflow-hidden">
+                            {COL_DEFS[col.id].renderContent(fatura)}
+                          </TableCell>
+                        ))}
 
-                        {/* Cliente */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap" title={fatura.clienteTelefone ?? ""}>
-                          <span className="font-medium truncate max-w-[180px] block" data-testid={`text-fatura-cliente-${fatura.id}`}>
-                            {fatura.clienteNome}
-                          </span>
-                        </TableCell>
-
-                        {/* Pedido */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap">
-                          {fatura.numeroPedido ?? "—"}
-                        </TableCell>
-
-                        {/* Vencimento */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap">
-                          <div>
-                            {formatDate(fatura.vencimento)}
-                            {isAtrasado && fatura.diasAtraso > 0 && (
-                              <div className="text-[10px] text-destructive leading-tight">({fatura.diasAtraso} dias)</div>
-                            )}
-                            {!isAtrasado && fatura.status !== "pago" && (
-                              <BadgeVencer vencimento={fatura.vencimento} />
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Valor R$ */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap font-semibold tabular-nums">
-                          {formatCurrency(fatura.valor)}
-                        </TableCell>
-
-                        {/* Data Pag. */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap text-muted-foreground">
-                          {fatura.dataPagamento ? formatDate(fatura.dataPagamento.split("T")[0]) : "—"}
-                        </TableCell>
-
-                        {/* Pago R$ */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap tabular-nums">
-                          {fatura.pagoR != null ? formatCurrency(fatura.pagoR) : "—"}
-                        </TableCell>
-
-                        {/* Status — texto colorido */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap" data-testid={`status-fatura-${fatura.id}`}>
-                          <span className={cn(
-                            "font-semibold",
-                            fatura.status === "atrasado" && "text-destructive",
-                            fatura.status === "pendente" && "text-amber-600 dark:text-amber-400",
-                            fatura.status === "pago" && "text-emerald-600 dark:text-emerald-400",
-                          )}>
-                            {fatura.status === "atrasado" ? "Vencido" : fatura.status === "pendente" ? "A Vencer" : "Pago"}
-                          </span>
-                        </TableCell>
-
-                        {/* Forma Pag. */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap">
-                          {fatura.formaPagamento ?? "—"}
-                        </TableCell>
-
-                        {/* Referente */}
-                        <TableCell className="px-2 py-1">
-                          <span className="block truncate max-w-[200px]" title={fatura.descricao ?? ""}>
-                            {fatura.descricao ?? "—"}
-                          </span>
-                        </TableCell>
-
-                        {/* Carteira CNAB */}
-                        <TableCell className="px-2 py-1 whitespace-nowrap">
-                          {fatura.carteiraCnab ?? "—"}
-                        </TableCell>
-
-                        {/* Representada */}
-                        <TableCell className="px-2 py-1">
-                          <span className="block truncate max-w-[140px]" title={fatura.representada ?? ""}>
-                            {fatura.representada ?? "—"}
-                          </span>
-                        </TableCell>
-
-                        {/* Ações */}
+                        {/* Ações — fixed */}
                         <TableCell className="px-2 py-1 text-right">
                           <div className="flex justify-end items-center gap-1">
                             <MensagemButtons
@@ -818,7 +896,7 @@ export default function Faturas() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={14} className="h-24 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={2 + layout.length} className="h-24 text-center text-sm text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <AlertTriangle className="h-7 w-7 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>
@@ -1067,5 +1145,6 @@ export default function Faturas() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </DndContext>
   );
 }
