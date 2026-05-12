@@ -219,6 +219,151 @@ const COL_DEFS: Record<string, {
       </span>
     ),
   },
+  nFatura: {
+    label: "Nº Fatura",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums text-muted-foreground">{f.id}</span>
+    ),
+  },
+  telefone: {
+    label: "Telefone",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.clienteTelefone ?? "—"}</span>
+    ),
+  },
+  numeroNfe: {
+    label: "NF-e",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.numeroNfe ?? "—"}</span>
+    ),
+  },
+  vendedor: {
+    label: "Vendedor",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.vendedor ?? ""}>{f.vendedor ?? "—"}</span>
+    ),
+  },
+  categoria: {
+    label: "Categoria",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.categoria ?? ""}>{f.categoria ?? "—"}</span>
+    ),
+  },
+  emissaoPedido: {
+    label: "Emissão Pedido",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap">{f.emissaoPedido ? formatDate(f.emissaoPedido) : "—"}</span>
+    ),
+  },
+  parcela: {
+    label: "Parcela",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.parcelaAtual != null && f.parcelaTotal != null
+          ? `${f.parcelaAtual}/${f.parcelaTotal}`
+          : "—"}
+      </span>
+    ),
+  },
+  caixaConta: {
+    label: "Caixa/Conta",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.caixaConta ?? ""}>{f.caixaConta ?? "—"}</span>
+    ),
+  },
+  detalhePagamento: {
+    label: "Detalhe Pag.",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.detalhePagamento ?? ""}>{f.detalhePagamento ?? "—"}</span>
+    ),
+  },
+  linkPagamento: {
+    label: "Link Pag.",
+    renderContent: (f) => f.linkPagamento ? (
+      <a href={f.linkPagamento} target="_blank" rel="noopener noreferrer"
+        className="text-primary underline truncate block" title={f.linkPagamento}>
+        {f.linkPagamento}
+      </a>
+    ) : <span>—</span>,
+  },
+  descontoR: {
+    label: "Desconto R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.descontoR != null ? formatCurrency(f.descontoR) : "—"}
+      </span>
+    ),
+  },
+  abatimentoR: {
+    label: "Abatimento R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.abatimentoR != null ? formatCurrency(f.abatimentoR) : "—"}
+      </span>
+    ),
+  },
+  multaR: {
+    label: "Multa R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.multaR != null ? formatCurrency(f.multaR) : "—"}
+      </span>
+    ),
+  },
+  multaPercent: {
+    label: "Multa %",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.multaPercent != null ? `${Number(f.multaPercent).toFixed(2)}%` : "—"}
+      </span>
+    ),
+  },
+  jurosR: {
+    label: "Juros R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.jurosR != null ? formatCurrency(f.jurosR) : "—"}
+      </span>
+    ),
+  },
+  jurosMensalPercent: {
+    label: "Juros/Mês %",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.jurosMensalPercent != null ? `${Number(f.jurosMensalPercent).toFixed(4)}%` : "—"}
+      </span>
+    ),
+  },
+  acrescimoR: {
+    label: "Acréscimo R$",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.acrescimoR != null ? formatCurrency(f.acrescimoR) : "—"}
+      </span>
+    ),
+  },
+  observacao: {
+    label: "Observação",
+    renderContent: (f) => (
+      <span className="block truncate" title={f.observacao ?? ""}>{f.observacao ?? "—"}</span>
+    ),
+  },
+  diasAtraso: {
+    label: "Dias Atraso",
+    renderContent: (f) => (
+      <span className={cn("whitespace-nowrap tabular-nums", f.diasAtraso > 0 && "text-destructive font-semibold")}>
+        {f.diasAtraso > 0 ? f.diasAtraso : "—"}
+      </span>
+    ),
+  },
+  diasParaVencer: {
+    label: "Dias p/ Vencer",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {f.diasParaVencer != null ? f.diasParaVencer : "—"}
+      </span>
+    ),
+  },
 };
 
 const novaFaturaSchema = z.object({
