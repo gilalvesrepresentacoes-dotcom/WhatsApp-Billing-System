@@ -176,6 +176,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const set = (key: keyof typeof form) => (val: string) =>
     setForm((p) => ({ ...p, [key]: val }));
 
+  const setDescricao = (val: string) => {
+    setForm(prev => {
+      const match = val.match(/\bParcela\s+(\d+)\s*\/\s*(\d+)/i);
+      if (match) {
+        return { ...prev, descricao: val, parcelaAtual: match[1], parcelaTotal: match[2] };
+      }
+      return { ...prev, descricao: val };
+    });
+  };
+
   const setMultaPercent = (pct: string) => {
     setForm(prev => {
       const val = pNum(prev.valor);
@@ -336,7 +346,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 </Label>
                 <Input
                   value={form.descricao}
-                  onChange={(e) => set("descricao")(e.target.value)}
+                  onChange={(e) => setDescricao(e.target.value)}
                   maxLength={100}
                   className="h-7 text-xs px-2"
                   placeholder="Descrição / referente"
