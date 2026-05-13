@@ -752,13 +752,16 @@ function ClienteFormDialog({
 }
 
 export default function Clientes() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const pageState = usePageState();
+  const [search, setSearch] = useState(pageState.get<string>("clientes.search") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(pageState.get<string>("clientes.search") ?? "");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
   const [clienteToDelete, setClienteToDelete] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
-  const pageState = usePageState();
+
+  // Persiste busca
+  useEffect(() => { pageState.set("clientes.search", search); }, [search, pageState]);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();

@@ -392,32 +392,36 @@ export default function Faturas() {
     return ListFaturasStatus.todos;
   })();
 
-  const [status, setStatus] = useState<TabStatus>(initialStatus);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const pageState = usePageState();
+
+  const [status, setStatus] = useState<TabStatus>(
+    pageState.get<TabStatus>("faturas.status") ?? initialStatus
+  );
+  const [search, setSearch] = useState(pageState.get<string>("faturas.search") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(pageState.get<string>("faturas.search") ?? "");
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
-  const [dataInicio, setDataInicio] = useState("");
-  const [dataFim, setDataFim] = useState("");
-  const pageState = usePageState();
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-
-  // Restaura IDs selecionados ao voltar para esta tela
-  useEffect(() => {
+  const [dataInicio, setDataInicio] = useState(pageState.get<string>("faturas.dataInicio") ?? "");
+  const [dataFim, setDataFim] = useState(pageState.get<string>("faturas.dataFim") ?? "");
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
     const stored = pageState.get<number[]>("faturas.selectedIds");
-    if (stored && stored.length > 0) setSelectedIds(new Set(stored));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return stored && stored.length > 0 ? new Set(stored) : new Set();
+  });
+  const [colFilters, setColFilters] = useState<ColFilters>(
+    pageState.get<ColFilters>("faturas.colFilters") ?? { cliente: "", pedido: "", referente: "" }
+  );
+  const [page, setPage] = useState(pageState.get<number>("faturas.page") ?? 0);
 
-  // Persiste IDs selecionados a cada mudança
-  useEffect(() => {
-    pageState.set("faturas.selectedIds", Array.from(selectedIds));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIds]);
-  const [colFilters, setColFilters] = useState<ColFilters>({ cliente: "", pedido: "", referente: "" });
-  const [page, setPage] = useState(0);
+  // Persiste estado a cada mudança
+  useEffect(() => { pageState.set("faturas.status", status); }, [status, pageState]);
+  useEffect(() => { pageState.set("faturas.search", search); }, [search, pageState]);
+  useEffect(() => { pageState.set("faturas.dataInicio", dataInicio); }, [dataInicio, pageState]);
+  useEffect(() => { pageState.set("faturas.dataFim", dataFim); }, [dataFim, pageState]);
+  useEffect(() => { pageState.set("faturas.selectedIds", Array.from(selectedIds)); }, [selectedIds, pageState]);
+  useEffect(() => { pageState.set("faturas.colFilters", colFilters); }, [colFilters, pageState]);
+  useEffect(() => { pageState.set("faturas.page", page); }, [page, pageState]);
   const PAGE_SIZE = 18;
 
   const { layout, isDirty, resizeCol, reorderCols, toggleColVisibility, save: saveLayout, reset: resetLayout } = useFaturasLayout();
