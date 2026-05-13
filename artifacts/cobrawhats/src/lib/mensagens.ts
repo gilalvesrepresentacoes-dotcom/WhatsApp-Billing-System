@@ -193,12 +193,23 @@ export function resolverTemplate(
     multa: formatMoeda(valor * 0.02),
     multaPercent: "2%",
     desconto: formatMoeda(valor * 0.1),
-    parcela: formatMoeda(valor / 3),
     valorAtualizado: formatMoeda(valor * 1.15),
     lista_parcelas: listaParcelas,
-    parcelas: fatura.parcelaAtual && fatura.parcelaTotal
-      ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
-      : "",
+    parcelas: (() => {
+      if (fatura.parcelaAtual && fatura.parcelaTotal) {
+        return `${fatura.parcelaAtual}/${fatura.parcelaTotal}`;
+      }
+      const m = (fatura.descricao ?? "").match(/\bParcela\s+(\d+)\s*\/\s*(\d+)/i);
+      return m ? `${m[1]}/${m[2]}` : "";
+    })(),
+    parcela: (() => {
+      const total = fatura.parcelaTotal
+        ?? (() => {
+          const m = (fatura.descricao ?? "").match(/\bParcela\s+\d+\s*\/\s*(\d+)/i);
+          return m ? parseInt(m[1], 10) : null;
+        })();
+      return formatMoeda(total && total > 1 ? valor / total : valor);
+    })(),
   };
 
   return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
