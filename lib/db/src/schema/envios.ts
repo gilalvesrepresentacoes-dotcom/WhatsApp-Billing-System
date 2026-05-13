@@ -9,7 +9,7 @@ export const enviosTable = pgTable("envios", {
   clienteNome: text("cliente_nome").notNull(),
   telefone: text("telefone").notNull(),
   tipoMensagem: text("tipo_mensagem", {
-    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal"],
+    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal", "aviso_vencimento"],
   }).notNull(),
   mensagem: text("mensagem"),
   status: text("status", { enum: ["enviado", "simulado", "erro"] }).notNull().default("simulado"),

@@ -19,10 +19,13 @@ export interface FaturaUpdate {
   numeroNfe?: string;
   vendedor?: string;
   representada?: string;
-  formaPagamento?: string;
+  /** @nullable */
+  formaPagamento?: string | null;
   categoria?: string;
-  dataPagamento?: string;
-  pagoR?: number;
+  /** @nullable */
+  dataPagamento?: string | null;
+  /** @nullable */
+  pagoR?: number | null;
   descontoR?: number;
   abatimentoR?: number;
   multaPercent?: number;

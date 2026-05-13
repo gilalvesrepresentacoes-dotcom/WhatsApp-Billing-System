@@ -1087,13 +1087,13 @@ components:
         representada:
           type: string
         formaPagamento:
-          type: string
+          type: ["string", "null"]
         categoria:
           type: string
         dataPagamento:
-          type: string
+          type: ["string", "null"]
         pagoR:
-          type: number
+          type: ["number", "null"]
         descontoR:
           type: number
         abatimentoR:

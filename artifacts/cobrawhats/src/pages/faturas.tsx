@@ -5,7 +5,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListFaturas, 
   getListFaturasQueryKey,
-  usePagarFatura,
   useMarcarPagoLote,
   useEnviarMensagemFatura,
   useProcessarCobrancas,
@@ -29,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, Check, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -580,7 +579,6 @@ export default function Faturas() {
   const { data: config } = useGetConfiguracoes();
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
 
-  const pagarFatura = usePagarFatura();
   const marcarPagoLote = useMarcarPagoLote();
   const enviarMensagem = useEnviarMensagemFatura();
   const processarCobrancas = useProcessarCobrancas();
@@ -602,18 +600,6 @@ export default function Faturas() {
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     setTimeout(() => setDebouncedSearch(e.target.value), 500);
-  };
-
-  const handlePagar = (id: number) => {
-    pagarFatura.mutate({ id }, {
-      onSuccess: () => {
-        toast({ title: "Fatura marcada como paga", description: "O status foi atualizado com sucesso." });
-        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-      },
-      onError: () => {
-        toast({ title: "Erro", description: "Não foi possível atualizar a fatura.", variant: "destructive" });
-      }
-    });
   };
 
   const handlePagarLote = () => {
@@ -1128,19 +1114,6 @@ export default function Faturas() {
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 Mensagem
-                              </Button>
-                            )}
-                            {!isPago && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handlePagar(fatura.id)}
-                                disabled={pagarFatura.isPending}
-                                data-testid={`button-pagar-${fatura.id}`}
-                                title="Marcar como Pago"
-                                className="h-7 w-7 p-0"
-                              >
-                                <Check className="h-3.5 w-3.5 text-green-600" />
                               </Button>
                             )}
                             <Button

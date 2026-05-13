@@ -174,8 +174,12 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
   if (jurosMensalPercentNum != null) updateData.jurosMensalPercent = String(jurosMensalPercentNum);
   if (jurosRNum != null) updateData.jurosR = String(jurosRNum);
   if (acrescimoRNum != null) updateData.acrescimoR = String(acrescimoRNum);
-  if (pagoRNum != null) updateData.pagoR = String(pagoRNum);
-  if (dataPagamentoStr != null) updateData.dataPagamento = new Date(dataPagamentoStr);
+  if (pagoRNum !== undefined) {
+    updateData.pagoR = pagoRNum != null ? String(pagoRNum) : null;
+  }
+  if (dataPagamentoStr !== undefined) {
+    updateData.dataPagamento = dataPagamentoStr ? new Date(dataPagamentoStr) : null;
+  }
   if (parsed.data.parcelaAtual != null) updateData.parcelaAtual = parsed.data.parcelaAtual;
   if (parsed.data.parcelaTotal != null) updateData.parcelaTotal = parsed.data.parcelaTotal;
   if (parsed.data.caixaConta != null) updateData.caixaConta = parsed.data.caixaConta;

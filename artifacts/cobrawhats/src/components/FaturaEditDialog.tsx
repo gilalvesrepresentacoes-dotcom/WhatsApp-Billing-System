@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X, RotateCcw } from "lucide-react";
+import { Save, X, RotateCcw, CircleCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -226,6 +226,14 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     setForm(prev => ({ ...prev, pagoR: calcTotal(prev) }));
   };
 
+  const setDataPagamento = (v: string) => {
+    setForm(prev => ({
+      ...prev,
+      dataPagamento: v,
+      status: v ? "pago" : prev.status === "pago" ? "pendente" : prev.status,
+    }));
+  };
+
   const handleSave = () => {
     if (!fatura) return;
     updateMutation.mutate(
@@ -245,9 +253,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           jurosMensalPercent: parseNum(form.jurosMensalPercent),
           jurosR: parseNum(form.jurosR),
           acrescimoR: parseNum(form.acrescimoR),
-          pagoR: parseNum(form.pagoR),
-          dataPagamento: form.dataPagamento || undefined,
-          formaPagamento: form.formaPagamento || undefined,
+          pagoR: form.pagoR ? parseNum(form.pagoR) : null,
+          dataPagamento: form.dataPagamento || null,
+          formaPagamento: form.formaPagamento || null,
           categoria: form.categoria || undefined,
           observacao: form.observacao || undefined,
           parcelaAtual: parseInt2(form.parcelaAtual),
@@ -468,12 +476,68 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               </div>
             </div>
 
-            {/* Pagamento + Caixa/Conta + Categoria */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="flex flex-col gap-0.5">
-                <Label className="text-[11px] text-muted-foreground">Pagamento</Label>
-                <DatePickerButton value={form.dataPagamento} onChange={set("dataPagamento")} placeholder="Data pgto." />
+            {/* Registro de Pagamento */}
+            <div className="border rounded-md p-3 space-y-2">
+              <div className="flex items-center gap-1.5 mb-1">
+                <CircleCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="text-[11px] font-medium text-emerald-700">Registro de Pagamento</span>
+                {form.dataPagamento && (
+                  <span className="ml-auto text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">Pago</span>
+                )}
               </div>
+
+              {/* Data de Pagamento + Forma de Pagamento */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground">
+                    Data de Pagamento
+                  </Label>
+                  <DatePickerButton
+                    value={form.dataPagamento}
+                    onChange={setDataPagamento}
+                    placeholder="Selecionar data"
+                    clearable
+                  />
+                  {form.dataPagamento && (
+                    <span className="text-[10px] text-emerald-600">Status será salvo como Pago</span>
+                  )}
+                  {!form.dataPagamento && fatura.dataPagamento && (
+                    <span className="text-[10px] text-amber-500">Limpar desmarcará como pago</span>
+                  )}
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <Label className="text-[11px] text-muted-foreground">Forma de Pagamento</Label>
+                  <div className="flex items-center gap-1">
+                    <Select value={form.formaPagamento} onValueChange={set("formaPagamento")}>
+                      <SelectTrigger className="h-7 text-xs flex-1">
+                        <SelectValue placeholder="Selecionar..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PIX" className="text-xs">PIX</SelectItem>
+                        <SelectItem value="Boleto" className="text-xs">Boleto</SelectItem>
+                        <SelectItem value="Cartão" className="text-xs">Cartão</SelectItem>
+                        <SelectItem value="Transferência" className="text-xs">Transferência</SelectItem>
+                        <SelectItem value="Dinheiro" className="text-xs">Dinheiro</SelectItem>
+                        <SelectItem value="Cheque" className="text-xs">Cheque</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {form.formaPagamento && (
+                      <button
+                        type="button"
+                        onClick={() => set("formaPagamento")("")}
+                        title="Limpar forma de pagamento"
+                        className="h-7 w-7 flex items-center justify-center rounded border border-input bg-background hover:bg-destructive/10 hover:border-destructive/40 hover:text-destructive text-muted-foreground transition-colors shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Caixa/Conta + Categoria */}
+            <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Caixa/Conta Corrente</Label>
                 <Input
@@ -486,39 +550,6 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Categoria</Label>
                 <Input value={form.categoria} onChange={(e) => set("categoria")(e.target.value)} className="h-7 text-xs px-2" placeholder="Categoria" />
-              </div>
-            </div>
-
-            {/* Forma de pagamento + Status */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex flex-col gap-0.5">
-                <Label className="text-[11px] text-muted-foreground">Forma de Pagamento</Label>
-                <Select value={form.formaPagamento} onValueChange={set("formaPagamento")}>
-                  <SelectTrigger className="h-7 text-xs">
-                    <SelectValue placeholder="Selecionar..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PIX" className="text-xs">PIX</SelectItem>
-                    <SelectItem value="Boleto" className="text-xs">Boleto</SelectItem>
-                    <SelectItem value="Cartão" className="text-xs">Cartão</SelectItem>
-                    <SelectItem value="Transferência" className="text-xs">Transferência</SelectItem>
-                    <SelectItem value="Dinheiro" className="text-xs">Dinheiro</SelectItem>
-                    <SelectItem value="Cheque" className="text-xs">Cheque</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <Label className="text-[11px] text-muted-foreground">Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm(prev => ({ ...prev, status: v as "pendente" | "atrasado" | "pago" }))}>
-                  <SelectTrigger className="h-7 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pendente" className="text-xs">Pendente</SelectItem>
-                    <SelectItem value="atrasado" className="text-xs">Atrasado</SelectItem>
-                    <SelectItem value="pago" className="text-xs">Pago</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
             </div>
 
