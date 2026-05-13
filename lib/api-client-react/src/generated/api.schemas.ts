@@ -242,6 +242,38 @@ export interface Envio {
   criadoEm: string;
 }
 
+export type EnvioCreateTipoMensagem =
+  (typeof EnvioCreateTipoMensagem)[keyof typeof EnvioCreateTipoMensagem];
+
+export const EnvioCreateTipoMensagem = {
+  condicao_pagamento: "condicao_pagamento",
+  aviso_vencimento: "aviso_vencimento",
+  preventiva: "preventiva",
+  dia_vencimento: "dia_vencimento",
+  atraso_curto: "atraso_curto",
+  negociacao: "negociacao",
+  formal: "formal",
+} as const;
+
+export type EnvioCreateStatus =
+  (typeof EnvioCreateStatus)[keyof typeof EnvioCreateStatus];
+
+export const EnvioCreateStatus = {
+  enviado: "enviado",
+  simulado: "simulado",
+  erro: "erro",
+} as const;
+
+export interface EnvioCreate {
+  faturaId: number;
+  clienteNome: string;
+  telefone: string;
+  tipoMensagem: EnvioCreateTipoMensagem;
+  /** @nullable */
+  mensagem?: string | null;
+  status?: EnvioCreateStatus;
+}
+
 export interface ProcessarResult {
   enviados: number;
   erros: number;

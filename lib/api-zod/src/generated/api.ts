@@ -613,6 +613,30 @@ export const PagarFaturaResponse = zod.object({
 });
 
 /**
+ * @summary Register a manual WhatsApp message send record
+ */
+export const createEnvioBodyStatusDefault = `simulado`;
+
+export const CreateEnvioBody = zod.object({
+  faturaId: zod.number(),
+  clienteNome: zod.string(),
+  telefone: zod.string(),
+  tipoMensagem: zod.enum([
+    "condicao_pagamento",
+    "aviso_vencimento",
+    "preventiva",
+    "dia_vencimento",
+    "atraso_curto",
+    "negociacao",
+    "formal",
+  ]),
+  mensagem: zod.string().nullish(),
+  status: zod
+    .enum(["enviado", "simulado", "erro"])
+    .default(createEnvioBodyStatusDefault),
+});
+
+/**
  * @summary List WhatsApp message history
  */
 export const ListEnviosQueryParams = zod.object({

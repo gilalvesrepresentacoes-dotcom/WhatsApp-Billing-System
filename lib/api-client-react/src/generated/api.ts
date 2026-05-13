@@ -36,6 +36,7 @@ import type {
   Devedor,
   DownloadBackup200,
   Envio,
+  EnvioCreate,
   Fatura,
   FaturaInput,
   FaturaUpdate,
@@ -2350,6 +2351,92 @@ export const usePagarFatura = <
   TContext
 > => {
   return useMutation(getPagarFaturaMutationOptions(options));
+};
+
+/**
+ * @summary Register a manual WhatsApp message send record
+ */
+export const getCreateEnvioUrl = () => {
+  return `/api/envios`;
+};
+
+export const createEnvio = async (
+  envioCreate: EnvioCreate,
+  options?: RequestInit,
+): Promise<Envio> => {
+  return customFetch<Envio>(getCreateEnvioUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(envioCreate),
+  });
+};
+
+export const getCreateEnvioMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEnvio>>,
+    TError,
+    { data: BodyType<EnvioCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEnvio>>,
+  TError,
+  { data: BodyType<EnvioCreate> },
+  TContext
+> => {
+  const mutationKey = ["createEnvio"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEnvio>>,
+    { data: BodyType<EnvioCreate> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEnvio(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEnvioMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEnvio>>
+>;
+export type CreateEnvioMutationBody = BodyType<EnvioCreate>;
+export type CreateEnvioMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Register a manual WhatsApp message send record
+ */
+export const useCreateEnvio = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEnvio>>,
+    TError,
+    { data: BodyType<EnvioCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEnvio>>,
+  TError,
+  { data: BodyType<EnvioCreate> },
+  TContext
+> => {
+  return useMutation(getCreateEnvioMutationOptions(options));
 };
 
 /**

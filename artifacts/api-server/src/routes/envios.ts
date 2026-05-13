@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq } from "drizzle-orm";
 import { db, enviosTable, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
-import { ListEnviosQueryParams, EnviarMensagemFaturaParams } from "@workspace/api-zod";
+import { ListEnviosQueryParams, EnviarMensagemFaturaParams, CreateEnvioBody } from "@workspace/api-zod";
 import {
   processarCobrancasInterno,
   determinaTipoMensagem,
@@ -14,6 +14,24 @@ import {
 } from "../lib/whatsapp";
 
 const router = Router();
+
+router.post("/envios", async (req, res): Promise<void> => {
+  const body = CreateEnvioBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const { faturaId, clienteNome, telefone, tipoMensagem, mensagem, status } = body.data;
+  const [envio] = await db.insert(enviosTable).values({
+    faturaId,
+    clienteNome,
+    telefone,
+    tipoMensagem,
+    mensagem: mensagem ?? null,
+    status: status ?? "simulado",
+  }).returning();
+  res.status(201).json({ ...envio, criadoEm: envio.criadoEm.toISOString() });
+});
 
 router.get("/envios", async (req, res): Promise<void> => {
   const query = ListEnviosQueryParams.safeParse(req.query);

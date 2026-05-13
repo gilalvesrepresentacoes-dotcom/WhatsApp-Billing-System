@@ -5,6 +5,8 @@ import {
   useGetConfiguracoes,
   getListHistoricoMensagensQueryKey,
   useListFaturas,
+  useCreateEnvio,
+  getListEnviosQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -196,6 +198,10 @@ export function FaturaComposerDialog({
   const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg(calcTipoAuto()).texto);
   const [usouTemplate, setUsouTemplate] = useState(() => calcMsg(calcTipoAuto()).usouTemplate);
   const [copied, setCopied] = useState(false);
+  const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
+  const [salvandoEnvio, setSalvandoEnvio] = useState(false);
+
+  const createEnvio = useCreateEnvio();
 
   // Reseta ao abrir o dialog
   useEffect(() => {
@@ -247,10 +253,33 @@ export function FaturaComposerDialog({
     try {
       await navigator.clipboard.writeText(mensagem);
       setCopied(true);
-      toast({ title: "Copiado!", description: "Mensagem copiada para a área de transferência." });
       setTimeout(() => setCopied(false), 2000);
+      setShowSalvarEnvio(true);
     } catch {
       toast({ title: "Erro ao copiar", variant: "destructive" });
+    }
+  }
+
+  async function handleSalvarEnvio() {
+    setSalvandoEnvio(true);
+    try {
+      await createEnvio.mutateAsync({
+        data: {
+          faturaId: fatura.id,
+          clienteNome: fatura.clienteNome,
+          telefone: fatura.clienteTelefone ?? "",
+          tipoMensagem: tipoSelecionado,
+          mensagem,
+          status: "simulado",
+        },
+      });
+      queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+      toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios." });
+    } catch {
+      toast({ title: "Erro ao salvar", variant: "destructive" });
+    } finally {
+      setSalvandoEnvio(false);
+      setShowSalvarEnvio(false);
     }
   }
 
@@ -432,6 +461,35 @@ export function FaturaComposerDialog({
           </Button>
         </div>
       </DialogContent>
+
+      {/* Dialog de confirmação para salvar no histórico */}
+      <Dialog open={showSalvarEnvio} onOpenChange={setShowSalvarEnvio}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Salvar no Histórico de Envios?</DialogTitle>
+            <DialogDescription>
+              Deseja registrar este envio no Histórico de Envios?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setShowSalvarEnvio(false)}
+              disabled={salvandoEnvio}
+            >
+              Não
+            </Button>
+            <Button
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+              onClick={handleSalvarEnvio}
+              disabled={salvandoEnvio}
+            >
+              {salvandoEnvio ? "Salvando..." : "Sim, salvar"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
