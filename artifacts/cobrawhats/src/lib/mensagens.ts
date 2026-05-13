@@ -196,6 +196,9 @@ export function resolverTemplate(
     parcela: formatMoeda(valor / 3),
     valorAtualizado: formatMoeda(valor * 1.15),
     lista_parcelas: listaParcelas,
+    parcelas: fatura.parcelaAtual && fatura.parcelaTotal
+      ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+      : "",
   };
 
   return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
