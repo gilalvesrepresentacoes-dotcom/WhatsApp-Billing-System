@@ -163,8 +163,14 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       formaPagamento: fatura.formaPagamento ?? "",
       categoria: fatura.categoria ?? "",
       observacao: fatura.observacao ?? "",
-      parcelaAtual: fatura.parcelaAtual != null ? String(fatura.parcelaAtual) : "",
-      parcelaTotal: fatura.parcelaTotal != null ? String(fatura.parcelaTotal) : "",
+      parcelaAtual: (() => {
+        const m = (fatura.descricao ?? "").match(/\bParcela\s+(\d+)\s*\/\s*(\d+)/i);
+        return m ? m[1] : (fatura.parcelaAtual != null ? String(fatura.parcelaAtual) : "");
+      })(),
+      parcelaTotal: (() => {
+        const m = (fatura.descricao ?? "").match(/\bParcela\s+(\d+)\s*\/\s*(\d+)/i);
+        return m ? m[2] : (fatura.parcelaTotal != null ? String(fatura.parcelaTotal) : "");
+      })(),
       caixaConta: fatura.caixaConta ?? fatura.carteiraCnab ?? "",
       detalhePagamento: fatura.detalhePagamento ?? "",
       status: fatura.status,
