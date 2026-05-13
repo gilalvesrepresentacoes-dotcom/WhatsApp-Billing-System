@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListClientes, 
@@ -51,6 +51,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
+import { usePageState } from "@/contexts/page-state";
 
 const clienteSchema = z.object({
   codigoExterno: z.string().optional().or(z.literal("")),
@@ -757,6 +758,7 @@ export default function Clientes() {
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
   const [clienteToDelete, setClienteToDelete] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
+  const pageState = usePageState();
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -765,6 +767,22 @@ export default function Clientes() {
   const { data: clientes, isLoading } = useListClientes({
     search: debouncedSearch || undefined,
   });
+
+  // Restaura cliente selecionado ao voltar para esta tela
+  useEffect(() => {
+    if (!clientes) return;
+    const storedId = pageState.get<number | null>("clientes.selectedId");
+    if (storedId != null) {
+      const found = clientes.find((c) => c.id === storedId);
+      if (found) setSelectedCliente(found);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientes]);
+
+  const handleSelectCliente = useCallback((cliente: Cliente | null) => {
+    setSelectedCliente(cliente);
+    pageState.set("clientes.selectedId", cliente?.id ?? null);
+  }, [pageState]);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -796,7 +814,7 @@ export default function Clientes() {
         onSuccess: () => {
           toast({ title: "Cliente removido." });
           queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
-          if (selectedCliente?.id === clienteToDelete.id) setSelectedCliente(null);
+          if (selectedCliente?.id === clienteToDelete.id) handleSelectCliente(null);
           setClienteToDelete(null);
         },
         onError: () => toast({ title: "Erro", description: "Não foi possível remover.", variant: "destructive" }),
@@ -864,7 +882,7 @@ export default function Clientes() {
                         selectedCliente?.id === cliente.id && "bg-muted/50"
                       )}
                       style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
-                      onClick={() => setSelectedCliente(cliente)}
+                      onClick={() => handleSelectCliente(cliente)}
                       onDoubleClick={() => openEditDialog(cliente)}
                       data-testid={`row-cliente-${cliente.id}`}
                     >
@@ -927,7 +945,7 @@ export default function Clientes() {
       </Card>
 
       {/* Detail slide-out */}
-      <Sheet open={!!selectedCliente} onOpenChange={(open) => !open && setSelectedCliente(null)}>
+      <Sheet open={!!selectedCliente} onOpenChange={(open) => !open && handleSelectCliente(null)}>
         <SheetContent className="w-full sm:max-w-md flex flex-col">
           <SheetHeader className="sr-only">
             <SheetTitle>{selectedCliente?.nome ?? "Detalhes do cliente"}</SheetTitle>

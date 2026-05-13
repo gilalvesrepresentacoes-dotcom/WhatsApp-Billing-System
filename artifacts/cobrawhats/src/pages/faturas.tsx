@@ -59,6 +59,7 @@ import { cn } from "@/lib/utils";
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useFaturasLayout } from "@/hooks/useFaturasLayout";
+import { usePageState } from "@/contexts/page-state";
 import { SortableColHeader, ColHeaderOverlay } from "@/components/FaturasColHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -401,7 +402,21 @@ export default function Faturas() {
   const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const pageState = usePageState();
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+
+  // Restaura IDs selecionados ao voltar para esta tela
+  useEffect(() => {
+    const stored = pageState.get<number[]>("faturas.selectedIds");
+    if (stored && stored.length > 0) setSelectedIds(new Set(stored));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persiste IDs selecionados a cada mudança
+  useEffect(() => {
+    pageState.set("faturas.selectedIds", Array.from(selectedIds));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIds]);
   const [colFilters, setColFilters] = useState<ColFilters>({ cliente: "", pedido: "", referente: "" });
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18;
