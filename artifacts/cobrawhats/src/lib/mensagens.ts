@@ -126,6 +126,81 @@ export function gerarMensagemParaFatura(fatura: Fatura, nomeEmpresa = "Minha Emp
   return { tipo, mensagem };
 }
 
+/** Mapeamento tipo → chave de template nas configurações */
+export const TIPO_TEMPLATE_KEY: Record<TipoMensagem, string> = {
+  condicao_pagamento: "templateCondicaoPagamento",
+  aviso_vencimento: "templateAvisoVencimento",
+  preventiva: "templatePreventiva",
+  dia_vencimento: "templateDiaVencimento",
+  atraso_curto: "templateAtrasoCurto",
+  negociacao: "templateNegociacao",
+  formal: "templateFormal",
+};
+
+/**
+ * Aplica um template (string com {variáveis}) usando os dados reais da fatura.
+ * Usado quando o usuário salvou um template personalizado em Configurações.
+ */
+export function resolverTemplate(
+  template: string,
+  fatura: Fatura,
+  nomeEmpresa: string,
+  parcelas?: ParcelaInfo[]
+): string {
+  const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+  const descricao = fatura.descricao ?? "Fatura";
+  const dias = fatura.diasAtraso ?? 1;
+  const valor = fatura.valor;
+  const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;
+  const primeiroNome = fatura.clienteNome.split(" ")[0];
+
+  const numeroPedidoParcela = fatura.numeroPedido
+    ? fatura.parcelaAtual && fatura.parcelaTotal && fatura.parcelaTotal > 1
+      ? `${fatura.numeroPedido}-${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+      : fatura.numeroPedido
+    : "—";
+
+  const usarParcelas =
+    parcelas && parcelas.length > 0
+      ? parcelas
+      : [{ vencimento: fatura.vencimento, valor: fatura.valor, numeroPedido: fatura.numeroPedido, parcelaAtual: fatura.parcelaAtual, parcelaTotal: fatura.parcelaTotal }];
+
+  const valorTotal = usarParcelas.reduce((s, p) => s + p.valor, 0);
+
+  const listaParcelas = usarParcelas
+    .map((p) => {
+      const label =
+        p.parcelaAtual && p.parcelaTotal && p.parcelaTotal > 1
+          ? `${p.numeroPedido ?? fatura.numeroPedido ?? ""}-${p.parcelaAtual}/${p.parcelaTotal}   `
+          : "";
+      return `${label}${formatDataPtBR(p.vencimento)}   ${formatMoeda(p.valor)}`;
+    })
+    .join("\n");
+
+  const vars: Record<string, string> = {
+    primeiroNome,
+    nome: fatura.clienteNome,
+    empresa: nomeEmpresa,
+    pedido: fatura.numeroPedido ?? "—",
+    numeroPedidoParcela,
+    valorTotal: formatMoeda(valorTotal),
+    emissao: formatDataPtBR(emissao),
+    vencimento: formatDataPtBR(fatura.vencimento),
+    valor: formatMoeda(valor),
+    link,
+    descricao,
+    dias: String(dias),
+    multa: formatMoeda(valor * 0.02),
+    multaPercent: "2%",
+    desconto: formatMoeda(valor * 0.1),
+    parcela: formatMoeda(valor / 3),
+    valorAtualizado: formatMoeda(valor * 1.15),
+    lista_parcelas: listaParcelas,
+  };
+
+  return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
+}
+
 export function gerarMensagemParaCliente(nome: string, telefone: string, nomeEmpresa = "Minha Empresa"): string {
   return `LEMBRETE DE COBRANCA\n\nOla ${nome},\n\nEntramos em contato para informar que existem faturas em aberto vinculadas ao seu cadastro.\n\nPor favor, acesse o portal do cliente ou entre em contato conosco para regularizar sua situacao e evitar multas e juros.\n\nAgradecemos sua atencao.\n\n---\n${nomeEmpresa}`;
 }

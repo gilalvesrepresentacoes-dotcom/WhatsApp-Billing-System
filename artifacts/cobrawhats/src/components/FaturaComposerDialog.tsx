@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
   type Fatura,
   useRegistrarHistoricoMensagem,
+  useGetConfiguracoes,
   getListHistoricoMensagensQueryKey,
   useListFaturas,
 } from "@workspace/api-client-react";
@@ -17,6 +18,8 @@ import {
   gerarMensagemNegociacao,
   gerarMensagemFormal,
   gerarMensagemCondicaoPagamento,
+  resolverTemplate,
+  TIPO_TEMPLATE_KEY,
 } from "@/lib/mensagens";
 import {
   Dialog,
@@ -28,7 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles } from "lucide-react";
+import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const TIPOS: TipoMensagem[] = [
@@ -71,7 +74,7 @@ const TIPO_SELECTED: Record<TipoMensagem, string> = {
   formal: "bg-red-600 border-red-600 text-white",
 };
 
-function gerarPorTipo(
+function gerarPorTipoFallback(
   tipo: TipoMensagem,
   fatura: Fatura,
   nomeEmpresa: string,
@@ -151,6 +154,7 @@ export function FaturaComposerDialog({
   const queryClient = useQueryClient();
   const registrar = useRegistrarHistoricoMensagem();
 
+  const { data: config } = useGetConfiguracoes();
   const { data: todasFaturas } = useListFaturas({ clienteId: fatura.clienteId });
 
   const parcelasDoPedido = useMemo((): ParcelaInfo[] => {
@@ -167,45 +171,72 @@ export function FaturaComposerDialog({
       }));
   }, [todasFaturas, fatura.numeroPedido]);
 
+  const empresa = config?.nomeEmpresa ?? nomeEmpresa;
+
+  /** Retorna { texto, usouTemplate } para um tipo */
+  function calcMsg(tipo: TipoMensagem): { texto: string; usouTemplate: boolean } {
+    const chave = TIPO_TEMPLATE_KEY[tipo] as keyof typeof config;
+    const templateSalvo = config ? (config[chave] as string | null | undefined) : null;
+    const parcelas = tipo === "condicao_pagamento" ? parcelasDoPedido : undefined;
+
+    if (templateSalvo) {
+      return { texto: resolverTemplate(templateSalvo, fatura, empresa, parcelas), usouTemplate: true };
+    }
+    return { texto: gerarPorTipoFallback(tipo, fatura, empresa, parcelas), usouTemplate: false };
+  }
+
   const calcTipoAuto = (): TipoMensagem => {
-    const { tipo } = gerarMensagemParaFatura(fatura, nomeEmpresa);
+    const { tipo } = gerarMensagemParaFatura(fatura, empresa);
     return tipo ?? "atraso_curto";
   };
 
-  const calcMsg = (tipo: TipoMensagem) =>
-    gerarPorTipo(tipo, fatura, nomeEmpresa, tipo === "condicao_pagamento" ? parcelasDoPedido : undefined);
-
   const [tipoAuto, setTipoAuto] = useState<TipoMensagem>(calcTipoAuto);
   const [tipoSelecionado, setTipoSelecionado] = useState<TipoMensagem>(calcTipoAuto);
-  const [mensagem, setMensagem] = useState(() => calcMsg(calcTipoAuto()));
-  const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg(calcTipoAuto()));
+  const [mensagem, setMensagem] = useState(() => calcMsg(calcTipoAuto()).texto);
+  const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg(calcTipoAuto()).texto);
+  const [usouTemplate, setUsouTemplate] = useState(() => calcMsg(calcTipoAuto()).usouTemplate);
   const [copied, setCopied] = useState(false);
 
+  // Reseta ao abrir o dialog
   useEffect(() => {
     if (!open) return;
     const t = calcTipoAuto();
-    const msg = calcMsg(t);
+    const { texto, usouTemplate: ut } = calcMsg(t);
     setTipoAuto(t);
     setTipoSelecionado(t);
-    setMensagem(msg);
-    setMensagemGerada(msg);
+    setMensagem(texto);
+    setMensagemGerada(texto);
+    setUsouTemplate(ut);
     setCopied(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
 
+  // Regenera condição pagamento ao carregar parcelas
   useEffect(() => {
     if (!open || tipoSelecionado !== "condicao_pagamento") return;
-    const msg = calcMsg("condicao_pagamento");
-    setMensagem(msg);
-    setMensagemGerada(msg);
+    const { texto, usouTemplate: ut } = calcMsg("condicao_pagamento");
+    setMensagem(texto);
+    setMensagemGerada(texto);
+    setUsouTemplate(ut);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parcelasDoPedido, open]);
 
+  // Regenera ao carregar configurações (templates podem ter chegado depois)
+  useEffect(() => {
+    if (!open || !config) return;
+    const { texto, usouTemplate: ut } = calcMsg(tipoSelecionado);
+    setMensagem(texto);
+    setMensagemGerada(texto);
+    setUsouTemplate(ut);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, open]);
+
   function handleTipoChange(t: TipoMensagem) {
-    const msg = calcMsg(t);
+    const { texto, usouTemplate: ut } = calcMsg(t);
     setTipoSelecionado(t);
-    setMensagem(msg);
-    setMensagemGerada(msg);
+    setMensagem(texto);
+    setMensagemGerada(texto);
+    setUsouTemplate(ut);
   }
 
   function handleRestaurar() {
@@ -343,9 +374,21 @@ export function FaturaComposerDialog({
           {/* Textarea editável */}
           <div className="space-y-1.5 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between shrink-0">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Mensagem
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Mensagem
+                </p>
+                {usouTemplate ? (
+                  <span className="inline-flex items-center gap-1 text-xs bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full">
+                    <BookTemplate className="h-3 w-3" />
+                    Template personalizado
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">
+                    Padrão do sistema
+                  </span>
+                )}
+              </div>
               {isEditado && (
                 <button
                   type="button"
@@ -353,7 +396,7 @@ export function FaturaComposerDialog({
                   className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Restaurar gerado
+                  Restaurar
                 </button>
               )}
             </div>
