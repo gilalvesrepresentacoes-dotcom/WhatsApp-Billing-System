@@ -57,23 +57,23 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
 };
 
 const TIPO_COLORS: Record<TipoMensagem, string> = {
-  condicao_pagamento: "border-emerald-200 text-emerald-700 hover:bg-emerald-50 bg-white",
-  aviso_vencimento: "border-teal-200 text-teal-700 hover:bg-teal-50 bg-white",
-  preventiva: "border-blue-200 text-blue-700 hover:bg-blue-50 bg-white",
-  dia_vencimento: "border-amber-200 text-amber-700 hover:bg-amber-50 bg-white",
-  atraso_curto: "border-orange-200 text-orange-700 hover:bg-orange-50 bg-white",
-  negociacao: "border-purple-200 text-purple-700 hover:bg-purple-50 bg-white",
-  formal: "border-red-200 text-red-700 hover:bg-red-50 bg-white",
+  condicao_pagamento: "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  aviso_vencimento:  "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  preventiva:        "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  dia_vencimento:    "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  atraso_curto:      "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  negociacao:        "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
+  formal:            "border-border bg-background text-foreground hover:bg-muted hover:border-muted-foreground/40",
 };
 
 const TIPO_SELECTED: Record<TipoMensagem, string> = {
-  condicao_pagamento: "bg-emerald-600 border-emerald-600 text-white",
-  aviso_vencimento: "bg-teal-600 border-teal-600 text-white",
-  preventiva: "bg-blue-600 border-blue-600 text-white",
-  dia_vencimento: "bg-amber-500 border-amber-500 text-white",
-  atraso_curto: "bg-orange-500 border-orange-500 text-white",
-  negociacao: "bg-purple-600 border-purple-600 text-white",
-  formal: "bg-red-600 border-red-600 text-white",
+  condicao_pagamento: "bg-primary border-primary text-primary-foreground shadow-inner",
+  aviso_vencimento:   "bg-primary border-primary text-primary-foreground shadow-inner",
+  preventiva:         "bg-primary border-primary text-primary-foreground shadow-inner",
+  dia_vencimento:     "bg-primary border-primary text-primary-foreground shadow-inner",
+  atraso_curto:       "bg-primary border-primary text-primary-foreground shadow-inner",
+  negociacao:         "bg-primary border-primary text-primary-foreground shadow-inner",
+  formal:             "bg-primary border-primary text-primary-foreground shadow-inner",
 };
 
 function gerarPorTipoFallback(
@@ -193,9 +193,9 @@ export function FaturaComposerDialog({
   };
 
   const [tipoAuto, setTipoAuto] = useState<TipoMensagem>(calcTipoAuto);
-  const [tipoSelecionado, setTipoSelecionado] = useState<TipoMensagem>(calcTipoAuto);
-  const [mensagem, setMensagem] = useState(() => calcMsg(calcTipoAuto()).texto);
-  const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg(calcTipoAuto()).texto);
+  const [tipoSelecionado, setTipoSelecionado] = useState<TipoMensagem>("condicao_pagamento");
+  const [mensagem, setMensagem] = useState(() => calcMsg("condicao_pagamento").texto);
+  const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg("condicao_pagamento").texto);
   const [usouTemplate, setUsouTemplate] = useState(() => calcMsg(calcTipoAuto()).usouTemplate);
   const [copied, setCopied] = useState(false);
   const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
@@ -207,9 +207,9 @@ export function FaturaComposerDialog({
   useEffect(() => {
     if (!open) return;
     const t = calcTipoAuto();
-    const { texto, usouTemplate: ut } = calcMsg(t);
+    const { texto, usouTemplate: ut } = calcMsg("condicao_pagamento");
     setTipoAuto(t);
-    setTipoSelecionado(t);
+    setTipoSelecionado("condicao_pagamento");
     setMensagem(texto);
     setMensagemGerada(texto);
     setUsouTemplate(ut);
@@ -373,7 +373,7 @@ export function FaturaComposerDialog({
                   type="button"
                   onClick={() => handleTipoChange(t)}
                   className={cn(
-                    "flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border transition-all shadow-sm",
+                    "flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border transition-all shadow-md active:shadow-inner",
                     tipoSelecionado === t
                       ? TIPO_SELECTED[t]
                       : TIPO_COLORS[t],
