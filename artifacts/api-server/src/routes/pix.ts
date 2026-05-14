@@ -39,12 +39,17 @@ async function sugerirCliente(clienteNome: string | null | undefined) {
   return null;
 }
 
-function formatExtracao(row: typeof pixExtracoesTable.$inferSelect, sugestao?: { id: number; nome: string } | null) {
+function formatExtracao(
+  row: typeof pixExtracoesTable.$inferSelect,
+  sugestao?: { id: number; nome: string; telefone: string | null; codigoExterno: string | null } | null
+) {
   return {
     ...row,
     valor: row.valor != null ? parseFloat(row.valor) : null,
     sugestaoClienteId: sugestao?.id ?? null,
     sugestaoClienteNome: sugestao?.nome ?? null,
+    sugestaoClienteTelefone: sugestao?.telefone ?? null,
+    sugestaoClienteCodigo: sugestao?.codigoExterno ?? null,
   };
 }
 

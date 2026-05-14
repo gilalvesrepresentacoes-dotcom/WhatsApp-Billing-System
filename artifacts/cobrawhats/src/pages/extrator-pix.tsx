@@ -1,10 +1,12 @@
 import { useState, useCallback, useRef } from "react";
 import * as PDFJS from "pdfjs-dist";
 import jsQR from "jsqr";
-import { QrCode, Upload, Copy, Link2, Trash2, CheckCircle2, Loader2, AlertTriangle, ExternalLink, Users } from "lucide-react";
+import {
+  QrCode, Upload, Copy, Link2, Trash2, CheckCircle2, Loader2,
+  MessageSquare, Unlink, UserCheck, X, CalendarDays, Flame,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -13,16 +15,16 @@ import {
   useSalvarPixExtracao,
   useDeletarPixExtracao,
   useVincularPixExtracao,
+  type PixExtracao,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-// Worker inline para pdfjs (evita problemas de CSP com CDN externo)
 PDFJS.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
 
-// ── Helpers ────────────────────────────────────────────────────────────────
+// ── Formatação ─────────────────────────────────────────────────────────────
 function fmtMoeda(v: number | null | undefined) {
   if (v == null) return null;
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -47,30 +49,22 @@ function parseEmv(emv: string): Record<string, string> {
   return fields;
 }
 
-function parseEmvNested(value: string): Record<string, string> {
-  return parseEmv(value);
-}
-
 function extrairDadosPix(code: string) {
   const fields = parseEmv(code);
   const valor = fields["54"] ? parseFloat(fields["54"]) : undefined;
   const nome = fields["59"] || undefined;
-
-  // Campo 62: Additional Data Field Template (referência)
   let referente: string | undefined;
   if (fields["62"]) {
-    const nested = parseEmvNested(fields["62"]);
+    const nested = parseEmv(fields["62"]);
     referente = nested["05"] || undefined;
   }
-
   return { valor, nome, referente };
 }
 
-// ── Extração de QR Code do PDF ─────────────────────────────────────────────
+// ── Extração do PDF ────────────────────────────────────────────────────────
 async function extrairQrCodeDoPdf(file: File): Promise<string | null> {
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await PDFJS.getDocument({ data: arrayBuffer }).promise;
-
   for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
     const viewport = page.getViewport({ scale: 3 });
@@ -78,20 +72,14 @@ async function extrairQrCodeDoPdf(file: File): Promise<string | null> {
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext("2d")!;
-
     await page.render({ canvasContext: ctx as unknown as CanvasRenderingContext2D, canvas, viewport }).promise;
-
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const qr = jsQR(imageData.data, imageData.width, imageData.height, {
-      inversionAttempts: "dontInvert",
-    });
-
+    const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
     if (qr?.data) return qr.data;
   }
   return null;
 }
 
-// ── Extração de texto do PDF ───────────────────────────────────────────────
 async function extrairTextoDoPdf(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await PDFJS.getDocument({ data: arrayBuffer }).promise;
@@ -108,8 +96,8 @@ function extrairVencimentoEParcela(texto: string) {
   let vencimento: string | undefined;
   let parcela: number | undefined;
   let parcelaTotal: number | undefined;
+  let cedente: string | undefined;
 
-  // Vencimento: padrões comuns em boletos brasileiros
   const vencPatterns = [
     /vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
     /data.*vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
@@ -117,30 +105,29 @@ function extrairVencimentoEParcela(texto: string) {
   ];
   for (const pat of vencPatterns) {
     const m = texto.match(pat);
-    if (m) {
-      const [d, mo, y] = m[1].split("/");
-      vencimento = `${y}-${mo}-${d}`;
-      break;
-    }
+    if (m) { const [d, mo, y] = m[1].split("/"); vencimento = `${y}-${mo}-${d}`; break; }
   }
 
-  // Parcela: "Parcela 1/3", "1ª de 3", "1 de 3"
   const parcPatterns = [
     /parcela\s+(\d+)\s*\/\s*(\d+)/i,
     /(\d+)\s*[ªa°]\s*de\s*(\d+)/i,
-    /(\d+)\s*de\s*(\d+)\s*parcela/i,
   ];
   for (const pat of parcPatterns) {
     const m = texto.match(pat);
-    if (m) {
-      parcela = parseInt(m[1], 10);
-      parcelaTotal = parseInt(m[2], 10);
-      break;
-    }
+    if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
   }
 
-  return { vencimento, parcela, parcelaTotal };
+  const cedenteMatch = texto.match(/cedente[:\s]+([^\n\r]+)/i);
+  if (cedenteMatch) cedente = cedenteMatch[1].trim().slice(0, 80);
+
+  return { vencimento, parcela, parcelaTotal, cedente };
 }
+
+// ── Tipo local da lista ────────────────────────────────────────────────────
+type PixItem = PixExtracao & {
+  sugestaoClienteTelefone?: string | null;
+  sugestaoClienteCodigo?: string | null;
+};
 
 // ── Componente principal ───────────────────────────────────────────────────
 export default function ExtratorPix() {
@@ -150,6 +137,7 @@ export default function ExtratorPix() {
   const [dragActive, setDragActive] = useState(false);
   const [processando, setProcessando] = useState(false);
   const [copiadoId, setCopiadoId] = useState<number | null>(null);
+  const [sugestaoDescartada, setSugestaoDescartada] = useState<Set<number>>(new Set());
 
   const { data: extracoes, isLoading } = useListarPixExtracoes();
   const salvar = useSalvarPixExtracao();
@@ -159,45 +147,38 @@ export default function ExtratorPix() {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   function getLinkPublico(token: string) {
-    const domain = window.location.origin;
-    return `${domain}${base}/pix/${token}`;
+    return `${window.location.origin}${base}/pix/${token}`;
   }
 
   async function processarPdf(file: File) {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
-      toast({ title: "Arquivo inválido", description: "Envie um arquivo PDF de boleto.", variant: "destructive" });
+      toast({ title: "Arquivo inválido", description: "Envie um arquivo PDF.", variant: "destructive" });
       return;
     }
-
     setProcessando(true);
     try {
-      const [qrCode, texto] = await Promise.all([
-        extrairQrCodeDoPdf(file),
-        extrairTextoDoPdf(file),
-      ]);
-
+      const [qrCode, texto] = await Promise.all([extrairQrCodeDoPdf(file), extrairTextoDoPdf(file)]);
       if (!qrCode) {
-        toast({ title: "QR Code não encontrado", description: "Não foi possível localizar um QR Code PIX no PDF.", variant: "destructive" });
+        toast({ title: "QR Code não encontrado", description: "Não foi encontrado QR Code PIX no PDF.", variant: "destructive" });
         return;
       }
-
       const dadosPix = extrairDadosPix(qrCode);
       const dadosTexto = extrairVencimentoEParcela(texto);
 
-      const payload: Parameters<typeof salvar.mutate>[0]["data"] = {
-        pixCode: qrCode,
-        clienteNome: dadosPix.nome,
-        referente: dadosPix.referente,
-        valor: dadosPix.valor,
-        vencimento: dadosTexto.vencimento,
-        parcela: dadosTexto.parcela,
-        parcelaTotal: dadosTexto.parcelaTotal,
-      };
-
-      salvar.mutate({ data: payload }, {
+      salvar.mutate({
+        data: {
+          pixCode: qrCode,
+          clienteNome: dadosPix.nome,
+          referente: dadosPix.referente ?? dadosTexto.cedente,
+          valor: dadosPix.valor,
+          vencimento: dadosTexto.vencimento,
+          parcela: dadosTexto.parcela,
+          parcelaTotal: dadosTexto.parcelaTotal,
+        },
+      }, {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
-          toast({ title: "PIX extraído com sucesso!", description: `${file.name} processado.` });
+          toast({ title: "PIX extraído com sucesso!", description: file.name });
         },
         onError: () => toast({ title: "Erro ao salvar", variant: "destructive" }),
       });
@@ -221,16 +202,39 @@ export default function ExtratorPix() {
     if (file) processarPdf(file);
   }, []);
 
-  async function copiarPix(item: NonNullable<typeof extracoes>[number]) {
+  async function copiarPix(item: PixItem) {
     await navigator.clipboard.writeText(item.pixCode);
     setCopiadoId(item.id);
     toast({ title: "Código PIX copiado!" });
-    setTimeout(() => setCopiadoId(null), 2000);
+    setTimeout(() => setCopiadoId(null), 2500);
   }
 
-  function copiarLink(token: string) {
-    navigator.clipboard.writeText(getLinkPublico(token));
+  function enviarLink(item: PixItem) {
+    const link = getLinkPublico(item.token);
+    navigator.clipboard.writeText(link);
     toast({ title: "Link copiado!", description: "Envie para o cliente pagar." });
+  }
+
+  function enviarMensagem(item: PixItem) {
+    const link = getLinkPublico(item.token);
+    const tel = (item as PixItem).sugestaoClienteTelefone?.replace(/\D/g, "") ?? "";
+    const msg = encodeURIComponent(`Olá! Segue o link para pagamento via PIX: ${link}`);
+    const url = tel ? `https://wa.me/55${tel}?text=${msg}` : `https://wa.me/?text=${msg}`;
+    window.open(url, "_blank");
+  }
+
+  function confirmarSugestao(item: PixItem) {
+    if (!item.sugestaoClienteId) return;
+    vincular.mutate({ id: item.id, data: { clienteId: item.sugestaoClienteId } }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
+        toast({ title: "Cliente vinculado!" });
+      },
+    });
+  }
+
+  function descartarSugestao(id: number) {
+    setSugestaoDescartada(prev => new Set([...prev, id]));
   }
 
   function handleDeletar(id: number) {
@@ -242,74 +246,56 @@ export default function ExtratorPix() {
     });
   }
 
-  function handleVincular(id: number, clienteId: number) {
-    vincular.mutate({ id, data: { clienteId } }, {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
-        toast({ title: "Cliente vinculado!" });
-      },
-    });
-  }
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <QrCode className="h-6 w-6 text-green-600" /> Extrator de PIX
         </h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Boletos → Código PIX · Leia o QR Code de um boleto PDF e gere um link de pagamento para o cliente
-        </p>
+        <p className="text-muted-foreground text-sm mt-1">Boletos → Código PIX</p>
       </div>
 
-      {/* Upload Area */}
+      {/* Upload */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Adicionar novo boleto</CardTitle>
-          <CardDescription>Apenas arquivos .PDF de boletos com QR Code PIX</CardDescription>
+          <CardDescription>Clique para selecionar ou arraste e solte o PDF aqui</CardDescription>
         </CardHeader>
         <CardContent>
           <div
-            onDragEnter={handleDrag} onDragLeave={handleDrag}
-            onDragOver={handleDrag} onDrop={handleDrop}
+            onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
             onClick={() => !processando && inputRef.current?.click()}
             className={cn(
-              "border-2 border-dashed rounded-xl flex flex-col items-center justify-center py-12 px-6 cursor-pointer transition-colors",
-              dragActive ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25 hover:border-green-400 hover:bg-green-50/50 dark:hover:bg-green-900/10",
-              processando && "opacity-50 cursor-wait"
+              "border-2 border-dashed rounded-xl flex flex-col items-center justify-center py-10 px-6 cursor-pointer transition-colors",
+              dragActive ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25 hover:border-green-400 hover:bg-green-50/50",
+              processando && "opacity-60 cursor-wait"
             )}
           >
             {processando ? (
               <>
-                <Loader2 className="h-10 w-10 text-green-600 animate-spin mb-3" />
-                <p className="font-medium text-muted-foreground">Processando boleto...</p>
-                <p className="text-xs text-muted-foreground mt-1">Extraindo QR Code PIX</p>
+                <Loader2 className="h-9 w-9 text-green-600 animate-spin mb-2" />
+                <p className="font-medium text-muted-foreground text-sm">Processando boleto... extraindo QR Code PIX</p>
               </>
             ) : (
               <>
-                <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-3">
-                  <Upload className="h-7 w-7 text-green-600" />
-                </div>
-                <p className="font-semibold">Clique para selecionar ou <span className="text-green-600">arraste e solte</span> o PDF aqui</p>
+                <Upload className="h-8 w-8 text-green-600 mb-2" />
+                <p className="font-medium text-sm">
+                  Clique para selecionar ou <span className="text-green-600 font-semibold">arraste e solte</span> o PDF aqui
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">Apenas arquivos .PDF de boletos com QR Code PIX</p>
               </>
             )}
           </div>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf"
-            className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) processarPdf(f); }}
-          />
+          <input ref={inputRef} type="file" accept=".pdf" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) processarPdf(f); }} />
         </CardContent>
       </Card>
 
-      {/* Últimos Códigos Salvos */}
+      {/* Lista */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-base">
-            Últimos Códigos Salvos {extracoes?.length ? `(${extracoes.length})` : ""}
+          <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
+            ÚLTIMOS CÓDIGOS SALVOS {extracoes?.length ? `(${extracoes.length})` : ""}
           </h2>
         </div>
 
@@ -324,114 +310,142 @@ export default function ExtratorPix() {
           </Alert>
         ) : (
           <div className="space-y-3">
-            {extracoes.map((item) => (
-              <Card key={item.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0">
-                      {item.clienteNome?.[0]?.toUpperCase() ?? "?"}
-                    </div>
+            {(extracoes as PixItem[]).map((item) => {
+              const mostrarSugestao = !item.clienteId && item.sugestaoClienteId && !sugestaoDescartada.has(item.id);
+              const iniciais = item.clienteNome?.[0]?.toUpperCase() ?? "?";
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="font-semibold text-sm leading-tight">
-                            {item.clienteNome ?? "Cliente não identificado"}
-                          </p>
-                          {item.referente && (
-                            <p className="text-xs text-muted-foreground mt-0.5">{item.referente}</p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                          {item.valor != null && (
-                            <Badge variant="secondary" className="text-xs font-mono">
-                              {fmtMoeda(item.valor)}
-                            </Badge>
-                          )}
-                          {item.vencimento && (
-                            <Badge variant="outline" className="text-xs">
-                              {fmtData(item.vencimento)}
-                            </Badge>
-                          )}
-                          {item.parcela != null && (
-                            <Badge variant="outline" className="text-xs">
-                              {item.parcela}/{item.parcelaTotal ?? "?"}
-                            </Badge>
-                          )}
-                        </div>
+              return (
+                <Card key={item.id} className="shadow-sm hover:shadow-md transition-shadow">
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      {/* Avatar */}
+                      <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-800 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0 mt-0.5">
+                        {iniciais}
                       </div>
 
-                      {/* Sugestão de cliente */}
-                      {!item.clienteId && item.sugestaoClienteId && (
-                        <div className="mt-2 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-1.5">
-                          <Users className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
-                          <span className="text-xs text-amber-700 dark:text-amber-400">
-                            Sugestão: <strong>{item.sugestaoClienteNome}</strong>
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 px-2 text-xs text-amber-700 hover:bg-amber-100 ml-auto"
-                            onClick={() => handleVincular(item.id, item.sugestaoClienteId!)}
+                      <div className="flex-1 min-w-0">
+                        {/* Linha 1: Nome + lixeira */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm leading-tight truncate">
+                              {item.clienteNome ?? "Cliente não identificado"}
+                            </p>
+                            {item.referente && (
+                              <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.referente}</p>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => handleDeletar(item.id)}
+                            className="text-muted-foreground/40 hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
                           >
-                            Confirmar
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Linha 2: Valor + Vencimento */}
+                        {(item.valor != null || item.vencimento) && (
+                          <div className="flex items-center gap-3 mt-2">
+                            {item.valor != null && (
+                              <span className="flex items-center gap-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
+                                <Flame className="h-3.5 w-3.5" />
+                                {fmtMoeda(item.valor)}
+                              </span>
+                            )}
+                            {item.vencimento && (
+                              <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                                <CalendarDays className="h-3.5 w-3.5" />
+                                {fmtData(item.vencimento)}
+                                {item.parcela != null && (
+                                  <span className="ml-0.5 text-xs">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Linha 3: Sugestão de cliente */}
+                        {mostrarSugestao && (
+                          <div className="mt-2.5 flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
+                            <UserCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                            <span className="text-xs text-blue-700 dark:text-blue-300 flex-1 min-w-0 truncate">
+                              Sugestão: <strong>{item.sugestaoClienteNome}</strong>
+                              {item.sugestaoClienteTelefone && (
+                                <span className="font-mono ml-1">· {item.sugestaoClienteTelefone}</span>
+                              )}
+                            </span>
+                            <Button
+                              variant="default"
+                              size="sm"
+                              className="h-6 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"
+                              onClick={() => confirmarSugestao(item)}
+                            >
+                              <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
+                            </Button>
+                            <button
+                              className="text-blue-400 hover:text-blue-600 flex-shrink-0"
+                              onClick={() => descartarSugestao(item.id)}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Linha 4: Código PIX */}
+                        <div className="mt-2.5">
+                          <p className="text-xs text-muted-foreground mb-1 font-medium">Código PIX</p>
+                          <div className="bg-muted/50 rounded-lg px-3 py-1.5">
+                            <p className="text-xs font-mono text-muted-foreground truncate">
+                              {item.pixCode}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Linha 5: Botões de ação */}
+                        <div className="mt-3 flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 flex-1"
+                            onClick={() => copiarPix(item)}
+                          >
+                            {copiadoId === item.id
+                              ? <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Copiado</>
+                              : <><Copy className="h-3.5 w-3.5" /> Copiar PIX</>
+                            }
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 flex-1 bg-green-600 hover:bg-green-700 text-white"
+                            onClick={() => enviarLink(item)}
+                          >
+                            <Link2 className="h-3.5 w-3.5" /> Enviar link
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 flex-1"
+                            onClick={() => enviarMensagem(item)}
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" /> Mensagem
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 flex-1"
+                            onClick={() => window.open(getLinkPublico(item.token), "_blank")}
+                          >
+                            <Unlink className="h-3.5 w-3.5" /> Vincular
                           </Button>
                         </div>
-                      )}
-
-                      {/* Código PIX (truncado) */}
-                      <div className="mt-2 bg-muted/50 rounded-lg px-3 py-1.5">
-                        <p className="text-xs font-mono text-muted-foreground truncate">
-                          {item.pixCode}
-                        </p>
-                      </div>
-
-                      {/* Ações */}
-                      <div className="mt-3 flex items-center gap-2 flex-wrap">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs gap-1"
-                          onClick={() => copiarPix(item)}
-                        >
-                          {copiadoId === item.id
-                            ? <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Copiado</>
-                            : <><Copy className="h-3.5 w-3.5" /> Copiar PIX</>
-                          }
-                        </Button>
-
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="h-7 text-xs gap-1 bg-green-600 hover:bg-green-700"
-                          onClick={() => copiarLink(item.token)}
-                        >
-                          <Link2 className="h-3.5 w-3.5" /> Enviar link
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs gap-1"
-                          onClick={() => window.open(getLinkPublico(item.token), "_blank")}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" /> Visualizar
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs gap-1 text-destructive hover:text-destructive ml-auto"
-                          onClick={() => handleDeletar(item.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>
