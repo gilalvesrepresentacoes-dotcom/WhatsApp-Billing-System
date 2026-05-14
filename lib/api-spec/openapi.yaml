@@ -810,6 +810,27 @@ paths:
         "404":
           description: Backup not found
 
+  /backups/restaurar:
+    post:
+      operationId: restaurarBackup
+      tags: [backups]
+      summary: Restore all data from a backup JSON (replaces all clientes and faturas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestaurarBackupInput"
+      responses:
+        "200":
+          description: Restore result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurarBackupResult"
+        "400":
+          description: Invalid backup data
+
   /backups/{id}:
     delete:
       operationId: deletarBackup
@@ -1429,6 +1450,32 @@ components:
           type: boolean
         backup:
           $ref: "#/components/schemas/BackupItem"
+
+    RestaurarBackupInput:
+      type: object
+      required: [clientes, faturas]
+      properties:
+        versao:
+          type: ["string", "null"]
+        criadoEm:
+          type: ["string", "null"]
+        clientes:
+          type: array
+          items:
+            type: object
+        faturas:
+          type: array
+          items:
+            type: object
+
+    RestaurarBackupResult:
+      type: object
+      required: [clientesRestaurados, faturasRestauradas]
+      properties:
+        clientesRestaurados:
+          type: integer
+        faturasRestauradas:
+          type: integer
 
     ImportarExcelRequest:
       type: object

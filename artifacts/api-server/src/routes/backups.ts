@@ -117,6 +117,89 @@ router.get("/backups/:id/download", async (req, res): Promise<void> => {
   res.send(backup.dados);
 });
 
+router.post("/backups/restaurar", async (req, res): Promise<void> => {
+  const body = req.body as { clientes?: unknown[]; faturas?: unknown[] };
+  if (!Array.isArray(body.clientes) || !Array.isArray(body.faturas)) {
+    res.status(400).json({ error: "Formato de backup inválido: clientes e faturas são obrigatórios" });
+    return;
+  }
+
+  // Delete all faturas first (FK), then clientes
+  await db.delete(faturasTable);
+  await db.delete(clientesTable);
+
+  // Insert clientes, mapping old ID → new ID
+  const idMap = new Map<number, number>();
+  let clientesRestaurados = 0;
+  for (const raw of body.clientes) {
+    const c = raw as Record<string, unknown>;
+    const oldId = typeof c.id === "number" ? c.id : Number(c.id);
+    const [inserted] = await db.insert(clientesTable).values({
+      nome: String(c.nome ?? ""),
+      telefone: String(c.telefone ?? ""),
+      codigoExterno: c.codigoExterno != null ? String(c.codigoExterno) : null,
+      cnpj: c.cnpj != null ? String(c.cnpj) : null,
+      logradouro: c.logradouro != null ? String(c.logradouro) : null,
+      numero: c.numero != null ? String(c.numero) : null,
+      complemento: c.complemento != null ? String(c.complemento) : null,
+      bairro: c.bairro != null ? String(c.bairro) : null,
+      cidade: c.cidade != null ? String(c.cidade) : null,
+      estado: c.estado != null ? String(c.estado) : null,
+      cep: c.cep != null ? String(c.cep) : null,
+      pontoReferencia: c.pontoReferencia != null ? String(c.pontoReferencia) : null,
+      latitude: c.latitude != null ? String(c.latitude) : null,
+      longitude: c.longitude != null ? String(c.longitude) : null,
+      consentimento: c.consentimento !== false,
+    }).returning({ id: clientesTable.id });
+    if (!isNaN(oldId)) idMap.set(oldId, inserted.id);
+    clientesRestaurados++;
+  }
+
+  // Insert faturas with remapped clienteId
+  let faturasRestauradas = 0;
+  for (const raw of body.faturas) {
+    const f = raw as Record<string, unknown>;
+    const oldClienteId = typeof f.clienteId === "number" ? f.clienteId : Number(f.clienteId);
+    const newClienteId = idMap.get(oldClienteId);
+    if (!newClienteId) continue;
+    await db.insert(faturasTable).values({
+      clienteId: newClienteId,
+      descricao: f.descricao != null ? String(f.descricao) : null,
+      valor: String(f.valor ?? "0"),
+      vencimento: String(f.vencimento ?? new Date().toISOString().slice(0, 10)),
+      emissao: f.emissao != null ? String(f.emissao) : null,
+      status: (f.status as "pendente" | "atrasado" | "pago") ?? "pendente",
+      dataPagamento: f.dataPagamento != null ? new Date(String(f.dataPagamento)) : null,
+      pagoR: f.pagoR != null ? String(f.pagoR) : null,
+      descontoR: f.descontoR != null ? String(f.descontoR) : null,
+      abatimentoR: f.abatimentoR != null ? String(f.abatimentoR) : null,
+      multaR: f.multaR != null ? String(f.multaR) : null,
+      multaPercent: f.multaPercent != null ? String(f.multaPercent) : null,
+      jurosR: f.jurosR != null ? String(f.jurosR) : null,
+      jurosMensalPercent: f.jurosMensalPercent != null ? String(f.jurosMensalPercent) : null,
+      acrescimoR: f.acrescimoR != null ? String(f.acrescimoR) : null,
+      formaPagamento: f.formaPagamento != null ? String(f.formaPagamento) : null,
+      categoria: f.categoria != null ? String(f.categoria) : null,
+      linkPagamento: f.linkPagamento != null ? String(f.linkPagamento) : null,
+      numeroPedido: f.numeroPedido != null ? String(f.numeroPedido) : null,
+      emissaoPedido: f.emissaoPedido != null ? String(f.emissaoPedido) : null,
+      numeroNfe: f.numeroNfe != null ? String(f.numeroNfe) : null,
+      vendedor: f.vendedor != null ? String(f.vendedor) : null,
+      representada: f.representada != null ? String(f.representada) : null,
+      observacao: f.observacao != null ? String(f.observacao) : null,
+      parcelaAtual: f.parcelaAtual != null ? Number(f.parcelaAtual) : null,
+      parcelaTotal: f.parcelaTotal != null ? Number(f.parcelaTotal) : null,
+      caixaConta: f.caixaConta != null ? String(f.caixaConta) : null,
+      detalhePagamento: f.detalhePagamento != null ? String(f.detalhePagamento) : null,
+      carteiraCnab: f.carteiraCnab != null ? String(f.carteiraCnab) : null,
+    });
+    faturasRestauradas++;
+  }
+
+  logger.info({ clientesRestaurados, faturasRestauradas }, "Backup restaurado");
+  res.json({ clientesRestaurados, faturasRestauradas });
+});
+
 router.delete("/backups/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) {

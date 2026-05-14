@@ -52,6 +52,8 @@ import type {
   MarcarPagoLoteInput,
   ProcessarResult,
   RelatorioStats,
+  RestaurarBackupInput,
+  RestaurarBackupResult,
   StatusCount,
   UsuarioItem,
   VerificarEmailInput,
@@ -3482,6 +3484,92 @@ export function useDownloadBackup<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Restore all data from a backup JSON (replaces all clientes and faturas)
+ */
+export const getRestaurarBackupUrl = () => {
+  return `/api/backups/restaurar`;
+};
+
+export const restaurarBackup = async (
+  restaurarBackupInput: RestaurarBackupInput,
+  options?: RequestInit,
+): Promise<RestaurarBackupResult> => {
+  return customFetch<RestaurarBackupResult>(getRestaurarBackupUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(restaurarBackupInput),
+  });
+};
+
+export const getRestaurarBackupMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restaurarBackup>>,
+    TError,
+    { data: BodyType<RestaurarBackupInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restaurarBackup>>,
+  TError,
+  { data: BodyType<RestaurarBackupInput> },
+  TContext
+> => {
+  const mutationKey = ["restaurarBackup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restaurarBackup>>,
+    { data: BodyType<RestaurarBackupInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return restaurarBackup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestaurarBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restaurarBackup>>
+>;
+export type RestaurarBackupMutationBody = BodyType<RestaurarBackupInput>;
+export type RestaurarBackupMutationError = ErrorType<void>;
+
+/**
+ * @summary Restore all data from a backup JSON (replaces all clientes and faturas)
+ */
+export const useRestaurarBackup = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restaurarBackup>>,
+    TError,
+    { data: BodyType<RestaurarBackupInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restaurarBackup>>,
+  TError,
+  { data: BodyType<RestaurarBackupInput> },
+  TContext
+> => {
+  return useMutation(getRestaurarBackupMutationOptions(options));
+};
 
 /**
  * @summary Delete a backup

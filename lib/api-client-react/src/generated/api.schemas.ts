@@ -450,6 +450,24 @@ export interface AutoBackupResult {
   backup?: BackupItem;
 }
 
+export type RestaurarBackupInputClientesItem = { [key: string]: unknown };
+
+export type RestaurarBackupInputFaturasItem = { [key: string]: unknown };
+
+export interface RestaurarBackupInput {
+  /** @nullable */
+  versao?: string | null;
+  /** @nullable */
+  criadoEm?: string | null;
+  clientes: RestaurarBackupInputClientesItem[];
+  faturas: RestaurarBackupInputFaturasItem[];
+}
+
+export interface RestaurarBackupResult {
+  clientesRestaurados: number;
+  faturasRestauradas: number;
+}
+
 export interface ImportarExcelRequest {
   /** Base64-encoded Excel file content */
   dados: string;

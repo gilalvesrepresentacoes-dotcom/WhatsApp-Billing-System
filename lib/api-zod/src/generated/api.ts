@@ -958,6 +958,21 @@ export const DownloadBackupParams = zod.object({
 export const DownloadBackupResponse = zod.object({}).passthrough();
 
 /**
+ * @summary Restore all data from a backup JSON (replaces all clientes and faturas)
+ */
+export const RestaurarBackupBody = zod.object({
+  versao: zod.string().nullish(),
+  criadoEm: zod.string().nullish(),
+  clientes: zod.array(zod.object({}).passthrough()),
+  faturas: zod.array(zod.object({}).passthrough()),
+});
+
+export const RestaurarBackupResponse = zod.object({
+  clientesRestaurados: zod.number(),
+  faturasRestauradas: zod.number(),
+});
+
+/**
  * @summary Delete a backup
  */
 export const DeletarBackupParams = zod.object({
