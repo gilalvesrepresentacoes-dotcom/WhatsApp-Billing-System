@@ -6,13 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties, RefreshCw } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties, RefreshCw, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function ExcelImport() {
   const [dragActive, setDragActive] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportarExcelResult | null>(null);
+  const [estruturaAberta, setEstruturaAberta] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -308,14 +309,20 @@ export default function ExcelImport() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Estrutura Esperada</CardTitle>
+        <CardHeader
+          className="cursor-pointer select-none"
+          onClick={() => setEstruturaAberta(v => !v)}
+        >
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm">Estrutura Esperada</CardTitle>
+            <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", estruturaAberta && "rotate-180")} />
+          </div>
           <CardDescription className="text-xs">
             Todos os campos são lidos pelo nome exato da coluna no cabeçalho da planilha.
             Clientes existentes são atualizados quando o <span className="font-mono font-medium">Código cliente</span> ou o telefone já cadastrado coincidem.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        {estruturaAberta && <CardContent>
           <div className="rounded-md border overflow-hidden text-sm">
             <table className="w-full">
               <thead className="bg-muted text-muted-foreground">
@@ -390,7 +397,7 @@ export default function ExcelImport() {
               </tbody>
             </table>
           </div>
-        </CardContent>
+        </CardContent>}
       </Card>
     </div>
   );
