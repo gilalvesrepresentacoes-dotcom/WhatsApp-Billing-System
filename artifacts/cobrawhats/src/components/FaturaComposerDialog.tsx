@@ -36,6 +36,27 @@ import { cn } from "@/lib/utils";
 import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch { /* fallback */ }
+  // Fallback: textarea trick (funciona mesmo em iframes sem permissão de clipboard)
+  try {
+    const el = document.createElement("textarea");
+    el.value = texto;
+    el.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(el);
+    return ok;
+  } catch { return false; }
+}
+
 const TIPOS: TipoMensagem[] = [
   "condicao_pagamento",
   "aviso_vencimento",
@@ -253,13 +274,13 @@ export function FaturaComposerDialog({
   }
 
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(mensagem);
+    const copiado = await copiarTexto(mensagem);
+    if (copiado) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       setShowSalvarEnvio(true);
-    } catch {
-      toast({ title: "Erro ao copiar", variant: "destructive" });
+    } else {
+      toast({ title: "Erro ao copiar", description: "Selecione o texto manualmente e copie.", variant: "destructive" });
     }
   }
 
