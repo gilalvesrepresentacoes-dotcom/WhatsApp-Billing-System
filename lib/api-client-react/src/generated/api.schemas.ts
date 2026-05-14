@@ -87,6 +87,7 @@ export const FaturaStatus = {
   pendente: "pendente",
   atrasado: "atrasado",
   pago: "pago",
+  parcial: "parcial",
 } as const;
 
 export interface Fatura {
@@ -109,6 +110,8 @@ export interface Fatura {
   /** @nullable */
   linkPagamento?: string | null;
   /** @nullable */
+  codigoCobranca?: string | null;
+  /** @nullable */
   numeroNfe?: string | null;
   /** @nullable */
   numeroPedido?: string | null;
@@ -118,6 +121,8 @@ export interface Fatura {
   observacao?: string | null;
   /** @nullable */
   pagoR?: number | null;
+  /** @nullable */
+  saldoRestante?: number | null;
   /** @nullable */
   descontoR?: number | null;
   /** @nullable */
@@ -175,6 +180,7 @@ export const FaturaUpdateStatus = {
   pendente: "pendente",
   atrasado: "atrasado",
   pago: "pago",
+  parcial: "parcial",
 } as const;
 
 export interface FaturaUpdate {
@@ -505,11 +511,13 @@ export interface ImportarExcelResult {
 }
 
 export interface ImportarLiquidadasResult {
-  /** Number of invoices successfully marked as paid */
+  /** Number of invoices successfully updated with payment data */
   liquidadas: number;
   /** Rows where the invoice was not found in the system */
   naoencontradas: string[];
-  /** Rows that failed due to missing required data or other errors */
+  /** Rows skipped because Data pagamento was not provided */
+  ignoradas: string[];
+  /** Rows that failed due to invalid data or processing errors */
   erros: string[];
   /** @nullable */
   nomeArquivo?: string | null;

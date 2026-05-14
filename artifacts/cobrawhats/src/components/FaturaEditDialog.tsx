@@ -127,7 +127,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     parcelaTotal: "",
     caixaConta: "",
     detalhePagamento: "",
-    status: "pendente" as "pendente" | "atrasado" | "pago",
+    status: "pendente" as "pendente" | "atrasado" | "pago" | "parcial",
   });
 
   const [pagoRManual, setPagoRManual] = useState(false);

@@ -1049,7 +1049,7 @@ components:
           type: ["string", "null"]
         status:
           type: string
-          enum: [pendente, atrasado, pago]
+          enum: [pendente, atrasado, pago, parcial]
         diasAtraso:
           type: integer
         diasParaVencer:
@@ -1057,6 +1057,8 @@ components:
         dataPagamento:
           type: ["string", "null"]
         linkPagamento:
+          type: ["string", "null"]
+        codigoCobranca:
           type: ["string", "null"]
         numeroNfe:
           type: ["string", "null"]
@@ -1067,6 +1069,8 @@ components:
         observacao:
           type: ["string", "null"]
         pagoR:
+          type: ["number", "null"]
+        saldoRestante:
           type: ["number", "null"]
         descontoR:
           type: ["number", "null"]
@@ -1145,7 +1149,7 @@ components:
           type: string
         status:
           type: string
-          enum: [pendente, atrasado, pago]
+          enum: [pendente, atrasado, pago, parcial]
         linkPagamento:
           type: string
         observacao:
@@ -1575,21 +1579,26 @@ components:
 
     ImportarLiquidadasResult:
       type: object
-      required: [liquidadas, naoencontradas, erros]
+      required: [liquidadas, naoencontradas, erros, ignoradas]
       properties:
         liquidadas:
           type: integer
-          description: Number of invoices successfully marked as paid
+          description: Number of invoices successfully updated with payment data
         naoencontradas:
           type: array
           items:
             type: string
           description: Rows where the invoice was not found in the system
+        ignoradas:
+          type: array
+          items:
+            type: string
+          description: Rows skipped because Data pagamento was not provided
         erros:
           type: array
           items:
             type: string
-          description: Rows that failed due to missing required data or other errors
+          description: Rows that failed due to invalid data or processing errors
         nomeArquivo:
           type: ["string", "null"]
 

@@ -1,0 +1,172 @@
+📥 FLUXO DETALHADO DE BAIXA DE COBRANÇAS
+FASE 1: PREPARAÇÃO DO ARQUIVO
+Upload e Detecção do Tipo
+
+Usuário seleciona arquivo .xlsx, .xls ou .csv
+Sistema detecta o tipo pela extensão
+Parsing do Arquivo
+
+CSV: Detecta separador (; ou ,) e converte em JSON com cabeçalhos
+XLSX: Lê a primeira aba e converte em JSON
+Resultado: array jsonData com todas as linhas
+FASE 2: BUSCA DE COBRANÇAS EXISTENTES
+const cobrancasExistentes = await base44.entities.Cobranca.list('-created_date', 5000);
+Carrega até 5.000 cobranças do banco (ordenadas por data criação, mais recentes primeiro)
+Será usada como base de comparação para localizar as cobranças a serem atualizadas
+FASE 3: PROCESSAMENTO LINHA POR LINHA
+Para cada linha da planilha:
+
+3.1 - Barra de Progresso & UI
+setProgresso(percentual);  // Atualiza barra (0-100%)
+setLinhaAtual({...});       // Mostra nome cliente e pedido
+await new Promise(resolve => setTimeout(resolve, 10));  // Permite UI atualizar
+3.2 - Validação Mínima
+const dataPagamento = parseExcelDate(row['Data pagamento']);
+if (!dataPagamento) {
+  ignoradas.push({...});
+  continue;  // Pula para próxima linha
+}
+Linhas ignoradas: aquelas sem Data pagamento (campo obrigatório para baixa)
+3.3 - Extração de Dados
+const referenteRow = row['Referente'] || row.referente || '';
+const codigoCobrancaRow = String(row['Código Cobrança'] || '');
+const codigoClienteRow = String(row['Código cliente'] || '');
+const numeroPedidoRow = String(row['Número do pedido'] || '');
+let dataVencimentoRow = parseExcelDate(row['Vencimento']);
+const valorRow = parseValorMonetario(row['Valor R$']);
+const valorPago = parseValorMonetario(row['Pago R$']);
+const saldoRestante = valorRow - valorPago;
+3.4 - Ajuste de Vencimento (Regra Especial)
+const novoVencimento = detectarSaldoNoReferente(referenteRow);
+if (novoVencimento) {
+  dataVencimentoRow = novoVencimento;
+}
+Se referente contiver a palavra "saldo" + uma data (ex: "Saldo 15/05/2026"), extrai essa data como novo vencimento
+Útil para cobranças de "saldo restante" que têm vencimento diferente
+3.5 - Cálculo do Status
+let statusCobranca = 'pago';
+if (saldoRestante > 0 && valorPago > 0) {
+  statusCobranca = 'parcial';  // Pagamento parcial
+} else if (saldoRestante <= 0 && valorPago > 0) {
+  statusCobranca = 'pago';      // Pagamento completo
+}
+FASE 4: BUSCA E MATCHING DA COBRANÇA EXISTENTE
+Sistema busca por 3 critérios em cascata:
+
+Critério 1: Código de Cobrança (Exato)
+if (c.codigo_cobranca === cobranca.codigo_cobranca) {
+  return true;  // Encontrou!
+}
+Se codigo_cobranca da planilha bate exatamente com uma cobrança existente
+Critério 2: Código de Cobrança (Base + Parcelas)
+const cobrancaBase = cobranca.codigo_cobranca.replace(/-\d+\/\d+$/, '');
+const existenteBase = c.codigo_cobranca.replace(/-\d+\/\d+$/, '');
+// Exemplo: "001-1/3" → base é "001"
+if (cobrancaBase === existenteBase) {
+  // Verifica se vencimento e valor também batem
+  if (c.data_vencimento === cobranca.data_vencimento && 
+      Math.abs(c.valor - cobranca.valor) < 0.01) {
+    return true;
+  }
+}
+Remove sufixo de parcela (-1/3) e compara apenas o código base
+Se o código base bate E vencimento e valor batem, é a mesma cobrança
+Critério 3: Combinação de Campos (Fallback)
+const mesmoCliente = c.codigo_cliente === cobranca.codigo_cliente;
+const mesmoPedido = c.numero_pedido === cobranca.numero_pedido && cobranca.numero_pedido;
+const mesmoVencimento = c.data_vencimento === cobranca.data_vencimento;
+const mesmoValor = Math.abs(c.valor - cobranca.valor) < 0.01;
+
+if (mesmoCliente && mesmoPedido && mesmoVencimento && mesmoValor) {
+  return true;
+}
+Busca por: Código Cliente + Número Pedido + Data Vencimento + Valor
+Todos os 4 campos precisam bater para encontrar
+Regra Especial: Referente Preenchido
+const cobrancaExistente = !cobranca.referente 
+  ? cobrancasExistentes.find(...) 
+  : null;
+Se o referente da planilha está preenchido, NUNCA busca por existente
+Sempre registra na lista de "não encontradas"
+Motivo: assume-se que é uma nova cobrança relacionada (ex: saldo, acréscimo)
+FASE 5: AÇÃO (ATUALIZAR OU IGNORAR)
+Se Encontrou Existente
+cobrancasAtualizadas.push({
+  id: cobrancaExistente.id,
+  dados: {
+    data_pagamento: cobranca.data_pagamento,
+    valor_pago: cobranca.valor_pago,
+    forma_pagamento: cobranca.forma_pagamento,
+    status: cobranca.status,
+    desconto: cobranca.desconto,
+    abatimento: cobranca.abatimento,
+    multa_valor: cobranca.multa_valor,
+    juros_valor: cobranca.juros_valor,
+    acrescimo: cobranca.acrescimo,
+    saldo_restante: cobranca.saldo_restante
+  }
+});
+Prepara UPDATE com campos de pagamento e ajustes financeiros apenas
+NÃO atualiza: cliente, endereço, vencimento, valor original
+Se Não Encontrou
+naoEncontradas.push({
+  nome: cobranca.nome_cliente,
+  pedido: cobranca.numero_pedido,
+  vencimento: cobranca.data_vencimento,
+  valor: cobranca.valor
+});
+Registra para exibição no relatório final
+FASE 6: EXECUÇÃO DE UPDATES
+for (const item of cobrancasAtualizadas) {
+  try {
+    await base44.entities.Cobranca.update(item.id, item.dados);
+  } catch (err) {
+    console.error(`Erro ao atualizar cobrança ${item.id}:`, err);
+  }
+}
+Atualiza cada cobrança individualmente (1 por 1)
+Se uma falhar, continua com a próxima
+Erros são logados no console
+FASE 7: REGISTRO DO HISTÓRICO
+await base44.entities.HistoricoImportacao.create({
+  data_importacao: new Date().toISOString(),
+  total_linhas: jsonData.length,
+  cobracas_criadas: 0,              // Sempre 0 em baixa
+  cobracas_duplicadas: cobrancasAtualizadas.length,  // Aqui são os updates
+  recorrencias_criadas: 0,           // Sempre 0 em baixa
+  detalhes_duplicadas: [...],
+  usuario: user.email
+});
+Registra um log da importação com estatísticas
+FASE 8: RESULTADO FINAL
+setResult({
+  success: true,
+  count: cobrancasAtualizadas.length,           // ✅ Atualizadas
+  naoEncontradas: naoEncontradas.length,        // ⚠️  Não encontradas
+  ignoradas: ignoradas.length,                  // ⏭️  Ignoradas (sem data pag.)
+  detalhesNaoEncontradas: naoEncontradas,      // Lista completa
+  detalhesIgnoradas: ignoradas                 // Lista completa
+});
+Exibe dialog com 3 categorias:
+Verde: X cobranças atualizadas com sucesso
+Laranja: Y cobranças não encontradas no sistema (com lista)
+Amarelo: Z linhas ignoradas por falta de data de pagamento (com lista)
+RESUMO DO FLUXO
+Upload Arquivo
+    ↓
+Ler & Parser (CSV/XLSX)
+    ↓
+Buscar 5000 Cobranças Existentes
+    ↓
+Para Cada Linha:
+  ├─ Validar data_pagamento
+  ├─ Extrair dados (valor, forma pag., etc)
+  ├─ Buscar existente por 3 critérios
+  ├─ Se achou → cobrancasAtualizadas[]
+  └─ Se não → naoEncontradas[]
+    ↓
+Executar UPDATEs
+    ↓
+Registrar HistoricoImportacao
+    ↓
+Exibir Resultado (3 categorias)

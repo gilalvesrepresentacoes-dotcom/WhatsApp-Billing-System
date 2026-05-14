@@ -428,11 +428,12 @@ function TabLiquidadas() {
             onSuccess: (data) => {
               setResult(data);
               queryClient.invalidateQueries();
-              const totalProblemas = data.naoencontradas.length + data.erros.length;
-              if (totalProblemas === 0)
-                toast({ title: "Baixa concluída", description: `${data.liquidadas} fatura(s) marcadas como pagas.` });
+                      const totalProblemas = data.naoencontradas.length + data.erros.length;
+              const totalIgnoradas = data.ignoradas?.length ?? 0;
+              if (totalProblemas === 0 && totalIgnoradas === 0)
+                toast({ title: "Baixa concluída", description: `${data.liquidadas} fatura(s) atualizadas.` });
               else
-                toast({ title: "Baixa parcial", description: `${data.liquidadas} baixadas. ${totalProblemas} item(s) com problema.` });
+                toast({ title: "Baixa parcial", description: `${data.liquidadas} baixadas. ${totalProblemas + totalIgnoradas} item(s) com atenção.` });
             },
             onError: () => toast({ title: "Erro de importação", description: "Falha ao processar o arquivo no servidor.", variant: "destructive" }),
           }
@@ -448,10 +449,11 @@ function TabLiquidadas() {
       "Nome cliente": "Mercado Central Ltda",
       "Telefone": "11999990001",
       "CNPJ cliente": "12.345.678/0001-99",
+      "Código Cobrança": "COB-2025-001-1/3",
       "Vencimento": "31/05/2025",
       "Valor R$": "1500,00",
       "Parcela": "1",
-      "Referente": "Fornecimento — Maio/2025",
+      "Referente": "",
       "Emissão": "01/05/2025",
       "Data pagamento": "05/06/2025",
       "Pago R$": "1500,00",
@@ -475,7 +477,8 @@ function TabLiquidadas() {
     toast({ title: "Modelo baixado", description: "Preencha com as informações de pagamento." });
   };
 
-  const totalProblemas = result ? result.naoencontradas.length + result.erros.length : 0;
+  const totalIgnoradas = result?.ignoradas?.length ?? 0;
+  const totalProblemas = result ? result.naoencontradas.length + result.erros.length + totalIgnoradas : 0;
 
   return (
     <div className="space-y-4">
@@ -483,11 +486,14 @@ function TabLiquidadas() {
         <CircleDollarSign className="h-4 w-4 !text-blue-600 dark:!text-blue-400" />
         <AlertTitle className="text-blue-800 dark:text-blue-300">Somente baixa de faturas existentes</AlertTitle>
         <AlertDescription className="text-blue-700 dark:text-blue-400 text-xs mt-1">
-          Esta importação <strong>não cria</strong> novas faturas nem novos clientes. Ela localiza faturas já cadastradas
-          e registra o pagamento, alterando o status para <strong>Pago</strong>. A busca usa em ordem de prioridade:
-          (1) <strong>Número do pedido</strong> — quando informado, dispensa Vencimento e Valor;
-          (2) <strong>Vencimento + Valor R$</strong> + identificador do cliente.
-          O campo <strong>Parcela</strong> desambigua quando há múltiplas faturas com o mesmo vencimento ou pedido.
+          Esta importação <strong>não cria</strong> novas faturas. Ela localiza faturas existentes e registra o pagamento.
+          Linhas <strong>sem Data pagamento</strong> são ignoradas. Linhas com <strong>Referente</strong> preenchido
+          vão para "não encontradas". A busca usa em cascata:
+          (1) <strong>Código Cobrança</strong> exato;
+          (2) base do Código Cobrança + Vencimento + Valor;
+          (3) Código cliente + Nº pedido + Vencimento + Valor.
+          O campo <strong>Parcela</strong> desambigua múltiplas faturas com os mesmos critérios.
+          Pagamentos parciais (Pago R$ &lt; Valor R$) geram status <strong>Parcial</strong>.
         </AlertDescription>
       </Alert>
 
@@ -531,26 +537,32 @@ function TabLiquidadas() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-4 gap-3">
                 <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg flex flex-col items-center justify-center border border-green-200 dark:border-green-800">
                   <span className="text-3xl font-bold text-green-700 dark:text-green-400">{result.liquidadas}</span>
-                  <span className="text-sm text-green-600 dark:text-green-500 font-medium">Baixadas</span>
+                  <span className="text-sm text-green-600 dark:text-green-500 font-medium text-center">Atualizadas</span>
                 </div>
                 <div className="bg-muted p-4 rounded-lg flex flex-col items-center justify-center">
                   <span className={cn("text-3xl font-bold", result.naoencontradas.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
                     {result.naoencontradas.length}
                   </span>
-                  <span className="text-sm text-muted-foreground">Não Encontradas</span>
+                  <span className="text-sm text-muted-foreground text-center">Não Encontradas</span>
+                </div>
+                <div className="bg-muted p-4 rounded-lg flex flex-col items-center justify-center">
+                  <span className={cn("text-3xl font-bold", totalIgnoradas > 0 ? "text-yellow-600 dark:text-yellow-400" : "text-muted-foreground")}>
+                    {totalIgnoradas}
+                  </span>
+                  <span className="text-sm text-muted-foreground text-center">Ignoradas</span>
                 </div>
                 <div className="bg-muted p-4 rounded-lg flex flex-col items-center justify-center">
                   <span className={cn("text-3xl font-bold", result.erros.length > 0 ? "text-destructive" : "text-muted-foreground")}>
                     {result.erros.length}
                   </span>
-                  <span className="text-sm text-muted-foreground">Erros</span>
+                  <span className="text-sm text-muted-foreground text-center">Erros</span>
                 </div>
               </div>
 
-              {(result.naoencontradas.length > 0 || result.erros.length > 0) && (
+              {(result.naoencontradas.length > 0 || totalIgnoradas > 0 || result.erros.length > 0) && (
                 <div className="space-y-3">
                   {result.naoencontradas.length > 0 && (
                     <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20">
@@ -561,6 +573,19 @@ function TabLiquidadas() {
                       <AlertDescription className="mt-2 max-h-40 overflow-y-auto">
                         <ul className="list-disc pl-5 space-y-1 text-xs text-amber-700 dark:text-amber-400">
                           {result.naoencontradas.map((msg, i) => <li key={i}>{msg}</li>)}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  {totalIgnoradas > 0 && (
+                    <Alert className="border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/20">
+                      <AlertTriangle className="h-4 w-4 !text-yellow-600 dark:!text-yellow-400" />
+                      <AlertTitle className="text-yellow-800 dark:text-yellow-300">
+                        {totalIgnoradas} linha(s) ignorada(s) — sem data de pagamento
+                      </AlertTitle>
+                      <AlertDescription className="mt-2 max-h-40 overflow-y-auto">
+                        <ul className="list-disc pl-5 space-y-1 text-xs text-yellow-700 dark:text-yellow-400">
+                          {(result.ignoradas ?? []).map((msg, i) => <li key={i}>{msg}</li>)}
                         </ul>
                       </AlertDescription>
                     </Alert>

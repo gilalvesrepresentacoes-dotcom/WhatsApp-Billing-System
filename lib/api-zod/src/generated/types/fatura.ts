@@ -27,6 +27,8 @@ export interface Fatura {
   /** @nullable */
   linkPagamento?: string | null;
   /** @nullable */
+  codigoCobranca?: string | null;
+  /** @nullable */
   numeroNfe?: string | null;
   /** @nullable */
   numeroPedido?: string | null;
@@ -36,6 +38,8 @@ export interface Fatura {
   observacao?: string | null;
   /** @nullable */
   pagoR?: number | null;
+  /** @nullable */
+  saldoRestante?: number | null;
   /** @nullable */
   descontoR?: number | null;
   /** @nullable */

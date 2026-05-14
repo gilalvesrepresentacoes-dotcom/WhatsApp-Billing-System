@@ -13,4 +13,5 @@ export const FaturaUpdateStatus = {
   pendente: "pendente",
   atrasado: "atrasado",
   pago: "pago",
+  parcial: "parcial",
 } as const;

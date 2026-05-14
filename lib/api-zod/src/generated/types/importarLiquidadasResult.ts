@@ -7,11 +7,13 @@
  */
 
 export interface ImportarLiquidadasResult {
-  /** Number of invoices successfully marked as paid */
+  /** Number of invoices successfully updated with payment data */
   liquidadas: number;
   /** Rows where the invoice was not found in the system */
   naoencontradas: string[];
-  /** Rows that failed due to missing required data or other errors */
+  /** Rows skipped because Data pagamento was not provided */
+  ignoradas: string[];
+  /** Rows that failed due to invalid data or processing errors */
   erros: string[];
   /** @nullable */
   nomeArquivo?: string | null;
