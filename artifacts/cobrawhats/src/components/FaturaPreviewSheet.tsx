@@ -1,16 +1,11 @@
 import { useListFaturas, useListHistoricoMensagens, type Fatura } from "@workspace/api-client-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  Phone,
-  FileText,
-  MessageCircle,
-  CalendarDays,
-} from "lucide-react";
+import { Phone, FileText, MessageCircle, CalendarDays } from "lucide-react";
 
 interface Props {
   fatura: Fatura | null;
@@ -40,46 +35,46 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   const { data: historico, isLoading: loadingHistorico } = useListHistoricoMensagens(fatura.clienteId);
 
   const faturasDoCliente = (todasFaturas ?? []).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
-
-  const totalPendente = faturasDoCliente
-    .filter((f) => f.status !== "pago")
-    .reduce((s, f) => s + f.valor, 0);
-  const totalAtrasado = faturasDoCliente
-    .filter((f) => f.status === "atrasado")
-    .reduce((s, f) => s + f.valor, 0);
+  const totalPendente = faturasDoCliente.filter((f) => f.status !== "pago").reduce((s, f) => s + f.valor, 0);
+  const totalAtrasado = faturasDoCliente.filter((f) => f.status === "atrasado").reduce((s, f) => s + f.valor, 0);
 
   return (
-    <>
+    <div className="flex flex-col h-full">
       {/* Header */}
       <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
         <DialogTitle className="text-base font-bold leading-tight">{fatura.clienteNome}</DialogTitle>
-        {fatura.clienteTelefone && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground -mt-1">
-            <Phone className="h-3 w-3" />
-            {fatura.clienteTelefone}
-          </p>
-        )}
-        <div className="flex gap-2 mt-1 flex-wrap">
-          <span className="text-xs bg-orange-50 text-orange-700 border border-orange-200 rounded px-2 py-0.5">
-            Em aberto: <strong>{formatCurrency(totalPendente)}</strong>
-          </span>
-          {totalAtrasado > 0 && (
-            <span className="text-xs bg-red-50 text-red-700 border border-red-200 rounded px-2 py-0.5">
-              Vencido: <strong>{formatCurrency(totalAtrasado)}</strong>
+        <DialogDescription asChild>
+          <div className="flex flex-wrap items-center gap-3 mt-0.5">
+            {fatura.clienteTelefone && (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Phone className="h-3 w-3" />
+                {fatura.clienteTelefone}
+              </span>
+            )}
+            <span className="text-xs bg-orange-50 text-orange-700 border border-orange-200 rounded px-2 py-0.5">
+              Em aberto: <strong>{formatCurrency(totalPendente)}</strong>
             </span>
-          )}
-        </div>
+            {totalAtrasado > 0 && (
+              <span className="text-xs bg-red-50 text-red-700 border border-red-200 rounded px-2 py-0.5">
+                Vencido: <strong>{formatCurrency(totalAtrasado)}</strong>
+              </span>
+            )}
+          </div>
+        </DialogDescription>
       </DialogHeader>
 
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="px-5 py-4 space-y-5">
+      {/* Two-column body */}
+      <div className="flex flex-1 min-h-0 divide-x">
 
-          {/* Faturas do cliente */}
-          <section>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+        {/* Left — Vencimentos */}
+        <div className="flex flex-col w-1/2 min-w-0">
+          <div className="px-5 pt-4 pb-2 shrink-0">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5" />
               Vencimentos ({faturasDoCliente.length})
             </h3>
+          </div>
+          <ScrollArea className="flex-1 min-h-0 px-5 pb-4">
             {loadingFaturas ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
@@ -94,16 +89,16 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                     <div
                       key={f.id}
                       className={cn(
-                        "grid grid-cols-[120px_1fr_auto] items-center gap-4 rounded-lg border px-4 py-2.5 text-xs",
+                        "grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border px-3 py-2 text-xs",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
                           : "border-border bg-muted/20"
                       )}
                     >
                       {/* Data */}
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0 min-w-[90px]">
                         <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <p className="font-medium tabular-nums">{formatDate(f.vencimento)}</p>
+                        <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
                       </div>
 
                       {/* Pedido + Descrição */}
@@ -124,14 +119,18 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                 })}
               </div>
             )}
-          </section>
+          </ScrollArea>
+        </div>
 
-          {/* Histórico de mensagens */}
-          <section>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+        {/* Right — Histórico de mensagens */}
+        <div className="flex flex-col w-1/2 min-w-0">
+          <div className="px-5 pt-4 pb-2 shrink-0">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
               <MessageCircle className="h-3.5 w-3.5" />
               Histórico de Mensagens ({historico?.length ?? 0})
             </h3>
+          </div>
+          <ScrollArea className="flex-1 min-h-0 px-5 pb-4">
             {loadingHistorico ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
@@ -139,18 +138,19 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
             ) : !historico || historico.length === 0 ? (
               <p className="text-xs text-muted-foreground italic">Nenhuma mensagem enviada.</p>
             ) : (
-              <div className="relative pl-4">
-                <div className="absolute left-1.5 top-2 bottom-2 w-px bg-border" />
+              <div className="relative pl-5">
+                {/* Timeline vertical line */}
+                <div className="absolute left-2 top-1 bottom-1 w-px bg-border" />
                 <div className="space-y-3">
                   {[...historico].reverse().map((h) => (
                     <div key={h.id} className="relative">
-                      <div className="absolute -left-2.5 top-1 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" />
-                      <div className="bg-muted/30 border rounded-lg px-3 py-2 text-xs space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-foreground">
+                      <div className="absolute -left-3 top-2 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" />
+                      <div className="bg-muted/30 border rounded-lg px-3 py-2.5 text-xs space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-foreground">
                             {TIPO_LABEL[h.tipoMensagem] ?? h.tipoMensagem}
                           </span>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                          <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 mt-0.5">
                             {new Date(h.criadoEm).toLocaleString("pt-BR", {
                               day: "2-digit",
                               month: "2-digit",
@@ -160,25 +160,25 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                             })}
                           </span>
                         </div>
-                        <p className="text-muted-foreground line-clamp-3 leading-relaxed">{h.mensagem}</p>
+                        <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">{h.mensagem}</p>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </section>
-
+          </ScrollArea>
         </div>
-      </ScrollArea>
-    </>
+
+      </div>
+    </div>
   );
 }
 
 export function FaturaPreviewSheet({ fatura, onClose }: Props) {
   return (
     <Dialog open={!!fatura} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="w-[92vw] max-w-6xl p-0 flex flex-col max-h-[90vh] overflow-hidden">
+      <DialogContent className="w-[92vw] max-w-6xl p-0 flex flex-col h-[80vh] top-[8%] translate-y-0">
         {fatura && <FaturaPreviewContent fatura={fatura} />}
       </DialogContent>
     </Dialog>
