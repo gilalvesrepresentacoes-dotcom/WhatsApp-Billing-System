@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils";
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useFaturasLayout } from "@/hooks/useFaturasLayout";
+import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import { usePageState } from "@/contexts/page-state";
 import { SortableColHeader, ColHeaderOverlay } from "@/components/FaturasColHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -492,6 +493,7 @@ export default function Faturas() {
   const totalPages = Math.max(1, Math.ceil(filteredFaturas.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
   const pagedFaturas = filteredFaturas.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const { getRowProps: getRowPropsFatura, handleKeyDown: handleTableKeyDown } = useTableKeyboard(pagedFaturas.length);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -1025,7 +1027,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div className="overflow-auto flex-1 min-h-0">
+          <div className="overflow-auto flex-1 min-h-0 outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
             <Table
               className="text-xs border-separate border-spacing-0"
               style={{ width: totalTableWidth, minWidth: totalTableWidth, tableLayout: "fixed" }}
@@ -1071,13 +1073,14 @@ export default function Faturas() {
                     </TableRow>
                   ))
                 ) : pagedFaturas.length > 0 ? (
-                  pagedFaturas.map((fatura) => {
+                  pagedFaturas.map((fatura, rowIdx) => {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
                     const isAtrasado = fatura.status === "atrasado";
                     return (
                       <TableRow
                         key={fatura.id}
+                        {...getRowPropsFatura(rowIdx)}
                         className={cn(
                           "h-9 hover:bg-muted/40 cursor-pointer",
                           isSelected && "bg-primary/8",

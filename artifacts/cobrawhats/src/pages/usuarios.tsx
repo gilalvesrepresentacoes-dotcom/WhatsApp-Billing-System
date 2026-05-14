@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
   useListUsuarios,
   useCriarUsuario,
@@ -65,6 +66,7 @@ export default function Usuarios() {
   const queryClient = useQueryClient();
 
   const { data: usuarios, isLoading } = useListUsuarios();
+  const { getRowProps: getRowPropsUsuario, handleKeyDown: handleTableKeyDown } = useTableKeyboard(usuarios?.length ?? 0);
 
   const [dialogAberto, setDialogAberto] = useState(false);
   const [form, setForm] = useState<NovoUsuarioForm>({ email: "", nome: "", role: "usuario" });
@@ -154,7 +156,7 @@ export default function Usuarios() {
         </Button>
       </div>
 
-      <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border shadow-sm overflow-hidden outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -179,8 +181,8 @@ export default function Usuarios() {
                 </TableCell>
               </TableRow>
             ) : (
-              usuarios.map((u) => (
-                <TableRow key={u.id} className={!u.ativo ? "opacity-50" : ""}>
+              usuarios.map((u, i) => (
+                <TableRow key={u.id} {...getRowPropsUsuario(i)} className={!u.ativo ? "opacity-50" : ""}>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-2">
                       {u.role === "admin" ? (

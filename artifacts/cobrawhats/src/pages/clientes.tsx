@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
   Sheet,
   SheetContent,
@@ -770,6 +771,7 @@ export default function Clientes() {
   const { data: clientes, isLoading } = useListClientes({
     search: debouncedSearch || undefined,
   });
+  const { getRowProps: getRowPropsCliente, handleKeyDown: handleTableKeyDown } = useTableKeyboard(clientes?.length ?? 0);
 
   // Restaura cliente selecionado ao voltar para esta tela
   useEffect(() => {
@@ -852,7 +854,7 @@ export default function Clientes() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="rounded-md border outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -880,6 +882,7 @@ export default function Clientes() {
                   clientes.map((cliente, i) => (
                     <TableRow
                       key={cliente.id}
+                      {...getRowPropsCliente(i)}
                       className={cn(
                         "animate-in fade-in slide-in-from-bottom-2 cursor-pointer",
                         selectedCliente?.id === cliente.id && "bg-muted/50"

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import { useListEnvios, ListEnviosTipoMensagem, ListEnviosStatus } from "@workspace/api-client-react";
 import { formatDateTime } from "@/lib/format";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -52,6 +53,7 @@ export default function Envios() {
     dataInicio: dataInicio || undefined,
     dataFim: dataFim || undefined,
   });
+  const { getRowProps: getRowPropsEnvio, handleKeyDown: handleTableKeyDown } = useTableKeyboard(envios?.length ?? 0);
 
   const hoje = new Date();
   const fmtDate = (d: Date) => d.toISOString().split("T")[0];
@@ -221,7 +223,7 @@ export default function Envios() {
         )}
 
         <CardContent>
-          <div className="rounded-md border">
+          <div className="rounded-md border outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -249,6 +251,7 @@ export default function Envios() {
                   envios.map((envio, i) => (
                     <TableRow
                       key={envio.id}
+                      {...getRowPropsEnvio(i)}
                       className="animate-in fade-in slide-in-from-bottom-2"
                       style={{ animationDelay: `${i * 25}ms`, animationFillMode: "both" }}
                     >
