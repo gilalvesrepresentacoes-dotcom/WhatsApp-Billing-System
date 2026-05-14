@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   UserCog,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetDashboardStats, useLogout } from "@workspace/api-client-react";
@@ -25,6 +26,7 @@ interface LayoutProps {
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/cobranca-ativa", label: "Cobrança Ativa", icon: Zap },
   { href: "/faturas", label: "Faturas", icon: FileText },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/envios", label: "Envios", icon: Send },

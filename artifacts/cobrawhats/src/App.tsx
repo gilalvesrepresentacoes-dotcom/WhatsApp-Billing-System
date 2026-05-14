@@ -17,6 +17,7 @@ import Configuracoes from "@/pages/configuracoes";
 import Relatorios from "@/pages/relatorios";
 import Backups from "@/pages/backups";
 import Usuarios from "@/pages/usuarios";
+import CobrancaAtiva from "@/pages/cobranca-ativa";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -48,6 +49,7 @@ function Router() {
         <Route path="/relatorios" component={Relatorios} />
         <Route path="/backups" component={Backups} />
         <Route path="/usuarios" component={Usuarios} />
+        <Route path="/cobranca-ativa" component={CobrancaAtiva} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

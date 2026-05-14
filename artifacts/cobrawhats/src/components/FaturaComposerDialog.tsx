@@ -144,6 +144,7 @@ interface FaturaComposerDialogProps {
   onOpenChange: (open: boolean) => void;
   fatura: Fatura;
   nomeEmpresa?: string;
+  tipoInicial?: TipoMensagem;
 }
 
 export function FaturaComposerDialog({
@@ -151,6 +152,7 @@ export function FaturaComposerDialog({
   onOpenChange,
   fatura,
   nomeEmpresa = "Minha Empresa",
+  tipoInicial,
 }: FaturaComposerDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -207,9 +209,10 @@ export function FaturaComposerDialog({
   useEffect(() => {
     if (!open) return;
     const t = calcTipoAuto();
-    const { texto, usouTemplate: ut } = calcMsg("condicao_pagamento");
+    const tipo = tipoInicial ?? "condicao_pagamento";
+    const { texto, usouTemplate: ut } = calcMsg(tipo);
     setTipoAuto(t);
-    setTipoSelecionado("condicao_pagamento");
+    setTipoSelecionado(tipo);
     setMensagem(texto);
     setMensagemGerada(texto);
     setUsouTemplate(ut);
