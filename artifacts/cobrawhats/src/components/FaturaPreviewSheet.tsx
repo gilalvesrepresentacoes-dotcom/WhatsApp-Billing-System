@@ -144,45 +144,50 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                     <div
                       key={f.id}
                       className={cn(
-                        "grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border px-3 py-2 text-xs",
+                        "rounded-lg border text-xs overflow-hidden",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
                           : "border-border bg-muted/20"
                       )}
                     >
-                      {/* Data */}
-                      <div className="flex items-center gap-1.5 shrink-0 min-w-[90px]">
-                        <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
-                      </div>
+                      {/* Linha principal */}
+                      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-3 py-2">
+                        {/* Data */}
+                        <div className="flex items-center gap-1.5 shrink-0 min-w-[90px]">
+                          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
+                        </div>
 
-                      {/* Pedido + Descrição */}
-                      <div className="min-w-0">
-                        {f.numeroPedido && (
-                          <p className="text-[10px] text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
-                        )}
-                        <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
-                      </div>
-
-                      {/* Valor + Status + Botão */}
-                      <div className="shrink-0 text-right space-y-0.5">
-                        <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
-                        <div className="flex items-center justify-end gap-1">
-                          <StatusBadge status={f.status} />
-                          {!isPago && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-5 px-1.5 gap-1 text-[10px] text-green-700 hover:text-green-800 hover:bg-green-50"
-                              onClick={() => setComposerFatura(f)}
-                              title="Compor mensagem para esta fatura"
-                            >
-                              <MessageCircle className="h-3 w-3" />
-                              Mensagem
-                            </Button>
+                        {/* Pedido + Descrição */}
+                        <div className="min-w-0">
+                          {f.numeroPedido && (
+                            <p className="text-[10px] text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
                           )}
+                          <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
+                        </div>
+
+                        {/* Valor + Status */}
+                        <div className="shrink-0 text-right space-y-0.5">
+                          <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
+                          <StatusBadge status={f.status} />
                         </div>
                       </div>
+
+                      {/* Rodapé com botão Mensagem destacado */}
+                      {!isPago && (
+                        <div className="border-t border-border/60 bg-background/60 px-3 py-1.5 flex justify-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-4 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
+                            onClick={() => setComposerFatura(f)}
+                            title="Compor mensagem para esta fatura"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            Mensagem
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
