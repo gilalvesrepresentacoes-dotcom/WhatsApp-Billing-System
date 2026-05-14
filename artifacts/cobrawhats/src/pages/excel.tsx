@@ -483,8 +483,9 @@ function TabLiquidadas() {
         <AlertTitle className="text-blue-800 dark:text-blue-300">Somente baixa de faturas existentes</AlertTitle>
         <AlertDescription className="text-blue-700 dark:text-blue-400 text-xs mt-1">
           Esta importação <strong>não cria</strong> novas faturas nem novos clientes. Ela localiza faturas já cadastradas
-          pelo <strong>Vencimento</strong> + <strong>Valor R$</strong> + identificador do cliente e registra o pagamento,
-          alterando o status para <strong>Pago</strong>.
+          e registra o pagamento, alterando o status para <strong>Pago</strong>. A busca usa em ordem de prioridade:
+          (1) <strong>Número do pedido</strong> — quando informado, dispensa Vencimento e Valor;
+          (2) <strong>Vencimento + Valor R$</strong> + identificador do cliente.
         </AlertDescription>
       </Alert>
 
@@ -595,8 +596,9 @@ function TabLiquidadas() {
             <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", detalhesAbertos && "rotate-180")} />
           </div>
           <CardDescription className="text-xs">
-            A fatura é localizada pelo <span className="font-mono font-medium">Vencimento</span> + <span className="font-mono font-medium">Valor R$</span> +
-            identificador do cliente (<span className="font-mono font-medium">Código cliente</span>, <span className="font-mono font-medium">Telefone</span> ou <span className="font-mono font-medium">CNPJ cliente</span>).
+            A fatura é localizada em ordem de prioridade: (1) <span className="font-mono font-medium">Número do pedido</span> — sozinho ou combinado com o cliente;
+            (2) <span className="font-mono font-medium">Vencimento</span> + <span className="font-mono font-medium">Valor R$</span> + cliente.
+            Quando o Número do pedido for informado, Vencimento e Valor tornam-se opcionais.
           </CardDescription>
         </CardHeader>
         {detalhesAbertos && (
@@ -629,13 +631,18 @@ function TabLiquidadas() {
                   <tr className="bg-muted/40">
                     <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Localização da Fatura</td>
                   </tr>
+                  <tr>
+                    <td className="px-4 py-2 font-mono text-xs">Número do pedido</td>
+                    <td className="px-4 py-2 font-medium text-blue-600 dark:text-blue-400">Prioritário</td>
+                    <td className="px-4 py-2 text-muted-foreground text-xs">PED-2024-001 — localiza a fatura diretamente; dispensa Vencimento e Valor</td>
+                  </tr>
                   {[
-                    ["Vencimento", "Sim", "DD/MM/AAAA ou AAAA-MM-DD"],
-                    ["Valor R$", "Sim", "1.500,00 ou 1500.00"],
+                    ["Vencimento", "Sim*", "DD/MM/AAAA ou AAAA-MM-DD — obrigatório se sem Nº pedido"],
+                    ["Valor R$", "Sim*", "1.500,00 ou 1500.00 — obrigatório se sem Nº pedido"],
                   ].map(([col, req, ex]) => (
                     <tr key={col}>
                       <td className="px-4 py-2 font-mono text-xs">{col}</td>
-                      <td className={`px-4 py-2 font-medium ${req === "Sim" ? "text-primary" : "text-muted-foreground"}`}>{req}</td>
+                      <td className="px-4 py-2 font-medium text-amber-600 dark:text-amber-400">{req}</td>
                       <td className="px-4 py-2 text-muted-foreground text-xs">{ex}</td>
                     </tr>
                   ))}

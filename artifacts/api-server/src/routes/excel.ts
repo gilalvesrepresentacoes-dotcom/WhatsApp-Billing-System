@@ -318,28 +318,29 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
         const cnpj = str(row["CNPJ cliente"]);
         const nomeCliente = str(row["Nome cliente"] ?? row["Nome"]);
 
-        // Vencimento e Valor são obrigatórios para localizar a fatura
+        // Número do pedido — chave de identificação da fatura (opcional mas prioritário)
+        const numeroPedidoBusca = str(row["Número do pedido"] ?? row["Numero do pedido"]);
+
+        // Vencimento e Valor: obrigatórios apenas quando Número do pedido não for fornecido
         const vencimentoRaw = row["Vencimento"] ?? row["vencimento"];
         const vencimento = parseData(vencimentoRaw);
-        if (!vencimento) {
-          erros.push(`Linha ${idx}: Vencimento não informado ou inválido`);
-          continue;
-        }
 
         const valorRaw = row["Valor R$"] ?? row["Valor"];
         const valor = converterFloat(valorRaw);
-        if (valor == null) {
-          erros.push(`Linha ${idx}: Valor R$ não informado ou inválido`);
+
+        if (!numeroPedidoBusca && !vencimento) {
+          erros.push(`Linha ${idx}: Informe o Vencimento ou o Número do pedido para localizar a fatura`);
           continue;
         }
 
-        // Precisa de ao menos um identificador de cliente
-        if (!codigoExterno && !telefone && !cnpj && !nomeCliente) {
-          erros.push(`Linha ${idx}: Nenhum identificador de cliente informado (Código cliente, Telefone, CNPJ ou Nome)`);
+        if (!numeroPedidoBusca && valor == null) {
+          erros.push(`Linha ${idx}: Informe o Valor R$ ou o Número do pedido para localizar a fatura`);
           continue;
         }
 
-        // Busca o cliente
+        // Precisa de ao menos um identificador de cliente (dispensável apenas se
+        // o Número do pedido for único no sistema — tentativa global abaixo)
+        // Busca o cliente (opcional quando numeroPedido puder identificar a fatura sozinho)
         let clienteId: number | null = null;
 
         if (codigoExterno) {
@@ -359,33 +360,72 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
           if (found) clienteId = found.id;
         }
 
-        if (clienteId == null) {
-          const label = nomeCliente ?? telefoneRaw ?? codigoExterno ?? `linha ${idx}`;
-          naoencontradas.push(`Linha ${idx}: Cliente não encontrado — ${label}`);
-          continue;
+        // ── Localizar a fatura ────────────────────────────────────────────
+        // Prioridade 1: Número do pedido + cliente (se encontrado)
+        // Prioridade 2: Número do pedido globalmente (único no sistema)
+        // Prioridade 3: clienteId + vencimento + valor (com tolerância ±0,05)
+
+        let fatura: typeof faturasTable.$inferSelect | undefined;
+        let metodo = "";
+
+        if (numeroPedidoBusca) {
+          if (clienteId != null) {
+            const res = await db
+              .select()
+              .from(faturasTable)
+              .where(sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.numeroPedido} = ${numeroPedidoBusca}`);
+            if (res.length > 0) { fatura = res[0]; metodo = `pedido ${numeroPedidoBusca}`; }
+          }
+
+          // Se não achou pelo cliente, tenta busca global pelo número do pedido
+          if (!fatura) {
+            const res = await db
+              .select()
+              .from(faturasTable)
+              .where(eq(faturasTable.numeroPedido, numeroPedidoBusca));
+            if (res.length === 1) { fatura = res[0]; metodo = `pedido ${numeroPedidoBusca} (global)`; }
+            else if (res.length > 1 && clienteId != null) {
+              // Mais de uma fatura com esse número — filtra pelo cliente
+              const match = res.find(f => f.clienteId === clienteId);
+              if (match) { fatura = match; metodo = `pedido ${numeroPedidoBusca}`; }
+            }
+          }
         }
 
-        // ── Localizar a fatura ───────────────────────────────────────────
-        // Busca por clienteId + vencimento; depois filtra por valor (tolerância ±0,05)
-        const faturas = await db
-          .select()
-          .from(faturasTable)
-          .where(
-            sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.vencimento} = ${vencimento}`
-          );
+        // Fallback: vencimento + valor
+        if (!fatura) {
+          if (clienteId == null) {
+            const label = nomeCliente ?? telefoneRaw ?? codigoExterno ?? `linha ${idx}`;
+            naoencontradas.push(`Linha ${idx}: Cliente não encontrado — ${label}`);
+            continue;
+          }
+          if (!vencimento) {
+            erros.push(`Linha ${idx}: Número do pedido não localizou fatura e Vencimento não informado`);
+            continue;
+          }
 
-        let fatura = faturas.find(f => Math.abs(parseFloat(f.valor) - valor) <= 0.05);
+          const faturas = await db
+            .select()
+            .from(faturasTable)
+            .where(sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.vencimento} = ${vencimento}`);
 
-        // Fallback: se houver apenas uma fatura para esse cliente/vencimento, usa ela
-        if (!fatura && faturas.length === 1) {
-          fatura = faturas[0];
+          fatura = valor != null
+            ? (faturas.find(f => Math.abs(parseFloat(f.valor) - valor) <= 0.05) ?? (faturas.length === 1 ? faturas[0] : undefined))
+            : (faturas.length === 1 ? faturas[0] : undefined);
+
+          if (fatura) metodo = `venc. ${vencimento}`;
         }
 
         if (!fatura) {
           const label = nomeCliente ?? `clienteId ${clienteId}`;
-          naoencontradas.push(`Linha ${idx}: Fatura não encontrada — ${label}, venc. ${vencimento}, valor ${valor}`);
+          const detalhe = numeroPedidoBusca
+            ? `pedido ${numeroPedidoBusca}, venc. ${vencimento ?? "—"}, valor ${valor ?? "—"}`
+            : `venc. ${vencimento}, valor ${valor}`;
+          naoencontradas.push(`Linha ${idx}: Fatura não encontrada — ${label}, ${detalhe}`);
           continue;
         }
+
+        logger.info({ faturaId: fatura.id, metodo }, `Fatura localizada (linha ${idx})`);
 
         // ── Montar payload de pagamento ──────────────────────────────────
         const dataPagamentoStr = parseData(row["Data pagamento"]);
@@ -428,8 +468,8 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
         const categoria = str(row["Categoria"]);
         if (categoria != null) updatePayload.categoria = categoria;
 
-        const numeroPedido = str(row["Número do pedido"] ?? row["Numero do pedido"]);
-        if (numeroPedido != null) updatePayload.numeroPedido = numeroPedido;
+        // numeroPedidoBusca já foi lido acima — grava no payload se preenchido
+        if (numeroPedidoBusca != null) updatePayload.numeroPedido = numeroPedidoBusca;
 
         const emissaoPedido = parseData(row["Emissão do pedido"] ?? row["Emissao do pedido"]);
         if (emissaoPedido != null) updatePayload.emissaoPedido = emissaoPedido;
