@@ -38,8 +38,11 @@ export default function Login({ onSuccess }: LoginProps) {
         setEtapa(data.primeiroAcesso ? "primeiro-acesso" : "senha");
       },
       onError: (err: unknown) => {
-        const msg = (err as { data?: { error?: string } })?.data?.error;
-        setErro(msg ?? "Email não encontrado");
+        const apiErr = err as { data?: { error?: string } | string | null; status?: number };
+        const msg = apiErr.data && typeof apiErr.data === "object" ? apiErr.data.error : undefined;
+        const status = apiErr.status;
+        console.error("[login] verificar-email error", { status, data: apiErr.data, err });
+        setErro(msg ?? (status ? `Erro ${status} ao verificar email` : "Sem resposta do servidor"));
         autoVerificado.current = false;
       },
     },
