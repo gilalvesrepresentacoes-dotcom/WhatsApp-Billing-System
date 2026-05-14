@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send } from "lucide-react";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
+import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 
 interface Props {
   fatura: Fatura | null;
@@ -52,6 +53,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   const createEnvio = useCreateEnvio();
 
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
+  const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [reenviadoId, setReenviadoId] = useState<number | null>(null);
 
   const faturasDoCliente = (todasFaturas ?? []).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
@@ -143,11 +145,16 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                   return (
                     <div
                       key={f.id}
+                      tabIndex={0}
+                      role="button"
+                      title="Duplo clique ou Enter para editar"
+                      onDoubleClick={() => setEditFatura(f)}
+                      onKeyDown={(e) => { if (e.key === "Enter") setEditFatura(f); }}
                       className={cn(
-                        "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border px-3 py-2.5 text-sm",
+                        "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border px-3 py-2.5 text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-                          : "border-border bg-muted/20"
+                          : "border-border bg-muted/20 hover:bg-muted/40"
                       )}
                     >
                       {/* Data */}
@@ -281,6 +288,13 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
         </div>
 
       </div>
+
+      {/* Editar fatura */}
+      <FaturaEditDialog
+        fatura={editFatura}
+        open={!!editFatura}
+        onOpenChange={(o) => { if (!o) setEditFatura(null); }}
+      />
 
       {/* Composer de mensagem */}
       {composerFatura && (
