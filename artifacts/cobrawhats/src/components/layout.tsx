@@ -26,8 +26,8 @@ interface LayoutProps {
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/faturas", label: "Faturas", icon: FileText },
   { href: "/clientes", label: "Clientes", icon: Users },
+  { href: "/faturas", label: "Faturas", icon: FileText },
   { href: "/cobranca-ativa", label: "Cobrança Ativa", icon: Zap },
   { href: "/envios", label: "Envios", icon: Send },
   { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
