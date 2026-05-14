@@ -32,7 +32,7 @@ const navItems = [
   { href: "/envios", label: "Envios", icon: Send },
   { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
   { href: "/backups", label: "Backups", icon: DatabaseBackup },
-  { href: "/excel", label: "Contas a Receber", icon: Upload },
+  { href: "/excel", label: "Importar Excel", icon: Upload },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];
 
