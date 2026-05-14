@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { eq, and, or, inArray } from "drizzle-orm";
+import { requireAdmin } from "../middleware";
 import { db, faturasTable, clientesTable } from "@workspace/db";
 import {
   ListFaturasQueryParams,
@@ -199,7 +200,7 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
   res.json(await enrichFatura(fatura));
 });
 
-router.delete("/faturas/:id", async (req, res): Promise<void> => {
+router.delete("/faturas/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = DeleteFaturaParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

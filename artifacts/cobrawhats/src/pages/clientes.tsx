@@ -4,7 +4,6 @@ import {
   useListClientes, 
   useCreateCliente, 
   useUpdateCliente, 
-  useDeleteCliente,
   useListFaturas,
   useListHistoricoMensagens,
   getListClientesQueryKey,
@@ -19,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Search, Plus, Edit2, Trash2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock } from "lucide-react";
+import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
@@ -36,16 +35,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
@@ -758,7 +747,6 @@ export default function Clientes() {
   const [debouncedSearch, setDebouncedSearch] = useState(pageState.get<string>("clientes.search") ?? "");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
-  const [clienteToDelete, setClienteToDelete] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
 
   // Persiste busca
@@ -766,7 +754,6 @@ export default function Clientes() {
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const deleteCliente = useDeleteCliente();
 
   const { data: clientes, isLoading } = useListClientes({
     search: debouncedSearch || undefined,
@@ -809,22 +796,6 @@ export default function Clientes() {
     if (updated && selectedCliente && clienteToEdit?.id === selectedCliente.id) {
       setSelectedCliente({ ...selectedCliente, ...updated });
     }
-  };
-
-  const handleDelete = () => {
-    if (!clienteToDelete) return;
-    deleteCliente.mutate(
-      { id: clienteToDelete.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Cliente removido." });
-          queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
-          if (selectedCliente?.id === clienteToDelete.id) handleSelectCliente(null);
-          setClienteToDelete(null);
-        },
-        onError: () => toast({ title: "Erro", description: "Não foi possível remover.", variant: "destructive" }),
-      }
-    );
   };
 
   return (
@@ -921,15 +892,6 @@ export default function Clientes() {
                           >
                             <Edit2 className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setClienteToDelete(cliente)}
-                            data-testid={`button-delete-cliente-${cliente.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -974,27 +936,6 @@ export default function Clientes() {
         onSuccess={handleFormSuccess}
       />
 
-      {/* Delete confirmation */}
-      <AlertDialog open={!!clienteToDelete} onOpenChange={(open) => !open && setClienteToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir cliente?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Você está prestes a excluir o cliente <strong>{clienteToDelete?.nome}</strong>. Esta ação não pode ser desfeita.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancelar-delete">Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              data-testid="button-confirmar-delete"
-            >
-              {deleteCliente.isPending ? "Excluindo..." : "Excluir"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

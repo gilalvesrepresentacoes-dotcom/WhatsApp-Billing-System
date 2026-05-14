@@ -4,6 +4,12 @@ import {
   useGetConfiguracoes, 
   useUpdateConfiguracoes,
   getGetConfiguracoesQueryKey,
+  useDeleteCliente,
+  useDeleteFatura,
+  useListClientes,
+  useListFaturas,
+  getListClientesQueryKey,
+  getListFaturasQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,10 +22,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
-import { useAuth } from "@/components/auth-guard";
+import { useAuth, getAuthToken } from "@/components/auth-guard";
+import { formatCurrency } from "@/lib/format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -768,6 +775,7 @@ export default function Configuracoes() {
       </Form>
 
       <SecurityCardLink />
+      <ZonaDePerigo />
 
       {/* Picker: escolha qual template visualizar */}
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
@@ -845,6 +853,260 @@ function SecurityCardLink() {
           </p>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+function ZonaDePerigo() {
+  const { role } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const deleteCliente = useDeleteCliente();
+  const deleteFatura = useDeleteFatura();
+  const { data: clientes } = useListClientes({});
+  const { data: faturas } = useListFaturas({});
+
+  const [senhaDialog, setSenhaDialog] = useState<{
+    tipo: "cliente" | "fatura";
+    id: number;
+    label: string;
+  } | null>(null);
+  const [senha, setSenha] = useState("");
+  const [verificando, setVerificando] = useState(false);
+  const [searchCliente, setSearchCliente] = useState("");
+  const [searchFatura, setSearchFatura] = useState("");
+
+  if (role !== "admin") return null;
+
+  const clientesFiltrados = searchCliente
+    ? (clientes ?? [])
+        .filter(
+          (c) =>
+            c.nome.toLowerCase().includes(searchCliente.toLowerCase()) ||
+            (c.codigoExterno || "").toLowerCase().includes(searchCliente.toLowerCase())
+        )
+        .slice(0, 6)
+    : [];
+
+  const faturasFiltradas = searchFatura
+    ? (faturas ?? [])
+        .filter(
+          (f) =>
+            (f.clienteNome || "").toLowerCase().includes(searchFatura.toLowerCase()) ||
+            (f.descricao || "").toLowerCase().includes(searchFatura.toLowerCase())
+        )
+        .slice(0, 6)
+    : [];
+
+  async function handleConfirmar() {
+    if (!senhaDialog || !senha) return;
+    setVerificando(true);
+    try {
+      const res = await fetch("/api/auth/verificar-senha", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getAuthToken()}`,
+        },
+        body: JSON.stringify({ senha }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        toast({ title: "Erro", description: data.error ?? "Senha incorreta", variant: "destructive" });
+        return;
+      }
+      if (senhaDialog.tipo === "cliente") {
+        deleteCliente.mutate(
+          { id: senhaDialog.id },
+          {
+            onSuccess: () => {
+              toast({ title: "Cliente excluído com sucesso." });
+              queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
+              setSenhaDialog(null);
+              setSenha("");
+              setSearchCliente("");
+            },
+            onError: () =>
+              toast({ title: "Erro ao excluir cliente.", variant: "destructive" }),
+          }
+        );
+      } else {
+        deleteFatura.mutate(
+          { id: senhaDialog.id },
+          {
+            onSuccess: () => {
+              toast({ title: "Fatura excluída com sucesso." });
+              queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+              setSenhaDialog(null);
+              setSenha("");
+              setSearchFatura("");
+            },
+            onError: () =>
+              toast({ title: "Erro ao excluir fatura.", variant: "destructive" }),
+          }
+        );
+      }
+    } finally {
+      setVerificando(false);
+    }
+  }
+
+  return (
+    <Card className="border-destructive/40">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-destructive flex items-center gap-2 text-base">
+          <AlertTriangle className="h-4 w-4" />
+          Zona de Perigo
+        </CardTitle>
+        <CardDescription>
+          Ações irreversíveis de exclusão de dados. Requer confirmação de senha do administrador.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Excluir Cliente */}
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">Excluir Cliente</h4>
+          <Input
+            placeholder="Buscar cliente por nome ou código..."
+            value={searchCliente}
+            onChange={(e) => setSearchCliente(e.target.value)}
+          />
+          {clientesFiltrados.length > 0 && (
+            <div className="border rounded-md divide-y text-sm">
+              {clientesFiltrados.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/40"
+                >
+                  <div>
+                    <p className="font-medium">{c.nome}</p>
+                    {c.codigoExterno && (
+                      <p className="text-xs text-muted-foreground">{c.codigoExterno}</p>
+                    )}
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      setSenhaDialog({ tipo: "cliente", id: c.id, label: c.nome })
+                    }
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Excluir
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {searchCliente && clientesFiltrados.length === 0 && (
+            <p className="text-xs text-muted-foreground">Nenhum cliente encontrado.</p>
+          )}
+        </div>
+
+        <div className="border-t" />
+
+        {/* Excluir Fatura */}
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">Excluir Fatura</h4>
+          <Input
+            placeholder="Buscar fatura por cliente ou descrição..."
+            value={searchFatura}
+            onChange={(e) => setSearchFatura(e.target.value)}
+          />
+          {faturasFiltradas.length > 0 && (
+            <div className="border rounded-md divide-y text-sm">
+              {faturasFiltradas.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/40"
+                >
+                  <div>
+                    <p className="font-medium">{f.clienteNome}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {f.descricao || "—"} · {formatCurrency(f.valor)}
+                    </p>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      setSenhaDialog({
+                        tipo: "fatura",
+                        id: f.id,
+                        label: `${f.clienteNome} — ${f.descricao || formatCurrency(f.valor)}`,
+                      })
+                    }
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Excluir
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {searchFatura && faturasFiltradas.length === 0 && (
+            <p className="text-xs text-muted-foreground">Nenhuma fatura encontrada.</p>
+          )}
+        </div>
+      </CardContent>
+
+      {/* Diálogo de confirmação com senha */}
+      <Dialog
+        open={!!senhaDialog}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSenhaDialog(null);
+            setSenha("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Confirmar exclusão</DialogTitle>
+            <DialogDescription>
+              Você está prestes a excluir <strong>{senhaDialog?.label}</strong>. Esta ação não
+              pode ser desfeita. Insira sua senha de administrador para confirmar.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input
+              type="password"
+              placeholder="Senha de administrador"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleConfirmar()}
+              autoFocus
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSenhaDialog(null);
+                setSenha("");
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmar}
+              disabled={
+                !senha ||
+                verificando ||
+                deleteCliente.isPending ||
+                deleteFatura.isPending
+              }
+            >
+              {verificando || deleteCliente.isPending || deleteFatura.isPending
+                ? "Excluindo..."
+                : "Excluir definitivamente"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

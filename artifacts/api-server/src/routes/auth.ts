@@ -185,4 +185,41 @@ router.post("/auth/logout", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
+router.post("/auth/verificar-senha", async (req, res): Promise<void> => {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Não autenticado" });
+    return;
+  }
+  const session = await validarToken(auth.slice(7));
+  if (!session) {
+    res.status(401).json({ error: "Sessão expirada" });
+    return;
+  }
+  if (session.role !== "admin") {
+    res.status(403).json({ error: "Apenas administradores podem usar esta função" });
+    return;
+  }
+  const { senha } = req.body as { senha?: string };
+  if (!senha) {
+    res.status(400).json({ error: "Senha obrigatória" });
+    return;
+  }
+  const [usuario] = await db
+    .select()
+    .from(usuariosTable)
+    .where(eq(usuariosTable.id, session.userId))
+    .limit(1);
+  if (!usuario?.senhaHash) {
+    res.status(400).json({ error: "Usuário sem senha definida" });
+    return;
+  }
+  const valida = await bcrypt.compare(senha, usuario.senhaHash);
+  if (!valida) {
+    res.status(401).json({ error: "Senha incorreta" });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 export default router;

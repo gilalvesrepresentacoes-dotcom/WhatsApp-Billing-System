@@ -9,7 +9,6 @@ import {
   useEnviarMensagemFatura,
   useProcessarCobrancas,
   useCreateFatura,
-  useDeleteFatura,
   useListClientes,
   useGetConfiguracoes,
   ListFaturasStatus,
@@ -28,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, Trash2, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
@@ -403,7 +402,6 @@ export default function Faturas() {
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
-  const [faturaToDelete, setFaturaToDelete] = useState<Fatura | null>(null);
   const [dataInicio, setDataInicio] = useState(pageState.get<string>("faturas.dataInicio") ?? "");
   const [dataFim, setDataFim] = useState(pageState.get<string>("faturas.dataFim") ?? "");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
@@ -589,7 +587,6 @@ export default function Faturas() {
   const enviarMensagem = useEnviarMensagemFatura();
   const processarCobrancas = useProcessarCobrancas();
   const createFatura = useCreateFatura();
-  const deleteFatura = useDeleteFatura();
 
   const form = useForm<NovaFaturaValues>({
     resolver: zodResolver(novaFaturaSchema),
@@ -693,24 +690,6 @@ export default function Faturas() {
         },
         onError: () => {
           toast({ title: "Erro", description: "Não foi possível criar a fatura.", variant: "destructive" });
-        },
-      }
-    );
-  };
-
-  const handleDelete = () => {
-    if (!faturaToDelete) return;
-    deleteFatura.mutate(
-      { id: faturaToDelete.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Fatura excluída", description: "A fatura foi removida com sucesso." });
-          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-          setFaturaToDelete(null);
-        },
-        onError: () => {
-          toast({ title: "Erro", description: "Não foi possível excluir a fatura.", variant: "destructive" });
-          setFaturaToDelete(null);
         },
       }
     );
@@ -1123,17 +1102,6 @@ export default function Faturas() {
                                 Mensagem
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setFaturaToDelete(fatura)}
-                              disabled={deleteFatura.isPending}
-                              data-testid={`button-delete-fatura-${fatura.id}`}
-                              title="Excluir fatura"
-                              className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1333,33 +1301,6 @@ export default function Faturas() {
           </Form>
         </DialogContent>
       </Dialog>
-
-      {/* Excluir Fatura Dialog */}
-      <AlertDialog open={!!faturaToDelete} onOpenChange={(open) => !open && setFaturaToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir fatura?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Você está prestes a excluir a fatura de{" "}
-              <strong>{faturaToDelete?.clienteNome}</strong>
-              {faturaToDelete?.descricao ? ` — ${faturaToDelete.descricao}` : ""}{" "}
-              no valor de <strong>{faturaToDelete ? formatCurrency(faturaToDelete.valor) : ""}</strong>.
-              Esta ação não pode ser desfeita.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancelar-delete-fatura">Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              disabled={deleteFatura.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              data-testid="button-confirmar-delete-fatura"
-            >
-              {deleteFatura.isPending ? "Excluindo..." : "Excluir"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       {/* Editar Fatura Dialog */}
       <FaturaEditDialog
