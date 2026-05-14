@@ -1,5 +1,5 @@
 import { useListFaturas, useListHistoricoMensagens, type Fatura } from "@workspace/api-client-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -9,9 +9,6 @@ import {
   Phone,
   FileText,
   MessageCircle,
-  CheckCircle2,
-  XCircle,
-  Clock,
   CalendarDays,
 } from "lucide-react";
 
@@ -38,7 +35,7 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge className="bg-amber-100 text-amber-700 border-0 text-[10px] px-1.5 py-0">A Vencer</Badge>;
 }
 
-function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: () => void }) {
+function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   const { data: todasFaturas, isLoading: loadingFaturas } = useListFaturas({ clienteId: fatura.clienteId });
   const { data: historico, isLoading: loadingHistorico } = useListHistoricoMensagens(fatura.clienteId);
 
@@ -52,10 +49,10 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
     .reduce((s, f) => s + f.valor, 0);
 
   return (
-    <SheetContent className="w-full sm:max-w-[480px] p-0 flex flex-col gap-0">
+    <>
       {/* Header */}
-      <SheetHeader className="px-4 pt-4 pb-3 border-b shrink-0">
-        <SheetTitle className="text-base font-bold leading-tight">{fatura.clienteNome}</SheetTitle>
+      <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
+        <DialogTitle className="text-base font-bold leading-tight">{fatura.clienteNome}</DialogTitle>
         {fatura.clienteTelefone && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground -mt-1">
             <Phone className="h-3 w-3" />
@@ -72,10 +69,10 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
             </span>
           )}
         </div>
-      </SheetHeader>
+      </DialogHeader>
 
       <ScrollArea className="flex-1 min-h-0">
-        <div className="px-4 py-3 space-y-5">
+        <div className="px-5 py-4 space-y-5">
 
           {/* Faturas do cliente */}
           <section>
@@ -103,13 +100,11 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
                           : "border-border bg-muted/20"
                       )}
                     >
-                      {/* Date */}
                       <div className="shrink-0 text-center w-10">
                         <CalendarDays className="h-3 w-3 mx-auto text-muted-foreground mb-0.5" />
                         <p className="font-medium leading-tight">{formatDate(f.vencimento)}</p>
                       </div>
 
-                      {/* Description */}
                       <div className="flex-1 min-w-0">
                         {f.numeroPedido && (
                           <p className="text-[10px] text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
@@ -117,7 +112,6 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
                         <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
                       </div>
 
-                      {/* Value + status */}
                       <div className="shrink-0 text-right space-y-0.5">
                         <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
                         <StatusBadge status={f.status} />
@@ -143,15 +137,11 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
               <p className="text-xs text-muted-foreground italic">Nenhuma mensagem enviada.</p>
             ) : (
               <div className="relative pl-4">
-                {/* Timeline line */}
                 <div className="absolute left-1.5 top-2 bottom-2 w-px bg-border" />
-
                 <div className="space-y-3">
                   {[...historico].reverse().map((h) => (
                     <div key={h.id} className="relative">
-                      {/* Dot */}
                       <div className="absolute -left-2.5 top-1 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" />
-
                       <div className="bg-muted/30 border rounded-lg px-3 py-2 text-xs space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-foreground">
@@ -178,14 +168,16 @@ function FaturaPreviewContent({ fatura, onClose }: { fatura: Fatura; onClose: ()
 
         </div>
       </ScrollArea>
-    </SheetContent>
+    </>
   );
 }
 
 export function FaturaPreviewSheet({ fatura, onClose }: Props) {
   return (
-    <Sheet open={!!fatura} onOpenChange={(open) => { if (!open) onClose(); }}>
-      {fatura ? <FaturaPreviewContent fatura={fatura} onClose={onClose} /> : <SheetContent />}
-    </Sheet>
+    <Dialog open={!!fatura} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-lg w-full p-0 flex flex-col max-h-[80vh] overflow-hidden">
+        {fatura && <FaturaPreviewContent fatura={fatura} />}
+      </DialogContent>
+    </Dialog>
   );
 }
