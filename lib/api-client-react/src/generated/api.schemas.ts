@@ -636,6 +636,50 @@ export interface HistoricoMensagemInput {
   mensagem: string;
 }
 
+export interface PixExtracao {
+  id: number;
+  token: string;
+  /** @nullable */
+  clienteId?: number | null;
+  /** @nullable */
+  faturaId?: number | null;
+  /** @nullable */
+  clienteNome?: string | null;
+  /** @nullable */
+  referente?: string | null;
+  /** @nullable */
+  valor?: number | null;
+  /** @nullable */
+  vencimento?: string | null;
+  /** @nullable */
+  parcela?: number | null;
+  /** @nullable */
+  parcelaTotal?: number | null;
+  pixCode: string;
+  /** @nullable */
+  sugestaoClienteId?: number | null;
+  /** @nullable */
+  sugestaoClienteNome?: string | null;
+  createdAt: string;
+}
+
+export interface PixExtracaoInput {
+  clienteNome?: string;
+  referente?: string;
+  valor?: number;
+  vencimento?: string;
+  parcela?: number;
+  parcelaTotal?: number;
+  pixCode: string;
+}
+
+export interface PixVincularInput {
+  /** @nullable */
+  clienteId?: number | null;
+  /** @nullable */
+  faturaId?: number | null;
+}
+
 export type ListClientesParams = {
   search?: string;
 };

@@ -10,9 +10,11 @@ import relatoriosRouter from "./relatorios";
 import backupsRouter from "./backups";
 import authRouter from "./auth";
 import usuariosRouter from "./usuarios";
+import pixRouter from "./pix";
 
 const router: IRouter = Router();
 
+router.use(pixRouter);
 router.use(authRouter);
 router.use(usuariosRouter);
 router.use(healthRouter);

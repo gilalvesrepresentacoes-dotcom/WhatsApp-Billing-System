@@ -18,6 +18,8 @@ import Relatorios from "@/pages/relatorios";
 import Backups from "@/pages/backups";
 import Usuarios from "@/pages/usuarios";
 import CobrancaAtiva from "@/pages/cobranca-ativa";
+import ExtratorPix from "@/pages/extrator-pix";
+import PixLinkPublico from "@/pages/pix-link-publico";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -50,6 +52,7 @@ function Router() {
         <Route path="/backups" component={Backups} />
         <Route path="/usuarios" component={Usuarios} />
         <Route path="/cobranca-ativa" component={CobrancaAtiva} />
+        <Route path="/extrator-pix" component={ExtratorPix} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
@@ -62,10 +65,17 @@ function App() {
       <PageStateProvider>
         <TooltipProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <AuthGuard>
-              <AutoBackupOnLoad />
-              <Router />
-            </AuthGuard>
+            <Switch>
+              {/* Rota pública — sem autenticação */}
+              <Route path="/pix/:token" component={PixLinkPublico} />
+              {/* Rotas autenticadas */}
+              <Route>
+                <AuthGuard>
+                  <AutoBackupOnLoad />
+                  <Router />
+                </AuthGuard>
+              </Route>
+            </Switch>
           </WouterRouter>
           <Toaster />
         </TooltipProvider>

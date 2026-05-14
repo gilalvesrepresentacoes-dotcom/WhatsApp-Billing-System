@@ -52,6 +52,9 @@ import type {
   ListFaturasParams,
   MarcarPagoLote200,
   MarcarPagoLoteInput,
+  PixExtracao,
+  PixExtracaoInput,
+  PixVincularInput,
   ProcessarResult,
   RelatorioStats,
   RestaurarBackupInput,
@@ -3907,3 +3910,422 @@ export function useListarHistoricoImportacoes<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all saved PIX extractions
+ */
+export const getListarPixExtracoesUrl = () => {
+  return `/api/pix`;
+};
+
+export const listarPixExtracoes = async (
+  options?: RequestInit,
+): Promise<PixExtracao[]> => {
+  return customFetch<PixExtracao[]>(getListarPixExtracoesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListarPixExtracoesQueryKey = () => {
+  return [`/api/pix`] as const;
+};
+
+export const getListarPixExtracoesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listarPixExtracoes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listarPixExtracoes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListarPixExtracoesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listarPixExtracoes>>
+  > = ({ signal }) => listarPixExtracoes({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listarPixExtracoes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListarPixExtracoesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listarPixExtracoes>>
+>;
+export type ListarPixExtracoesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all saved PIX extractions
+ */
+
+export function useListarPixExtracoes<
+  TData = Awaited<ReturnType<typeof listarPixExtracoes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listarPixExtracoes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListarPixExtracoesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save an extracted PIX code from a boleto PDF
+ */
+export const getSalvarPixExtracaoUrl = () => {
+  return `/api/pix/salvar`;
+};
+
+export const salvarPixExtracao = async (
+  pixExtracaoInput: PixExtracaoInput,
+  options?: RequestInit,
+): Promise<PixExtracao> => {
+  return customFetch<PixExtracao>(getSalvarPixExtracaoUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(pixExtracaoInput),
+  });
+};
+
+export const getSalvarPixExtracaoMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof salvarPixExtracao>>,
+    TError,
+    { data: BodyType<PixExtracaoInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof salvarPixExtracao>>,
+  TError,
+  { data: BodyType<PixExtracaoInput> },
+  TContext
+> => {
+  const mutationKey = ["salvarPixExtracao"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof salvarPixExtracao>>,
+    { data: BodyType<PixExtracaoInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return salvarPixExtracao(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SalvarPixExtracaoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof salvarPixExtracao>>
+>;
+export type SalvarPixExtracaoMutationBody = BodyType<PixExtracaoInput>;
+export type SalvarPixExtracaoMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save an extracted PIX code from a boleto PDF
+ */
+export const useSalvarPixExtracao = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof salvarPixExtracao>>,
+    TError,
+    { data: BodyType<PixExtracaoInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof salvarPixExtracao>>,
+  TError,
+  { data: BodyType<PixExtracaoInput> },
+  TContext
+> => {
+  return useMutation(getSalvarPixExtracaoMutationOptions(options));
+};
+
+/**
+ * @summary Get PIX extraction by token (public, no auth required)
+ */
+export const getGetPixLinkUrl = (token: string) => {
+  return `/api/pix/link/${token}`;
+};
+
+export const getPixLink = async (
+  token: string,
+  options?: RequestInit,
+): Promise<PixExtracao> => {
+  return customFetch<PixExtracao>(getGetPixLinkUrl(token), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPixLinkQueryKey = (token: string) => {
+  return [`/api/pix/link/${token}`] as const;
+};
+
+export const getGetPixLinkQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPixLink>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPixLink>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPixLinkQueryKey(token);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPixLink>>> = ({
+    signal,
+  }) => getPixLink(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPixLink>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPixLinkQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPixLink>>
+>;
+export type GetPixLinkQueryError = ErrorType<void>;
+
+/**
+ * @summary Get PIX extraction by token (public, no auth required)
+ */
+
+export function useGetPixLink<
+  TData = Awaited<ReturnType<typeof getPixLink>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPixLink>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPixLinkQueryOptions(token, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a PIX extraction
+ */
+export const getDeletarPixExtracaoUrl = (id: number) => {
+  return `/api/pix/${id}`;
+};
+
+export const deletarPixExtracao = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeletarPixExtracaoUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeletarPixExtracaoMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarPixExtracao>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletarPixExtracao>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deletarPixExtracao"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletarPixExtracao>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deletarPixExtracao(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletarPixExtracaoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletarPixExtracao>>
+>;
+
+export type DeletarPixExtracaoMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a PIX extraction
+ */
+export const useDeletarPixExtracao = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletarPixExtracao>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deletarPixExtracao>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeletarPixExtracaoMutationOptions(options));
+};
+
+/**
+ * @summary Link a PIX extraction to a client and/or invoice
+ */
+export const getVincularPixExtracaoUrl = (id: number) => {
+  return `/api/pix/${id}/vincular`;
+};
+
+export const vincularPixExtracao = async (
+  id: number,
+  pixVincularInput: PixVincularInput,
+  options?: RequestInit,
+): Promise<PixExtracao> => {
+  return customFetch<PixExtracao>(getVincularPixExtracaoUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(pixVincularInput),
+  });
+};
+
+export const getVincularPixExtracaoMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof vincularPixExtracao>>,
+    TError,
+    { id: number; data: BodyType<PixVincularInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof vincularPixExtracao>>,
+  TError,
+  { id: number; data: BodyType<PixVincularInput> },
+  TContext
+> => {
+  const mutationKey = ["vincularPixExtracao"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof vincularPixExtracao>>,
+    { id: number; data: BodyType<PixVincularInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return vincularPixExtracao(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VincularPixExtracaoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof vincularPixExtracao>>
+>;
+export type VincularPixExtracaoMutationBody = BodyType<PixVincularInput>;
+export type VincularPixExtracaoMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Link a PIX extraction to a client and/or invoice
+ */
+export const useVincularPixExtracao = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof vincularPixExtracao>>,
+    TError,
+    { id: number; data: BodyType<PixVincularInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof vincularPixExtracao>>,
+  TError,
+  { id: number; data: BodyType<PixVincularInput> },
+  TContext
+> => {
+  return useMutation(getVincularPixExtracaoMutationOptions(options));
+};

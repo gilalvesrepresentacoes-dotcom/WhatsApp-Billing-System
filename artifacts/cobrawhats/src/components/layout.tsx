@@ -15,6 +15,7 @@ import {
   X,
   UserCog,
   Zap,
+  QrCode,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetDashboardStats, useLogout } from "@workspace/api-client-react";
@@ -32,6 +33,7 @@ const navItems = [
   { href: "/envios", label: "Envios", icon: Send },
   { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
   { href: "/backups", label: "Backups", icon: DatabaseBackup },
+  { href: "/extrator-pix", label: "Extrator de PIX", icon: QrCode },
   { href: "/excel", label: "Importar Excel", icon: Upload },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];

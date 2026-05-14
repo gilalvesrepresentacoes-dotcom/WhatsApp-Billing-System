@@ -1105,3 +1105,99 @@ export const ListarHistoricoImportacoesResponseItem = zod.object({
 export const ListarHistoricoImportacoesResponse = zod.array(
   ListarHistoricoImportacoesResponseItem,
 );
+
+/**
+ * @summary List all saved PIX extractions
+ */
+export const ListarPixExtracoesResponseItem = zod.object({
+  id: zod.number(),
+  token: zod.string(),
+  clienteId: zod.number().nullish(),
+  faturaId: zod.number().nullish(),
+  clienteNome: zod.string().nullish(),
+  referente: zod.string().nullish(),
+  valor: zod.number().nullish(),
+  vencimento: zod.string().nullish(),
+  parcela: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  pixCode: zod.string(),
+  sugestaoClienteId: zod.number().nullish(),
+  sugestaoClienteNome: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+export const ListarPixExtracoesResponse = zod.array(
+  ListarPixExtracoesResponseItem,
+);
+
+/**
+ * @summary Save an extracted PIX code from a boleto PDF
+ */
+export const SalvarPixExtracaoBody = zod.object({
+  clienteNome: zod.string().optional(),
+  referente: zod.string().optional(),
+  valor: zod.number().optional(),
+  vencimento: zod.string().optional(),
+  parcela: zod.number().optional(),
+  parcelaTotal: zod.number().optional(),
+  pixCode: zod.string(),
+});
+
+/**
+ * @summary Get PIX extraction by token (public, no auth required)
+ */
+export const GetPixLinkParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const GetPixLinkResponse = zod.object({
+  id: zod.number(),
+  token: zod.string(),
+  clienteId: zod.number().nullish(),
+  faturaId: zod.number().nullish(),
+  clienteNome: zod.string().nullish(),
+  referente: zod.string().nullish(),
+  valor: zod.number().nullish(),
+  vencimento: zod.string().nullish(),
+  parcela: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  pixCode: zod.string(),
+  sugestaoClienteId: zod.number().nullish(),
+  sugestaoClienteNome: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete a PIX extraction
+ */
+export const DeletarPixExtracaoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Link a PIX extraction to a client and/or invoice
+ */
+export const VincularPixExtracaoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const VincularPixExtracaoBody = zod.object({
+  clienteId: zod.number().nullish(),
+  faturaId: zod.number().nullish(),
+});
+
+export const VincularPixExtracaoResponse = zod.object({
+  id: zod.number(),
+  token: zod.string(),
+  clienteId: zod.number().nullish(),
+  faturaId: zod.number().nullish(),
+  clienteNome: zod.string().nullish(),
+  referente: zod.string().nullish(),
+  valor: zod.number().nullish(),
+  vencimento: zod.string().nullish(),
+  parcela: zod.number().nullish(),
+  parcelaTotal: zod.number().nullish(),
+  pixCode: zod.string(),
+  sugestaoClienteId: zod.number().nullish(),
+  sugestaoClienteNome: zod.string().nullish(),
+  createdAt: zod.string(),
+});

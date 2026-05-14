@@ -901,6 +901,101 @@ paths:
                 items:
                   $ref: "#/components/schemas/ImportacaoHistorico"
 
+  /pix:
+    get:
+      operationId: listarPixExtracoes
+      tags: [pix]
+      summary: List all saved PIX extractions
+      responses:
+        "200":
+          description: List of PIX extractions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PixExtracao"
+
+  /pix/salvar:
+    post:
+      operationId: salvarPixExtracao
+      tags: [pix]
+      summary: Save an extracted PIX code from a boleto PDF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PixExtracaoInput"
+      responses:
+        "201":
+          description: PIX extraction saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PixExtracao"
+
+  /pix/link/{token}:
+    get:
+      operationId: getPixLink
+      tags: [pix]
+      summary: Get PIX extraction by token (public, no auth required)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PIX extraction data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PixExtracao"
+        "404":
+          description: Not found
+
+  /pix/{id}:
+    delete:
+      operationId: deletarPixExtracao
+      tags: [pix]
+      summary: Delete a PIX extraction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted successfully
+
+  /pix/{id}/vincular:
+    patch:
+      operationId: vincularPixExtracao
+      tags: [pix]
+      summary: Link a PIX extraction to a client and/or invoice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PixVincularInput"
+      responses:
+        "200":
+          description: Linked successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PixExtracao"
+
 components:
   schemas:
     MarcarPagoLoteInput:
@@ -1754,3 +1849,63 @@ components:
           enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
         mensagem:
           type: string
+
+    PixExtracao:
+      type: object
+      required: [id, token, pixCode, createdAt]
+      properties:
+        id:
+          type: integer
+        token:
+          type: string
+        clienteId:
+          type: ["integer", "null"]
+        faturaId:
+          type: ["integer", "null"]
+        clienteNome:
+          type: ["string", "null"]
+        referente:
+          type: ["string", "null"]
+        valor:
+          type: ["number", "null"]
+        vencimento:
+          type: ["string", "null"]
+        parcela:
+          type: ["integer", "null"]
+        parcelaTotal:
+          type: ["integer", "null"]
+        pixCode:
+          type: string
+        sugestaoClienteId:
+          type: ["integer", "null"]
+        sugestaoClienteNome:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    PixExtracaoInput:
+      type: object
+      required: [pixCode]
+      properties:
+        clienteNome:
+          type: string
+        referente:
+          type: string
+        valor:
+          type: number
+        vencimento:
+          type: string
+        parcela:
+          type: integer
+        parcelaTotal:
+          type: integer
+        pixCode:
+          type: string
+
+    PixVincularInput:
+      type: object
+      properties:
+        clienteId:
+          type: ["integer", "null"]
+        faturaId:
+          type: ["integer", "null"]
