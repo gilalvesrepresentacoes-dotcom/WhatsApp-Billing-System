@@ -296,8 +296,9 @@ export function FaturaComposerDialog({
       });
       return;
     }
-    const url = `https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(mensagem)}`;
-    window.open(url, "cobrawhats_whatsapp");
+    const fullPhone = phone.startsWith("55") && phone.length >= 12 ? phone : `55${phone}`;
+    const url = `https://wa.me/${fullPhone}?text=${encodeURIComponent(mensagem)}`;
+    window.open(url, "_blank");
 
     registrar.mutate(
       {
