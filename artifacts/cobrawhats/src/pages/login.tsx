@@ -38,7 +38,7 @@ export default function Login({ onSuccess }: LoginProps) {
         setEtapa(data.primeiroAcesso ? "primeiro-acesso" : "senha");
       },
       onError: (err: unknown) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        const msg = (err as { data?: { error?: string } })?.data?.error;
         setErro(msg ?? "Email não encontrado");
         autoVerificado.current = false;
       },
@@ -51,7 +51,7 @@ export default function Login({ onSuccess }: LoginProps) {
         onSuccess(data.token, data.role, data.nome);
       },
       onError: (err: unknown) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        const msg = (err as { data?: { error?: string } })?.data?.error;
         setErro(msg ?? "Credenciais inválidas");
         setSenha("");
       },
@@ -64,7 +64,7 @@ export default function Login({ onSuccess }: LoginProps) {
         onSuccess(data.token, data.role, data.nome);
       },
       onError: (err: unknown) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        const msg = (err as { data?: { error?: string } })?.data?.error;
         setErro(msg ?? "Erro ao definir senha");
       },
     },
