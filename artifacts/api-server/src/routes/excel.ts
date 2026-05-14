@@ -287,6 +287,180 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
   }
 });
 
+router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
+  const parsed = ImportarExcelBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { dados, nomeArquivo } = parsed.data;
+  const erros: string[] = [];
+  const naoencontradas: string[] = [];
+  let liquidadas = 0;
+
+  try {
+    const buffer = Buffer.from(dados, "base64");
+    const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
+    const sheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: null });
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const idx = i + 2;
+
+      try {
+        // ── Identificar cliente ──────────────────────────────────────────
+        const codigoExterno = str(row["Código cliente"] ?? row["Codigo cliente"]);
+        const telefoneRaw = str(row["Telefone"]);
+        const telefone = telefoneRaw ? limparTelefone(telefoneRaw) : null;
+        const cnpj = str(row["CNPJ cliente"]);
+        const nomeCliente = str(row["Nome cliente"] ?? row["Nome"]);
+
+        // Vencimento e Valor são obrigatórios para localizar a fatura
+        const vencimentoRaw = row["Vencimento"] ?? row["vencimento"];
+        const vencimento = parseData(vencimentoRaw);
+        if (!vencimento) {
+          erros.push(`Linha ${idx}: Vencimento não informado ou inválido`);
+          continue;
+        }
+
+        const valorRaw = row["Valor R$"] ?? row["Valor"];
+        const valor = converterFloat(valorRaw);
+        if (valor == null) {
+          erros.push(`Linha ${idx}: Valor R$ não informado ou inválido`);
+          continue;
+        }
+
+        // Precisa de ao menos um identificador de cliente
+        if (!codigoExterno && !telefone && !cnpj && !nomeCliente) {
+          erros.push(`Linha ${idx}: Nenhum identificador de cliente informado (Código cliente, Telefone, CNPJ ou Nome)`);
+          continue;
+        }
+
+        // Busca o cliente
+        let clienteId: number | null = null;
+
+        if (codigoExterno) {
+          const rows2 = await db.select().from(clientesTable).where(eq(clientesTable.codigoExterno, codigoExterno));
+          if (rows2.length > 0) clienteId = rows2[0].id;
+        }
+
+        if (clienteId == null && telefone && telefone.length >= 10) {
+          const rows2 = await db.select().from(clientesTable).where(eq(clientesTable.telefone, telefone));
+          if (rows2.length > 0) clienteId = rows2[0].id;
+        }
+
+        if (clienteId == null && cnpj) {
+          const cnpjLimpo = cnpj.replace(/\D/g, "");
+          const rows2 = await db.select().from(clientesTable);
+          const found = rows2.find(c => c.cnpj && c.cnpj.replace(/\D/g, "") === cnpjLimpo);
+          if (found) clienteId = found.id;
+        }
+
+        if (clienteId == null) {
+          const label = nomeCliente ?? telefoneRaw ?? codigoExterno ?? `linha ${idx}`;
+          naoencontradas.push(`Linha ${idx}: Cliente não encontrado — ${label}`);
+          continue;
+        }
+
+        // ── Localizar a fatura ───────────────────────────────────────────
+        // Busca por clienteId + vencimento; depois filtra por valor (tolerância ±0,05)
+        const faturas = await db
+          .select()
+          .from(faturasTable)
+          .where(
+            sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.vencimento} = ${vencimento}`
+          );
+
+        let fatura = faturas.find(f => Math.abs(parseFloat(f.valor) - valor) <= 0.05);
+
+        // Fallback: se houver apenas uma fatura para esse cliente/vencimento, usa ela
+        if (!fatura && faturas.length === 1) {
+          fatura = faturas[0];
+        }
+
+        if (!fatura) {
+          const label = nomeCliente ?? `clienteId ${clienteId}`;
+          naoencontradas.push(`Linha ${idx}: Fatura não encontrada — ${label}, venc. ${vencimento}, valor ${valor}`);
+          continue;
+        }
+
+        // ── Montar payload de pagamento ──────────────────────────────────
+        const dataPagamentoStr = parseData(row["Data pagamento"]);
+        const dataPagamento = dataPagamentoStr
+          ? new Date(dataPagamentoStr + "T00:00:00")
+          : new Date();
+
+        const updatePayload: Record<string, unknown> = {
+          status: "pago" as const,
+          dataPagamento,
+        };
+
+        const pagoR = converterFloatStr(row["Pago R$"]);
+        if (pagoR != null) updatePayload.pagoR = pagoR;
+
+        const descontoR = converterFloatStr(row["Desconto R$"]);
+        if (descontoR != null) updatePayload.descontoR = descontoR;
+
+        const abatimentoR = converterFloatStr(row["Abatimento R$"]);
+        if (abatimentoR != null) updatePayload.abatimentoR = abatimentoR;
+
+        const multaR = converterFloatStr(row["Multa R$"]);
+        if (multaR != null) updatePayload.multaR = multaR;
+
+        const multaPercent = converterFloatStr(row["Multa%"] ?? row["Multa %"]);
+        if (multaPercent != null) updatePayload.multaPercent = multaPercent;
+
+        const jurosR = converterFloatStr(row["Juros R$"]);
+        if (jurosR != null) updatePayload.jurosR = jurosR;
+
+        const jurosMensalPercent = converterFloatStr(row["Juros Mensal %"] ?? row["Juros Mensal%"]);
+        if (jurosMensalPercent != null) updatePayload.jurosMensalPercent = jurosMensalPercent;
+
+        const acrescimoR = converterFloatStr(row["Acréscimo R$"] ?? row["Acrescimo R$"]);
+        if (acrescimoR != null) updatePayload.acrescimoR = acrescimoR;
+
+        const formaPagamento = str(row["Forma de pagamento"]);
+        if (formaPagamento != null) updatePayload.formaPagamento = formaPagamento;
+
+        const categoria = str(row["Categoria"]);
+        if (categoria != null) updatePayload.categoria = categoria;
+
+        const numeroPedido = str(row["Número do pedido"] ?? row["Numero do pedido"]);
+        if (numeroPedido != null) updatePayload.numeroPedido = numeroPedido;
+
+        const emissaoPedido = parseData(row["Emissão do pedido"] ?? row["Emissao do pedido"]);
+        if (emissaoPedido != null) updatePayload.emissaoPedido = emissaoPedido;
+
+        const referente = str(row["Referente"]);
+        if (referente != null) updatePayload.descricao = referente;
+
+        await db
+          .update(faturasTable)
+          .set(updatePayload)
+          .where(eq(faturasTable.id, fatura.id));
+
+        liquidadas++;
+      } catch (e) {
+        logger.error({ err: e }, `Erro na linha ${idx} (importar-liquidadas)`);
+        erros.push(`Linha ${idx}: Erro ao processar — ${String(e)}`);
+      }
+    }
+
+    res.json({
+      liquidadas,
+      naoencontradas,
+      erros,
+      nomeArquivo: nomeArquivo ?? null,
+    });
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao importar liquidadas");
+    res.status(500).json({ error: `Erro ao processar arquivo: ${String(e)}` });
+  }
+});
+
 router.get("/excel/historico", async (req, res): Promise<void> => {
   try {
     const historico = await db

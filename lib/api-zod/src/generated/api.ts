@@ -1059,6 +1059,27 @@ export const ImportarExcelResponse = zod.object({
 });
 
 /**
+ * @summary Import payment data from Excel to mark existing invoices as paid
+ */
+export const ImportarLiquidadasBody = zod.object({
+  dados: zod.string().describe("Base64-encoded Excel file content"),
+  nomeArquivo: zod.string().optional(),
+});
+
+export const ImportarLiquidadasResponse = zod.object({
+  liquidadas: zod
+    .number()
+    .describe("Number of invoices successfully marked as paid"),
+  naoencontradas: zod
+    .array(zod.string())
+    .describe("Rows where the invoice was not found in the system"),
+  erros: zod
+    .array(zod.string())
+    .describe("Rows that failed due to missing required data or other errors"),
+  nomeArquivo: zod.string().nullish(),
+});
+
+/**
  * @summary List import history ordered by most recent first
  */
 export const ListarHistoricoImportacoesResponseItem = zod.object({

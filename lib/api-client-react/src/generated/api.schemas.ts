@@ -504,6 +504,17 @@ export interface ImportarExcelResult {
   nomeArquivo?: string | null;
 }
 
+export interface ImportarLiquidadasResult {
+  /** Number of invoices successfully marked as paid */
+  liquidadas: number;
+  /** Rows where the invoice was not found in the system */
+  naoencontradas: string[];
+  /** Rows that failed due to missing required data or other errors */
+  erros: string[];
+  /** @nullable */
+  nomeArquivo?: string | null;
+}
+
 export interface ImportacaoHistorico {
   id: number;
   /** @nullable */

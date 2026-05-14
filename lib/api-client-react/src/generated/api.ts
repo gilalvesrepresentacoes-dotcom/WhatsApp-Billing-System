@@ -46,6 +46,7 @@ import type {
   ImportacaoHistorico,
   ImportarExcelRequest,
   ImportarExcelResult,
+  ImportarLiquidadasResult,
   ListClientesParams,
   ListEnviosParams,
   ListFaturasParams,
@@ -3740,6 +3741,92 @@ export const useImportarExcel = <
   TContext
 > => {
   return useMutation(getImportarExcelMutationOptions(options));
+};
+
+/**
+ * @summary Import payment data from Excel to mark existing invoices as paid
+ */
+export const getImportarLiquidadasUrl = () => {
+  return `/api/excel/importar-liquidadas`;
+};
+
+export const importarLiquidadas = async (
+  importarExcelRequest: ImportarExcelRequest,
+  options?: RequestInit,
+): Promise<ImportarLiquidadasResult> => {
+  return customFetch<ImportarLiquidadasResult>(getImportarLiquidadasUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(importarExcelRequest),
+  });
+};
+
+export const getImportarLiquidadasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importarLiquidadas>>,
+    TError,
+    { data: BodyType<ImportarExcelRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importarLiquidadas>>,
+  TError,
+  { data: BodyType<ImportarExcelRequest> },
+  TContext
+> => {
+  const mutationKey = ["importarLiquidadas"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importarLiquidadas>>,
+    { data: BodyType<ImportarExcelRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importarLiquidadas(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportarLiquidadasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importarLiquidadas>>
+>;
+export type ImportarLiquidadasMutationBody = BodyType<ImportarExcelRequest>;
+export type ImportarLiquidadasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Import payment data from Excel to mark existing invoices as paid
+ */
+export const useImportarLiquidadas = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importarLiquidadas>>,
+    TError,
+    { data: BodyType<ImportarExcelRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importarLiquidadas>>,
+  TError,
+  { data: BodyType<ImportarExcelRequest> },
+  TContext
+> => {
+  return useMutation(getImportarLiquidadasMutationOptions(options));
 };
 
 /**

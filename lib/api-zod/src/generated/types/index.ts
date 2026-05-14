@@ -46,6 +46,7 @@ export * from "./historicoMensagemTipoMensagem";
 export * from "./importacaoHistorico";
 export * from "./importarExcelRequest";
 export * from "./importarExcelResult";
+export * from "./importarLiquidadasResult";
 export * from "./listClientesParams";
 export * from "./listEnviosParams";
 export * from "./listEnviosStatus";
