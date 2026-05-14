@@ -1,13 +1,14 @@
 import { useState, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
-import { useImportarExcel, ImportarExcelResult } from "@workspace/api-client-react";
+import { useImportarExcel, ImportarExcelResult, useListarHistoricoImportacoes } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties, RefreshCw, ChevronDown } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, TableProperties, RefreshCw, ChevronDown, History, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
 
 export default function ExcelImport() {
   const [dragActive, setDragActive] = useState(false);
@@ -18,6 +19,7 @@ export default function ExcelImport() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const importarExcel = useImportarExcel();
+  const { data: historico } = useListarHistoricoImportacoes();
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -307,6 +309,57 @@ export default function ExcelImport() {
           </CardFooter>
         )}
       </Card>
+
+      {historico && historico.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm">Histórico de Importações</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="rounded-b-md overflow-hidden text-sm">
+              <table className="w-full">
+                <thead className="bg-muted text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2 text-left font-medium">Arquivo</th>
+                    <th className="px-4 py-2 text-left font-medium">Data da Importação</th>
+                    <th className="px-4 py-2 text-left font-medium">Emissão Inicial</th>
+                    <th className="px-4 py-2 text-left font-medium">Emissão Final</th>
+                    <th className="px-4 py-2 text-right font-medium">Faturas</th>
+                    <th className="px-4 py-2 text-right font-medium">Erros</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {historico.map((h) => (
+                    <tr key={h.id} className="hover:bg-muted/40 transition-colors">
+                      <td className="px-4 py-2 max-w-[180px] truncate">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{h.nomeArquivo ?? "—"}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 text-xs">{formatDate(h.dataImportacao)}</td>
+                      <td className="px-4 py-2 text-xs">{h.emissaoInicial ? formatDate(h.emissaoInicial) : "—"}</td>
+                      <td className="px-4 py-2 text-xs">{h.emissaoFinal ? formatDate(h.emissaoFinal) : "—"}</td>
+                      <td className="px-4 py-2 text-right">
+                        <span className="text-xs font-medium text-primary">{h.totalFaturas}</span>
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {h.totalErros > 0
+                          ? <span className="text-xs font-medium text-destructive">{h.totalErros}</span>
+                          : <span className="text-xs text-muted-foreground">0</span>
+                        }
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader

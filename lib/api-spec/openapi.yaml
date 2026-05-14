@@ -867,6 +867,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImportarExcelResult"
 
+  /excel/historico:
+    get:
+      operationId: listarHistoricoImportacoes
+      tags: [excel]
+      summary: List import history ordered by most recent first
+      responses:
+        "200":
+          description: List of import records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportacaoHistorico"
+
 components:
   schemas:
     MarcarPagoLoteInput:
@@ -1538,6 +1553,26 @@ components:
           type: integer
         nomeArquivo:
           type: ["string", "null"]
+
+    ImportacaoHistorico:
+      type: object
+      required: [id, totalFaturas, totalErros, dataImportacao]
+      properties:
+        id:
+          type: integer
+        nomeArquivo:
+          type: ["string", "null"]
+        emissaoInicial:
+          type: ["string", "null"]
+        emissaoFinal:
+          type: ["string", "null"]
+        totalFaturas:
+          type: integer
+        totalErros:
+          type: integer
+        dataImportacao:
+          type: string
+          format: date-time
 
     AuthStatus:
       type: object

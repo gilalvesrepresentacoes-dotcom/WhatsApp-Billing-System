@@ -504,6 +504,19 @@ export interface ImportarExcelResult {
   nomeArquivo?: string | null;
 }
 
+export interface ImportacaoHistorico {
+  id: number;
+  /** @nullable */
+  nomeArquivo?: string | null;
+  /** @nullable */
+  emissaoInicial?: string | null;
+  /** @nullable */
+  emissaoFinal?: string | null;
+  totalFaturas: number;
+  totalErros: number;
+  dataImportacao: string;
+}
+
 export interface AuthStatus {
   sistemaConfigurado: boolean;
 }

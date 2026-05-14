@@ -43,6 +43,7 @@ import type {
   HealthStatus,
   HistoricoMensagem,
   HistoricoMensagemInput,
+  ImportacaoHistorico,
   ImportarExcelRequest,
   ImportarExcelResult,
   ListClientesParams,
@@ -3740,3 +3741,82 @@ export const useImportarExcel = <
 > => {
   return useMutation(getImportarExcelMutationOptions(options));
 };
+
+/**
+ * @summary List import history ordered by most recent first
+ */
+export const getListarHistoricoImportacoesUrl = () => {
+  return `/api/excel/historico`;
+};
+
+export const listarHistoricoImportacoes = async (
+  options?: RequestInit,
+): Promise<ImportacaoHistorico[]> => {
+  return customFetch<ImportacaoHistorico[]>(
+    getListarHistoricoImportacoesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListarHistoricoImportacoesQueryKey = () => {
+  return [`/api/excel/historico`] as const;
+};
+
+export const getListarHistoricoImportacoesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listarHistoricoImportacoes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listarHistoricoImportacoes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListarHistoricoImportacoesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listarHistoricoImportacoes>>
+  > = ({ signal }) => listarHistoricoImportacoes({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listarHistoricoImportacoes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListarHistoricoImportacoesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listarHistoricoImportacoes>>
+>;
+export type ListarHistoricoImportacoesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List import history ordered by most recent first
+ */
+
+export function useListarHistoricoImportacoes<
+  TData = Awaited<ReturnType<typeof listarHistoricoImportacoes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listarHistoricoImportacoes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListarHistoricoImportacoesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

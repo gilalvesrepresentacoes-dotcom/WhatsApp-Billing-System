@@ -1057,3 +1057,19 @@ export const ImportarExcelResponse = zod.object({
   totalFaturas: zod.number(),
   nomeArquivo: zod.string().nullish(),
 });
+
+/**
+ * @summary List import history ordered by most recent first
+ */
+export const ListarHistoricoImportacoesResponseItem = zod.object({
+  id: zod.number(),
+  nomeArquivo: zod.string().nullish(),
+  emissaoInicial: zod.string().nullish(),
+  emissaoFinal: zod.string().nullish(),
+  totalFaturas: zod.number(),
+  totalErros: zod.number(),
+  dataImportacao: zod.coerce.date(),
+});
+export const ListarHistoricoImportacoesResponse = zod.array(
+  ListarHistoricoImportacoesResponseItem,
+);

@@ -1,8 +1,8 @@
 import { Router } from "express";
 import * as XLSX from "xlsx";
-import { db, clientesTable, faturasTable } from "@workspace/db";
+import { db, clientesTable, faturasTable, importacoesTable } from "@workspace/db";
 import { ImportarExcelBody } from "@workspace/api-zod";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -115,6 +115,7 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
   const { dados, nomeArquivo } = parsed.data;
   const erros: string[] = [];
   let importados = 0;
+  const emissoes: string[] = [];
 
   try {
     const buffer = Buffer.from(dados, "base64");
@@ -216,6 +217,7 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
         }
 
         const emissao = parseData(row["Emissão"] ?? row["Emissao"]);
+        if (emissao) emissoes.push(emissao);
         const hoje = new Date();
         hoje.setHours(0, 0, 0, 0);
         const venc = new Date(vencimento + "T00:00:00");
@@ -262,6 +264,16 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
     const countClientes = await db.select({ n: sql<number>`count(*)` }).from(clientesTable);
     const countFaturas = await db.select({ n: sql<number>`count(*)` }).from(faturasTable);
 
+    // Salva histórico da importação
+    const emissoesSorted = [...emissoes].sort();
+    await db.insert(importacoesTable).values({
+      nomeArquivo: nomeArquivo ?? null,
+      emissaoInicial: emissoesSorted[0] ?? null,
+      emissaoFinal: emissoesSorted[emissoesSorted.length - 1] ?? null,
+      totalFaturas: importados,
+      totalErros: erros.length,
+    });
+
     res.json({
       importados,
       erros,
@@ -272,6 +284,19 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
   } catch (e) {
     logger.error({ err: e }, "Erro ao importar Excel");
     res.status(500).json({ error: `Erro ao processar arquivo: ${String(e)}` });
+  }
+});
+
+router.get("/excel/historico", async (req, res): Promise<void> => {
+  try {
+    const historico = await db
+      .select()
+      .from(importacoesTable)
+      .orderBy(desc(importacoesTable.dataImportacao));
+    res.json(historico);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao listar histórico de importações");
+    res.status(500).json({ error: "Erro ao listar histórico" });
   }
 });
 

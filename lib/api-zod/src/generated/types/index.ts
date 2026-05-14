@@ -43,6 +43,7 @@ export * from "./historicoMensagem";
 export * from "./historicoMensagemInput";
 export * from "./historicoMensagemInputTipoMensagem";
 export * from "./historicoMensagemTipoMensagem";
+export * from "./importacaoHistorico";
 export * from "./importarExcelRequest";
 export * from "./importarExcelResult";
 export * from "./listClientesParams";
