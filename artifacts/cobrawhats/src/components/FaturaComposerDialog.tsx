@@ -334,7 +334,7 @@ export function FaturaComposerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-3xl w-full max-h-[90vh] flex flex-col">
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-green-600" />
@@ -373,14 +373,14 @@ export function FaturaComposerDialog({
                   type="button"
                   onClick={() => handleTipoChange(t)}
                   className={cn(
-                    "flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                    "flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border transition-all shadow-sm",
                     tipoSelecionado === t
                       ? TIPO_SELECTED[t]
                       : TIPO_COLORS[t],
                   )}
                 >
                   {t === tipoAuto && (
-                    <Sparkles className="h-3 w-3 shrink-0" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   )}
                   {TIPO_LABELS[t]}
                 </button>
