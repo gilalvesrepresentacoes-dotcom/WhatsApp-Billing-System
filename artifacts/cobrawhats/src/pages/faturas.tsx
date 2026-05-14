@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { useSearch } from "wouter";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,6 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
+import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { gerarMensagemParaFatura } from "@/lib/mensagens";
 import {
   AlertDialog,
@@ -408,6 +409,8 @@ export default function Faturas() {
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
+  const [previewFatura, setPreviewFatura] = useState<Fatura | null>(null);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dataInicio, setDataInicio] = useState(pageState.get<string>("faturas.dataInicio") ?? "");
   const [dataFim, setDataFim] = useState(pageState.get<string>("faturas.dataFim") ?? "");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
@@ -1069,9 +1072,29 @@ export default function Faturas() {
                         className={cn(
                           "h-9 hover:bg-muted/40 cursor-pointer",
                           isSelected && "bg-primary/8",
-                          isAtrasado && !isSelected && "bg-destructive/3"
+                          isAtrasado && !isSelected && "bg-destructive/3",
+                          previewFatura?.id === fatura.id && "ring-1 ring-inset ring-primary/40"
                         )}
-                        onDoubleClick={() => setEditFatura(fatura)}
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
+                          if (clickTimerRef.current) {
+                            clearTimeout(clickTimerRef.current);
+                            clickTimerRef.current = null;
+                            return;
+                          }
+                          clickTimerRef.current = setTimeout(() => {
+                            clickTimerRef.current = null;
+                            setPreviewFatura(fatura);
+                          }, 220);
+                        }}
+                        onDoubleClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
+                          if (clickTimerRef.current) {
+                            clearTimeout(clickTimerRef.current);
+                            clickTimerRef.current = null;
+                          }
+                          setEditFatura(fatura);
+                        }}
                       >
                         {/* Checkbox — fixed */}
                         <TableCell className="px-2 py-1">
@@ -1346,6 +1369,12 @@ export default function Faturas() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Painel de visualização rápida da fatura */}
+      <FaturaPreviewSheet
+        fatura={previewFatura}
+        onClose={() => setPreviewFatura(null)}
+      />
     </div>
     </DndContext>
   );
