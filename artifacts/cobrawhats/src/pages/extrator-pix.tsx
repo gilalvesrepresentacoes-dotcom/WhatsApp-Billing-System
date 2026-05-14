@@ -97,6 +97,7 @@ function extrairVencimentoEParcela(texto: string) {
   let parcela: number | undefined;
   let parcelaTotal: number | undefined;
   let cedente: string | undefined;
+  let pagador: string | undefined;
 
   const vencPatterns = [
     /vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
@@ -117,10 +118,27 @@ function extrairVencimentoEParcela(texto: string) {
     if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
   }
 
+  // Cedente (emissor do boleto)
   const cedenteMatch = texto.match(/cedente[:\s]+([^\n\r]+)/i);
   if (cedenteMatch) cedente = cedenteMatch[1].trim().slice(0, 80);
 
-  return { vencimento, parcela, parcelaTotal, cedente };
+  // Pagador / Sacado (nome do cliente no boleto)
+  const pagadorPatterns = [
+    /pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
+    /sacado[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
+    /nome do pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
+    /benefici[áa]rio[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
+  ];
+  for (const pat of pagadorPatterns) {
+    const m = texto.match(pat);
+    if (m) {
+      // Remove CPF/CNPJ e números que possam estar colados
+      pagador = m[1].trim().replace(/\s*\d[\d.\-\/]+\s*$/, "").trim().slice(0, 80);
+      break;
+    }
+  }
+
+  return { vencimento, parcela, parcelaTotal, cedente, pagador };
 }
 
 // ── Tipo local da lista ────────────────────────────────────────────────────
@@ -165,10 +183,13 @@ export default function ExtratorPix() {
       const dadosPix = extrairDadosPix(qrCode);
       const dadosTexto = extrairVencimentoEParcela(texto);
 
+      // Prioridade: pagador do texto do boleto > nome do EMV (field 59 = cedente/recebedor)
+      const clienteNome = dadosTexto.pagador ?? dadosPix.nome;
+
       salvar.mutate({
         data: {
           pixCode: qrCode,
-          clienteNome: dadosPix.nome,
+          clienteNome,
           referente: dadosPix.referente ?? dadosTexto.cedente,
           valor: dadosPix.valor,
           vencimento: dadosTexto.vencimento,
