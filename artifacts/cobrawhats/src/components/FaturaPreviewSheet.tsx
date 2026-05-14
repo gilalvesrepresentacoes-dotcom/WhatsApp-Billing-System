@@ -94,24 +94,27 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                     <div
                       key={f.id}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg border px-3 py-2 text-xs",
+                        "grid grid-cols-[120px_1fr_auto] items-center gap-4 rounded-lg border px-4 py-2.5 text-xs",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
                           : "border-border bg-muted/20"
                       )}
                     >
-                      <div className="shrink-0 text-center w-10">
-                        <CalendarDays className="h-3 w-3 mx-auto text-muted-foreground mb-0.5" />
-                        <p className="font-medium leading-tight">{formatDate(f.vencimento)}</p>
+                      {/* Data */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <p className="font-medium tabular-nums">{formatDate(f.vencimento)}</p>
                       </div>
 
-                      <div className="flex-1 min-w-0">
+                      {/* Pedido + Descrição */}
+                      <div className="min-w-0">
                         {f.numeroPedido && (
                           <p className="text-[10px] text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
                         )}
                         <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
                       </div>
 
+                      {/* Valor + Status */}
                       <div className="shrink-0 text-right space-y-0.5">
                         <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
                         <StatusBadge status={f.status} />
@@ -175,7 +178,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
 export function FaturaPreviewSheet({ fatura, onClose }: Props) {
   return (
     <Dialog open={!!fatura} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-5xl w-full p-0 flex flex-col max-h-[90vh] overflow-hidden">
+      <DialogContent className="w-[92vw] max-w-6xl p-0 flex flex-col max-h-[90vh] overflow-hidden">
         {fatura && <FaturaPreviewContent fatura={fatura} />}
       </DialogContent>
     </Dialog>
