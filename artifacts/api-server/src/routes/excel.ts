@@ -318,8 +318,13 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
         const cnpj = str(row["CNPJ cliente"]);
         const nomeCliente = str(row["Nome cliente"] ?? row["Nome"]);
 
-        // Número do pedido — chave de identificação da fatura (opcional mas prioritário)
+        // Número do pedido e parcela — chaves de identificação da fatura (opcionais mas prioritárias)
         const numeroPedidoBusca = str(row["Número do pedido"] ?? row["Numero do pedido"]);
+
+        // Parcela atual: aceita "Parcela", "Parcela atual", "Nº parcela", "No parcela"
+        const parcelaBruta = row["Parcela"] ?? row["Parcela atual"] ?? row["Nº parcela"] ?? row["No parcela"] ?? row["Numero da parcela"] ?? row["Número da parcela"];
+        const parcelaAtualBusca = parcelaBruta != null && parcelaBruta !== "" ? parseInt(String(parcelaBruta), 10) : null;
+        const parcelaValida = parcelaAtualBusca != null && !isNaN(parcelaAtualBusca);
 
         // Vencimento e Valor: obrigatórios apenas quando Número do pedido não for fornecido
         const vencimentoRaw = row["Vencimento"] ?? row["vencimento"];
@@ -368,13 +373,24 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
         let fatura: typeof faturasTable.$inferSelect | undefined;
         let metodo = "";
 
+        // Helper: dado um conjunto de candidatas, aplica filtro de parcela se informada
+        const filtrarParcela = (candidatas: (typeof faturasTable.$inferSelect)[]) => {
+          if (!parcelaValida || candidatas.length <= 1) return candidatas;
+          const comParcela = candidatas.filter(f => f.parcelaAtual === parcelaAtualBusca);
+          return comParcela.length > 0 ? comParcela : candidatas;
+        };
+
         if (numeroPedidoBusca) {
           if (clienteId != null) {
             const res = await db
               .select()
               .from(faturasTable)
               .where(sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.numeroPedido} = ${numeroPedidoBusca}`);
-            if (res.length > 0) { fatura = res[0]; metodo = `pedido ${numeroPedidoBusca}`; }
+            if (res.length > 0) {
+              const filtrado = filtrarParcela(res);
+              fatura = filtrado[0];
+              metodo = `pedido ${numeroPedidoBusca}${parcelaValida ? `, parcela ${parcelaAtualBusca}` : ""}`;
+            }
           }
 
           // Se não achou pelo cliente, tenta busca global pelo número do pedido
@@ -383,16 +399,22 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
               .select()
               .from(faturasTable)
               .where(eq(faturasTable.numeroPedido, numeroPedidoBusca));
-            if (res.length === 1) { fatura = res[0]; metodo = `pedido ${numeroPedidoBusca} (global)`; }
-            else if (res.length > 1 && clienteId != null) {
-              // Mais de uma fatura com esse número — filtra pelo cliente
-              const match = res.find(f => f.clienteId === clienteId);
+            const filtrado = filtrarParcela(res);
+            if (filtrado.length === 1) {
+              fatura = filtrado[0];
+              metodo = `pedido ${numeroPedidoBusca} (global)${parcelaValida ? `, parcela ${parcelaAtualBusca}` : ""}`;
+            } else if (filtrado.length > 1 && clienteId != null) {
+              const match = filtrado.find(f => f.clienteId === clienteId);
               if (match) { fatura = match; metodo = `pedido ${numeroPedidoBusca}`; }
+            } else if (filtrado.length > 1 && res.length === 1) {
+              // sem filtro de parcela era único
+              fatura = res[0];
+              metodo = `pedido ${numeroPedidoBusca} (global)`;
             }
           }
         }
 
-        // Fallback: vencimento + valor
+        // Fallback: clienteId + vencimento + valor (± parcela)
         if (!fatura) {
           if (clienteId == null) {
             const label = nomeCliente ?? telefoneRaw ?? codigoExterno ?? `linha ${idx}`;
@@ -404,23 +426,30 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
             continue;
           }
 
-          const faturas = await db
+          const candidatas = await db
             .select()
             .from(faturasTable)
             .where(sql`${faturasTable.clienteId} = ${clienteId} AND ${faturasTable.vencimento} = ${vencimento}`);
 
-          fatura = valor != null
-            ? (faturas.find(f => Math.abs(parseFloat(f.valor) - valor) <= 0.05) ?? (faturas.length === 1 ? faturas[0] : undefined))
-            : (faturas.length === 1 ? faturas[0] : undefined);
+          // Filtra por valor (tolerância ±0,05)
+          let pool = valor != null
+            ? candidatas.filter(f => Math.abs(parseFloat(f.valor) - valor) <= 0.05)
+            : candidatas;
+          if (pool.length === 0 && candidatas.length === 1) pool = candidatas;
 
-          if (fatura) metodo = `venc. ${vencimento}`;
+          // Aplica filtro de parcela como desambiguação
+          const filtrado = filtrarParcela(pool);
+          fatura = filtrado[0];
+
+          if (fatura) metodo = `venc. ${vencimento}${parcelaValida ? `, parcela ${parcelaAtualBusca}` : ""}`;
         }
 
         if (!fatura) {
           const label = nomeCliente ?? `clienteId ${clienteId}`;
+          const parcelaInfo = parcelaValida ? `, parcela ${parcelaAtualBusca}` : "";
           const detalhe = numeroPedidoBusca
-            ? `pedido ${numeroPedidoBusca}, venc. ${vencimento ?? "—"}, valor ${valor ?? "—"}`
-            : `venc. ${vencimento}, valor ${valor}`;
+            ? `pedido ${numeroPedidoBusca}${parcelaInfo}, venc. ${vencimento ?? "—"}, valor ${valor ?? "—"}`
+            : `venc. ${vencimento}, valor ${valor}${parcelaInfo}`;
           naoencontradas.push(`Linha ${idx}: Fatura não encontrada — ${label}, ${detalhe}`);
           continue;
         }
@@ -470,6 +499,9 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
 
         // numeroPedidoBusca já foi lido acima — grava no payload se preenchido
         if (numeroPedidoBusca != null) updatePayload.numeroPedido = numeroPedidoBusca;
+
+        // Parcela — grava no payload se informada
+        if (parcelaValida) updatePayload.parcelaAtual = parcelaAtualBusca;
 
         const emissaoPedido = parseData(row["Emissão do pedido"] ?? row["Emissao do pedido"]);
         if (emissaoPedido != null) updatePayload.emissaoPedido = emissaoPedido;

@@ -450,6 +450,7 @@ function TabLiquidadas() {
       "CNPJ cliente": "12.345.678/0001-99",
       "Vencimento": "31/05/2025",
       "Valor R$": "1500,00",
+      "Parcela": "1",
       "Referente": "Fornecimento — Maio/2025",
       "Emissão": "01/05/2025",
       "Data pagamento": "05/06/2025",
@@ -486,6 +487,7 @@ function TabLiquidadas() {
           e registra o pagamento, alterando o status para <strong>Pago</strong>. A busca usa em ordem de prioridade:
           (1) <strong>Número do pedido</strong> — quando informado, dispensa Vencimento e Valor;
           (2) <strong>Vencimento + Valor R$</strong> + identificador do cliente.
+          O campo <strong>Parcela</strong> desambigua quando há múltiplas faturas com o mesmo vencimento ou pedido.
         </AlertDescription>
       </Alert>
 
@@ -635,6 +637,11 @@ function TabLiquidadas() {
                     <td className="px-4 py-2 font-mono text-xs">Número do pedido</td>
                     <td className="px-4 py-2 font-medium text-blue-600 dark:text-blue-400">Prioritário</td>
                     <td className="px-4 py-2 text-muted-foreground text-xs">PED-2024-001 — localiza a fatura diretamente; dispensa Vencimento e Valor</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-2 font-mono text-xs">Parcela</td>
+                    <td className="px-4 py-2 font-medium text-blue-600 dark:text-blue-400">Prioritário</td>
+                    <td className="px-4 py-2 text-muted-foreground text-xs">1, 2, 3… — desambigua quando o cliente tem múltiplas parcelas no mesmo vencimento</td>
                   </tr>
                   {[
                     ["Vencimento", "Sim*", "DD/MM/AAAA ou AAAA-MM-DD — obrigatório se sem Nº pedido"],
