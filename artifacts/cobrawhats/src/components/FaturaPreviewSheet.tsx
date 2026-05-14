@@ -37,10 +37,10 @@ const TIPO_LABEL: Record<string, string> = {
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "pago")
-    return <Badge className="bg-emerald-100 text-emerald-700 border-0 text-[10px] px-1.5 py-0">Pago</Badge>;
+    return <Badge className="bg-emerald-100 text-emerald-700 border-0 text-xs px-2 py-0.5">Pago</Badge>;
   if (status === "atrasado")
-    return <Badge className="bg-red-100 text-red-700 border-0 text-[10px] px-1.5 py-0">Vencido</Badge>;
-  return <Badge className="bg-amber-100 text-amber-700 border-0 text-[10px] px-1.5 py-0">A Vencer</Badge>;
+    return <Badge className="bg-red-100 text-red-700 border-0 text-xs px-2 py-0.5">Vencido</Badge>;
+  return <Badge className="bg-amber-100 text-amber-700 border-0 text-xs px-2 py-0.5">A Vencer</Badge>;
 }
 
 function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
@@ -95,21 +95,21 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
-        <DialogTitle className="text-base font-bold leading-tight">{fatura.clienteNome}</DialogTitle>
+      <DialogHeader className="px-6 pt-5 pb-4 border-b shrink-0">
+        <DialogTitle className="text-lg font-bold leading-tight">{fatura.clienteNome}</DialogTitle>
         <DialogDescription asChild>
-          <div className="flex flex-wrap items-center gap-3 mt-0.5">
+          <div className="flex flex-wrap items-center gap-3 mt-1">
             {fatura.clienteTelefone && (
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Phone className="h-3 w-3" />
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Phone className="h-3.5 w-3.5" />
                 {fatura.clienteTelefone}
               </span>
             )}
-            <span className="text-xs bg-orange-50 text-orange-700 border border-orange-200 rounded px-2 py-0.5">
+            <span className="text-sm bg-orange-50 text-orange-700 border border-orange-200 rounded px-2.5 py-0.5">
               Em aberto: <strong>{formatCurrency(totalPendente)}</strong>
             </span>
             {totalAtrasado > 0 && (
-              <span className="text-xs bg-red-50 text-red-700 border border-red-200 rounded px-2 py-0.5">
+              <span className="text-sm bg-red-50 text-red-700 border border-red-200 rounded px-2.5 py-0.5">
                 Vencido: <strong>{formatCurrency(totalAtrasado)}</strong>
               </span>
             )}
@@ -122,21 +122,21 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
 
         {/* Left — Vencimentos */}
         <div className="flex flex-col w-1/2 min-w-0">
-          <div className="px-5 pt-4 pb-2 shrink-0">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5" />
+          <div className="px-6 pt-4 pb-2 shrink-0">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <FileText className="h-4 w-4" />
               Vencimentos ({faturasDoCliente.length})
             </h3>
           </div>
-          <ScrollArea className="flex-1 min-h-0 px-5 pb-4">
+          <ScrollArea className="flex-1 min-h-0 px-6 pb-4">
             {loadingFaturas ? (
               <div className="space-y-2">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
               </div>
             ) : faturasDoCliente.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">Nenhuma fatura encontrada.</p>
+              <p className="text-sm text-muted-foreground italic">Nenhuma fatura encontrada.</p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {faturasDoCliente.map((f) => {
                   const isAtual = f.id === fatura.id;
                   const isPago = f.status === "pago";
@@ -144,28 +144,28 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                     <div
                       key={f.id}
                       className={cn(
-                        "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border px-3 py-2 text-xs",
+                        "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border px-3 py-2.5 text-sm",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
                           : "border-border bg-muted/20"
                       )}
                     >
                       {/* Data */}
-                      <div className="flex items-center gap-1.5 shrink-0 min-w-[90px]">
-                        <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <div className="flex items-center gap-1.5 shrink-0 min-w-[100px]">
+                        <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
                         <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
                       </div>
 
                       {/* Pedido + Descrição */}
                       <div className="min-w-0">
                         {f.numeroPedido && (
-                          <p className="text-[10px] text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
+                          <p className="text-xs text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
                         )}
                         <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
                       </div>
 
                       {/* Valor + Status */}
-                      <div className="shrink-0 text-right space-y-0.5">
+                      <div className="shrink-0 text-right space-y-1">
                         <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
                         <StatusBadge status={f.status} />
                       </div>
@@ -176,15 +176,15 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 px-3 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
+                            className="h-9 px-3 gap-1.5 text-sm text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
                             onClick={() => setComposerFatura(f)}
                             title="Compor mensagem para esta fatura"
                           >
-                            <MessageCircle className="h-3.5 w-3.5" />
+                            <MessageCircle className="h-4 w-4" />
                             Mensagem
                           </Button>
                         ) : (
-                          <div className="w-[88px]" />
+                          <div className="w-[100px]" />
                         )}
                       </div>
                     </div>
@@ -197,41 +197,41 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
 
         {/* Right — Histórico de mensagens */}
         <div className="flex flex-col w-1/2 min-w-0">
-          <div className="px-5 pt-4 pb-2 shrink-0">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-              <MessageCircle className="h-3.5 w-3.5" />
+          <div className="px-6 pt-4 pb-2 shrink-0">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <MessageCircle className="h-4 w-4" />
               Histórico de Mensagens ({historicoDoCliente.length})
             </h3>
           </div>
-          <ScrollArea className="flex-1 min-h-0 px-5 pb-4">
+          <ScrollArea className="flex-1 min-h-0 px-6 pb-4">
             {loadingEnvios ? (
               <div className="space-y-2">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
               </div>
             ) : historicoDoCliente.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">Nenhuma mensagem enviada.</p>
+              <p className="text-sm text-muted-foreground italic">Nenhuma mensagem enviada.</p>
             ) : (
               <div className="relative pl-5">
                 <div className="absolute left-2 top-1 bottom-1 w-px bg-border" />
                 <div className="space-y-3">
                   {historicoDoCliente.map((h) => (
                     <div key={h.id} className="relative">
-                      <div className="absolute -left-3 top-2 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" />
-                      <div className="bg-muted/30 border rounded-lg px-3 py-2.5 text-xs space-y-1.5">
+                      <div className="absolute -left-3 top-3 h-2.5 w-2.5 rounded-full bg-primary/60 ring-2 ring-background" />
+                      <div className="bg-muted/30 border rounded-lg px-4 py-3 space-y-2">
                         {/* Cabeçalho da mensagem */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-semibold text-foreground">
+                            <span className="text-sm font-semibold text-foreground">
                               {TIPO_LABEL[h.tipoMensagem] ?? h.tipoMensagem}
                             </span>
                             {h.status === "simulado" && (
-                              <Badge className="bg-slate-100 text-slate-500 border-0 text-[10px] px-1.5 py-0 shrink-0">Simulado</Badge>
+                              <Badge className="bg-slate-100 text-slate-500 border-0 text-xs px-2 py-0.5 shrink-0">Simulado</Badge>
                             )}
                             {h.status === "enviado" && (
-                              <Badge className="bg-emerald-100 text-emerald-700 border-0 text-[10px] px-1.5 py-0 shrink-0">Enviado</Badge>
+                              <Badge className="bg-emerald-100 text-emerald-700 border-0 text-xs px-2 py-0.5 shrink-0">Enviado</Badge>
                             )}
                           </div>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 mt-0.5">
+                          <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0 mt-0.5">
                             {new Date(h.criadoEm).toLocaleString("pt-BR", {
                               day: "2-digit",
                               month: "2-digit",
@@ -244,30 +244,30 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
 
                         {/* Texto da mensagem */}
                         {h.mensagem && (
-                          <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">{h.mensagem}</p>
+                          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">{h.mensagem}</p>
                         )}
 
                         {/* Ações */}
-                        <div className="flex items-center gap-1 pt-0.5 border-t border-border/60">
+                        <div className="flex items-center gap-1.5 pt-1 border-t border-border/60">
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-6 px-2 gap-1 text-[10px] text-muted-foreground hover:text-foreground"
+                            className="h-7 px-2.5 gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                             onClick={() => handleCopiar(h.mensagem ?? "")}
                             title="Copiar mensagem"
                           >
-                            <Copy className="h-3 w-3" />
+                            <Copy className="h-3.5 w-3.5" />
                             Copiar
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-6 px-2 gap-1 text-[10px] text-green-700 hover:text-green-800 hover:bg-green-50"
+                            className="h-7 px-2.5 gap-1.5 text-sm text-green-700 hover:text-green-800 hover:bg-green-50"
                             onClick={() => handleReenviar(h)}
                             disabled={reenviadoId === h.id || createEnvio.isPending}
                             title="Gerar novo registro de envio"
                           >
-                            <Send className="h-3 w-3" />
+                            <Send className="h-3.5 w-3.5" />
                             {reenviadoId === h.id ? "Salvando..." : "Reenviar"}
                           </Button>
                         </div>
