@@ -255,26 +255,26 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                         )}
 
                         {/* Ações */}
-                        <div className="flex items-center gap-1.5 pt-1 border-t border-border/60">
+                        <div className="flex items-center justify-start gap-2 pt-1 border-t border-border/60">
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
-                            className="h-7 px-2.5 gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                            className="h-9 px-3 gap-1.5 text-sm text-muted-foreground border-border hover:text-foreground hover:bg-muted shadow-sm"
                             onClick={() => handleCopiar(h.mensagem ?? "")}
                             title="Copiar mensagem"
                           >
-                            <Copy className="h-3.5 w-3.5" />
+                            <Copy className="h-4 w-4" />
                             Copiar
                           </Button>
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
-                            className="h-7 px-2.5 gap-1.5 text-sm text-green-700 hover:text-green-800 hover:bg-green-50"
+                            className="h-9 px-3 gap-1.5 text-sm text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
                             onClick={() => handleReenviar(h)}
                             disabled={reenviadoId === h.id || createEnvio.isPending}
                             title="Gerar novo registro de envio"
                           >
-                            <Send className="h-3.5 w-3.5" />
+                            <Send className="h-4 w-4" />
                             {reenviadoId === h.id ? "Salvando..." : "Reenviar"}
                           </Button>
                         </div>
