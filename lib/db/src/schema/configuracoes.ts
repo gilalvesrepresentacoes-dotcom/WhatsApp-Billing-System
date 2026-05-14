@@ -21,6 +21,13 @@ export const configuracoesTable = pgTable("configuracoes", {
   backupAtivo: boolean("backup_ativo").notNull().default(true),
   backupHorario: text("backup_horario").notNull().default("06:00"),
   backupRetencaoDias: integer("backup_retencao_dias").notNull().default(30),
+  critPreventivaDe: integer("crit_preventiva_de").notNull().default(3),
+  critPreventivaAte: integer("crit_preventiva_ate").notNull().default(5),
+  critAtrasoCurtoDe: integer("crit_atraso_curto_de").notNull().default(1),
+  critAtrasoCurtoAte: integer("crit_atraso_curto_ate").notNull().default(2),
+  critNegociacaoDe: integer("crit_negociacao_de").notNull().default(5),
+  critNegociacaoAte: integer("crit_negociacao_ate").notNull().default(7),
+  critFormalMinimo: integer("crit_formal_minimo").notNull().default(15),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

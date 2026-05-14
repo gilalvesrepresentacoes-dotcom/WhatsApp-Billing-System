@@ -60,15 +60,34 @@ export function formatDataPtBR(data: string): string {
   return d.toLocaleDateString("pt-BR");
 }
 
+export interface CriteriosCobranca {
+  critPreventivaDe?: number | null;
+  critPreventivaAte?: number | null;
+  critAtrasoCurtoDe?: number | null;
+  critAtrasoCurtoAte?: number | null;
+  critNegociacaoDe?: number | null;
+  critNegociacaoAte?: number | null;
+  critFormalMinimo?: number | null;
+}
+
 export function determinaTipoMensagem(
   diasAtraso: number,
-  diasParaVencer: number | null
+  diasParaVencer: number | null,
+  crit?: CriteriosCobranca
 ): TipoMensagem | null {
-  if (diasParaVencer !== null && diasParaVencer >= 3 && diasParaVencer <= 5) return "preventiva";
+  const prevDe  = crit?.critPreventivaDe  ?? 3;
+  const prevAte = crit?.critPreventivaAte ?? 5;
+  const acDe    = crit?.critAtrasoCurtoDe ?? 1;
+  const acAte   = crit?.critAtrasoCurtoAte ?? 2;
+  const negDe   = crit?.critNegociacaoDe  ?? 5;
+  const negAte  = crit?.critNegociacaoAte ?? 7;
+  const formMin = crit?.critFormalMinimo  ?? 15;
+
+  if (diasParaVencer !== null && diasParaVencer >= prevDe && diasParaVencer <= prevAte) return "preventiva";
   if (diasParaVencer === 0) return "dia_vencimento";
-  if (diasAtraso >= 1 && diasAtraso <= 2) return "atraso_curto";
-  if (diasAtraso >= 5 && diasAtraso <= 7) return "negociacao";
-  if (diasAtraso >= 15) return "formal";
+  if (diasAtraso >= acDe && diasAtraso <= acAte) return "atraso_curto";
+  if (diasAtraso >= negDe && diasAtraso <= negAte) return "negociacao";
+  if (diasAtraso >= formMin) return "formal";
   return null;
 }
 

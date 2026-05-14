@@ -24,4 +24,11 @@ export interface ConfiguracoesUpdate {
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
+  critPreventivaDe?: number;
+  critPreventivaAte?: number;
+  critAtrasoCurtoDe?: number;
+  critAtrasoCurtoAte?: number;
+  critNegociacaoDe?: number;
+  critNegociacaoAte?: number;
+  critFormalMinimo?: number;
 }

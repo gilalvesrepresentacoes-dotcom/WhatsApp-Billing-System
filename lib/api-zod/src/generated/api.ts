@@ -835,6 +835,34 @@ export const GetConfiguracoesResponse = zod.object({
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
+  critPreventivaDe: zod
+    .number()
+    .optional()
+    .describe("Preventiva: min dias antes do vencimento"),
+  critPreventivaAte: zod
+    .number()
+    .optional()
+    .describe("Preventiva: max dias antes do vencimento"),
+  critAtrasoCurtoDe: zod
+    .number()
+    .optional()
+    .describe("Atraso Curto: min dias em atraso"),
+  critAtrasoCurtoAte: zod
+    .number()
+    .optional()
+    .describe("Atraso Curto: max dias em atraso"),
+  critNegociacaoDe: zod
+    .number()
+    .optional()
+    .describe("Negociação: min dias em atraso"),
+  critNegociacaoAte: zod
+    .number()
+    .optional()
+    .describe("Negociação: max dias em atraso"),
+  critFormalMinimo: zod
+    .number()
+    .optional()
+    .describe("Formal: min dias em atraso"),
   updatedAt: zod.string().optional(),
 });
 
@@ -859,6 +887,13 @@ export const UpdateConfiguracoesBody = zod.object({
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
+  critPreventivaDe: zod.number().optional(),
+  critPreventivaAte: zod.number().optional(),
+  critAtrasoCurtoDe: zod.number().optional(),
+  critAtrasoCurtoAte: zod.number().optional(),
+  critNegociacaoDe: zod.number().optional(),
+  critNegociacaoAte: zod.number().optional(),
+  critFormalMinimo: zod.number().optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -915,6 +950,34 @@ export const UpdateConfiguracoesResponse = zod.object({
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
+  critPreventivaDe: zod
+    .number()
+    .optional()
+    .describe("Preventiva: min dias antes do vencimento"),
+  critPreventivaAte: zod
+    .number()
+    .optional()
+    .describe("Preventiva: max dias antes do vencimento"),
+  critAtrasoCurtoDe: zod
+    .number()
+    .optional()
+    .describe("Atraso Curto: min dias em atraso"),
+  critAtrasoCurtoAte: zod
+    .number()
+    .optional()
+    .describe("Atraso Curto: max dias em atraso"),
+  critNegociacaoDe: zod
+    .number()
+    .optional()
+    .describe("Negociação: min dias em atraso"),
+  critNegociacaoAte: zod
+    .number()
+    .optional()
+    .describe("Negociação: max dias em atraso"),
+  critFormalMinimo: zod
+    .number()
+    .optional()
+    .describe("Formal: min dias em atraso"),
   updatedAt: zod.string().optional(),
 });
 

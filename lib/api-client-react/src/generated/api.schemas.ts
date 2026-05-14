@@ -355,6 +355,20 @@ export interface Configuracoes {
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
+  /** Preventiva: min dias antes do vencimento */
+  critPreventivaDe?: number;
+  /** Preventiva: max dias antes do vencimento */
+  critPreventivaAte?: number;
+  /** Atraso Curto: min dias em atraso */
+  critAtrasoCurtoDe?: number;
+  /** Atraso Curto: max dias em atraso */
+  critAtrasoCurtoAte?: number;
+  /** Negociação: min dias em atraso */
+  critNegociacaoDe?: number;
+  /** Negociação: max dias em atraso */
+  critNegociacaoAte?: number;
+  /** Formal: min dias em atraso */
+  critFormalMinimo?: number;
   updatedAt?: string;
 }
 
@@ -376,6 +390,13 @@ export interface ConfiguracoesUpdate {
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
+  critPreventivaDe?: number;
+  critPreventivaAte?: number;
+  critAtrasoCurtoDe?: number;
+  critAtrasoCurtoAte?: number;
+  critNegociacaoDe?: number;
+  critNegociacaoAte?: number;
+  critFormalMinimo?: number;
 }
 
 export interface ReceitaMensalItem {

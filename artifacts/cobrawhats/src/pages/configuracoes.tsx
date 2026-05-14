@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -223,6 +223,13 @@ const configSchema = z.object({
   backupAtivo: z.boolean(),
   backupHorario: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   backupRetencaoDias: z.coerce.number().int().min(1).max(365),
+  critPreventivaDe: z.coerce.number().int().min(0).max(60),
+  critPreventivaAte: z.coerce.number().int().min(0).max(60),
+  critAtrasoCurtoDe: z.coerce.number().int().min(1).max(60),
+  critAtrasoCurtoAte: z.coerce.number().int().min(1).max(60),
+  critNegociacaoDe: z.coerce.number().int().min(1).max(365),
+  critNegociacaoAte: z.coerce.number().int().min(1).max(365),
+  critFormalMinimo: z.coerce.number().int().min(1).max(365),
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
@@ -366,6 +373,13 @@ export default function Configuracoes() {
       backupAtivo: true,
       backupHorario: "06:00",
       backupRetencaoDias: 30,
+      critPreventivaDe: 3,
+      critPreventivaAte: 5,
+      critAtrasoCurtoDe: 1,
+      critAtrasoCurtoAte: 2,
+      critNegociacaoDe: 5,
+      critNegociacaoAte: 7,
+      critFormalMinimo: 15,
     },
   });
 
@@ -390,6 +404,13 @@ export default function Configuracoes() {
         backupAtivo: config.backupAtivo ?? true,
         backupHorario: config.backupHorario ?? "06:00",
         backupRetencaoDias: config.backupRetencaoDias ?? 30,
+        critPreventivaDe: config.critPreventivaDe ?? 3,
+        critPreventivaAte: config.critPreventivaAte ?? 5,
+        critAtrasoCurtoDe: config.critAtrasoCurtoDe ?? 1,
+        critAtrasoCurtoAte: config.critAtrasoCurtoAte ?? 2,
+        critNegociacaoDe: config.critNegociacaoDe ?? 5,
+        critNegociacaoAte: config.critNegociacaoAte ?? 7,
+        critFormalMinimo: config.critFormalMinimo ?? 15,
       });
     }
   }, [config, form]);
@@ -684,6 +705,142 @@ export default function Configuracoes() {
               <Button type="submit" disabled={updateConfig.isPending} className="ml-auto" data-testid="button-salvar-config">
                 <Save className="mr-2 h-4 w-4" />
                 {updateConfig.isPending ? "Salvando..." : "Salvar Configurações"}
+              </Button>
+            </CardFooter>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-amber-500" />
+                Critérios de Cobrança Ativa
+              </CardTitle>
+              <CardDescription>
+                Define em quais janelas de dias cada tipo de mensagem é sugerido automaticamente na tela de Cobrança Ativa.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {/* Preventiva */}
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="font-semibold text-sm text-emerald-800">Preventiva</span>
+                  <span className="text-xs text-emerald-600 ml-1">— dias <em>antes</em> do vencimento</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critPreventivaDe" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-emerald-700">De (dias antes)</FormLabel>
+                        <FormControl><Input type="number" min={0} max={60} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-emerald-400 mt-5 shrink-0" />
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critPreventivaAte" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-emerald-700">Até (dias antes)</FormLabel>
+                        <FormControl><Input type="number" min={0} max={60} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Dia do Vencimento — fixo */}
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                  <span className="font-semibold text-sm text-amber-800">Dia do Vencimento</span>
+                  <span className="text-xs text-amber-600 ml-1">— sempre no dia em que a fatura vence (fixo, não configurável)</span>
+                </div>
+              </div>
+
+              {/* Atraso Curto */}
+              <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
+                  <span className="font-semibold text-sm text-orange-800">Atraso Curto</span>
+                  <span className="text-xs text-orange-600 ml-1">— dias em atraso</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critAtrasoCurtoDe" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-orange-700">De (dias em atraso)</FormLabel>
+                        <FormControl><Input type="number" min={1} max={60} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-orange-400 mt-5 shrink-0" />
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critAtrasoCurtoAte" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-orange-700">Até (dias em atraso)</FormLabel>
+                        <FormControl><Input type="number" min={1} max={60} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Negociação */}
+              <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
+                  <span className="font-semibold text-sm text-purple-800">Negociação</span>
+                  <span className="text-xs text-purple-600 ml-1">— dias em atraso</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critNegociacaoDe" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-purple-700">De (dias em atraso)</FormLabel>
+                        <FormControl><Input type="number" min={1} max={365} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-purple-400 mt-5 shrink-0" />
+                  <div className="flex-1">
+                    <FormField control={form.control} name="critNegociacaoAte" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs text-purple-700">Até (dias em atraso)</FormLabel>
+                        <FormControl><Input type="number" min={1} max={365} className="h-8 text-sm" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Formal */}
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-600" />
+                  <span className="font-semibold text-sm text-red-800">Formal</span>
+                  <span className="text-xs text-red-600 ml-1">— a partir de X dias em atraso</span>
+                </div>
+                <div className="max-w-[180px]">
+                  <FormField control={form.control} name="critFormalMinimo" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs text-red-700">Mínimo (dias em atraso)</FormLabel>
+                      <FormControl><Input type="number" min={1} max={365} className="h-8 text-sm" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter className="border-t bg-muted/50 px-6 py-4">
+              <Button type="submit" disabled={updateConfig.isPending} className="ml-auto">
+                <Save className="mr-2 h-4 w-4" />
+                {updateConfig.isPending ? "Salvando..." : "Salvar Critérios"}
               </Button>
             </CardFooter>
           </Card>

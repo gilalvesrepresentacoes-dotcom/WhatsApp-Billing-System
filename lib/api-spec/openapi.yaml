@@ -1303,6 +1303,27 @@ components:
           type: string
         backupRetencaoDias:
           type: integer
+        critPreventivaDe:
+          type: integer
+          description: "Preventiva: min dias antes do vencimento"
+        critPreventivaAte:
+          type: integer
+          description: "Preventiva: max dias antes do vencimento"
+        critAtrasoCurtoDe:
+          type: integer
+          description: "Atraso Curto: min dias em atraso"
+        critAtrasoCurtoAte:
+          type: integer
+          description: "Atraso Curto: max dias em atraso"
+        critNegociacaoDe:
+          type: integer
+          description: "Negociação: min dias em atraso"
+        critNegociacaoAte:
+          type: integer
+          description: "Negociação: max dias em atraso"
+        critFormalMinimo:
+          type: integer
+          description: "Formal: min dias em atraso"
         updatedAt:
           type: string
 
@@ -1342,6 +1363,20 @@ components:
         backupHorario:
           type: string
         backupRetencaoDias:
+          type: integer
+        critPreventivaDe:
+          type: integer
+        critPreventivaAte:
+          type: integer
+        critAtrasoCurtoDe:
+          type: integer
+        critAtrasoCurtoAte:
+          type: integer
+        critNegociacaoDe:
+          type: integer
+        critNegociacaoAte:
+          type: integer
+        critFormalMinimo:
           type: integer
 
     ReceitaMensalItem:

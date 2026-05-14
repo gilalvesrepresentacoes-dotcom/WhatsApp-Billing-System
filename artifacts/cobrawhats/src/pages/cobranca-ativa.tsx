@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useListFaturas, useGetConfiguracoes, type Fatura } from "@workspace/api-client-react";
-import { type TipoMensagem, determinaTipoMensagem } from "@/lib/mensagens";
+import { type TipoMensagem, determinaTipoMensagem, type CriteriosCobranca } from "@/lib/mensagens";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -85,8 +85,8 @@ interface FaturaComSugestao {
   diasInfo: string;
 }
 
-function sugerirTipo(f: Fatura): TipoMensagem | null {
-  const tipo = determinaTipoMensagem(f.diasAtraso, f.diasParaVencer ?? null);
+function sugerirTipo(f: Fatura, crit?: CriteriosCobranca): TipoMensagem | null {
+  const tipo = determinaTipoMensagem(f.diasAtraso, f.diasParaVencer ?? null, crit);
   if (!tipo || !TIPOS_ATIVOS.includes(tipo as TipoMensagem)) return null;
   return tipo as TipoMensagem;
 }
@@ -107,12 +107,22 @@ export default function CobrancaAtiva() {
   const [filtroTipo, setFiltroTipo] = useState<TipoMensagem | "todos">("todos");
   const [composerFatura, setComposerFatura] = useState<FaturaComSugestao | null>(null);
 
+  const crit: CriteriosCobranca | undefined = config ? {
+    critPreventivaDe:  config.critPreventivaDe,
+    critPreventivaAte: config.critPreventivaAte,
+    critAtrasoCurtoDe: config.critAtrasoCurtoDe,
+    critAtrasoCurtoAte:config.critAtrasoCurtoAte,
+    critNegociacaoDe:  config.critNegociacaoDe,
+    critNegociacaoAte: config.critNegociacaoAte,
+    critFormalMinimo:  config.critFormalMinimo,
+  } : undefined;
+
   const sugestoes = useMemo((): FaturaComSugestao[] => {
     if (!faturas) return [];
     const lista: FaturaComSugestao[] = [];
     for (const f of faturas) {
       if (f.status === "pago") continue;
-      const tipo = sugerirTipo(f);
+      const tipo = sugerirTipo(f, crit);
       if (!tipo) continue;
       lista.push({ fatura: f, tipo, diasInfo: diasInfo(f, tipo) });
     }
