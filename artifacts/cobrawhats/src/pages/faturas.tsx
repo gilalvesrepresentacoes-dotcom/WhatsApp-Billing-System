@@ -259,13 +259,19 @@ const COL_DEFS: Record<string, {
   },
   parcela: {
     label: "Parcela",
-    renderContent: (f) => (
-      <span className="whitespace-nowrap tabular-nums">
-        {f.parcelaAtual != null && f.parcelaTotal != null
+    renderContent: (f) => {
+      const fromFields =
+        f.parcelaAtual != null && f.parcelaTotal != null
           ? `${f.parcelaAtual}/${f.parcelaTotal}`
-          : "—"}
-      </span>
-    ),
+          : null;
+      const fromDesc = fromFields
+        ? null
+        : (f.descricao ?? "").match(/\b(\d+\/\d+)\b/)?.[1] ?? null;
+      const label = fromFields ?? fromDesc ?? "—";
+      return (
+        <span className="whitespace-nowrap tabular-nums">{label}</span>
+      );
+    },
   },
   caixaConta: {
     label: "Caixa/Conta",
