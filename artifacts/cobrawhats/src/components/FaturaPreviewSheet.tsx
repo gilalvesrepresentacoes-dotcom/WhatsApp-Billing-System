@@ -255,7 +255,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                         )}
 
                         {/* Ações */}
-                        <div className="flex items-center justify-start gap-2 pt-1 border-t border-border/60">
+                        <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/60">
                           <Button
                             variant="outline"
                             size="sm"
