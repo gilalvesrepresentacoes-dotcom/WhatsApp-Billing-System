@@ -1,11 +1,24 @@
-import { useListFaturas, useListEnvios, type Fatura } from "@workspace/api-client-react";
+import { useState } from "react";
+import {
+  useListFaturas,
+  useListEnvios,
+  useCreateEnvio,
+  useGetConfiguracoes,
+  getListEnviosQueryKey,
+  type Fatura,
+  type Envio,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Phone, FileText, MessageCircle, CalendarDays } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send } from "lucide-react";
+import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 
 interface Props {
   fatura: Fatura | null;
@@ -31,15 +44,53 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: config } = useGetConfiguracoes();
   const { data: todasFaturas, isLoading: loadingFaturas } = useListFaturas({ clienteId: fatura.clienteId });
   const { data: envios, isLoading: loadingEnvios } = useListEnvios({ search: fatura.clienteNome });
+  const createEnvio = useCreateEnvio();
+
+  const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
+  const [reenviadoId, setReenviadoId] = useState<number | null>(null);
 
   const faturasDoCliente = (todasFaturas ?? []).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const totalPendente = faturasDoCliente.filter((f) => f.status !== "pago").reduce((s, f) => s + f.valor, 0);
   const totalAtrasado = faturasDoCliente.filter((f) => f.status === "atrasado").reduce((s, f) => s + f.valor, 0);
-  const historicoDoCliente = (envios ?? []).filter(
-    (e) => e.clienteNome.toLowerCase() === fatura.clienteNome.toLowerCase()
-  ).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const historicoDoCliente = (envios ?? [])
+    .filter((e) => e.clienteNome.toLowerCase() === fatura.clienteNome.toLowerCase())
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+
+  async function handleCopiar(mensagem: string) {
+    try {
+      await navigator.clipboard.writeText(mensagem);
+      toast({ title: "Mensagem copiada!" });
+    } catch {
+      toast({ title: "Erro ao copiar", variant: "destructive" });
+    }
+  }
+
+  async function handleReenviar(envio: Envio) {
+    setReenviadoId(envio.id);
+    try {
+      await createEnvio.mutateAsync({
+        data: {
+          faturaId: envio.faturaId,
+          clienteNome: envio.clienteNome,
+          telefone: envio.telefone,
+          tipoMensagem: envio.tipoMensagem,
+          mensagem: envio.mensagem ?? "",
+          status: "simulado",
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+      toast({ title: "Reenviado!", description: "Novo registro gerado no histórico." });
+    } catch {
+      toast({ title: "Erro ao reenviar", variant: "destructive" });
+    } finally {
+      setReenviadoId(null);
+    }
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -88,6 +139,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
               <div className="space-y-1.5">
                 {faturasDoCliente.map((f) => {
                   const isAtual = f.id === fatura.id;
+                  const isPago = f.status === "pago";
                   return (
                     <div
                       key={f.id}
@@ -112,10 +164,24 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                         <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
                       </div>
 
-                      {/* Valor + Status */}
+                      {/* Valor + Status + Botão */}
                       <div className="shrink-0 text-right space-y-0.5">
                         <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
-                        <StatusBadge status={f.status} />
+                        <div className="flex items-center justify-end gap-1">
+                          <StatusBadge status={f.status} />
+                          {!isPago && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-5 px-1.5 gap-1 text-[10px] text-green-700 hover:text-green-800 hover:bg-green-50"
+                              onClick={() => setComposerFatura(f)}
+                              title="Compor mensagem para esta fatura"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              Mensagem
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -148,6 +214,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                     <div key={h.id} className="relative">
                       <div className="absolute -left-3 top-2 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" />
                       <div className="bg-muted/30 border rounded-lg px-3 py-2.5 text-xs space-y-1.5">
+                        {/* Cabeçalho da mensagem */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="font-semibold text-foreground">
@@ -170,9 +237,36 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                             })}
                           </span>
                         </div>
+
+                        {/* Texto da mensagem */}
                         {h.mensagem && (
                           <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">{h.mensagem}</p>
                         )}
+
+                        {/* Ações */}
+                        <div className="flex items-center gap-1 pt-0.5 border-t border-border/60">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-2 gap-1 text-[10px] text-muted-foreground hover:text-foreground"
+                            onClick={() => handleCopiar(h.mensagem ?? "")}
+                            title="Copiar mensagem"
+                          >
+                            <Copy className="h-3 w-3" />
+                            Copiar
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-2 gap-1 text-[10px] text-green-700 hover:text-green-800 hover:bg-green-50"
+                            onClick={() => handleReenviar(h)}
+                            disabled={reenviadoId === h.id || createEnvio.isPending}
+                            title="Gerar novo registro de envio"
+                          >
+                            <Send className="h-3 w-3" />
+                            {reenviadoId === h.id ? "Salvando..." : "Reenviar"}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -183,6 +277,16 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
         </div>
 
       </div>
+
+      {/* Composer de mensagem */}
+      {composerFatura && (
+        <FaturaComposerDialog
+          open={true}
+          onOpenChange={(open) => { if (!open) setComposerFatura(null); }}
+          fatura={composerFatura}
+          nomeEmpresa={config?.nomeEmpresa}
+        />
+      )}
     </div>
   );
 }
