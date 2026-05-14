@@ -172,7 +172,7 @@ export default function ExcelImport() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-3xl mx-auto overflow-y-auto flex-1 min-h-0">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Importar Dados</h2>
+        <h2 className="text-3xl font-bold tracking-tight">Importar Contas a Receber</h2>
         <p className="text-muted-foreground">Importe clientes e faturas em lote usando planilhas Excel.</p>
       </div>
 
