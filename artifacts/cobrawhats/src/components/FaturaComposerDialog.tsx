@@ -57,23 +57,23 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
 };
 
 const TIPO_COLORS: Record<TipoMensagem, string> = {
-  condicao_pagamento: "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  aviso_vencimento:  "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  preventiva:        "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  dia_vencimento:    "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  atraso_curto:      "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  negociacao:        "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
-  formal:            "border-green-200 bg-white text-green-700 hover:bg-green-50 hover:text-green-800 hover:border-green-300",
+  condicao_pagamento: "border-emerald-200 bg-white text-emerald-500 hover:bg-emerald-50 hover:border-emerald-300",
+  aviso_vencimento:   "border-emerald-300 bg-white text-emerald-600 hover:bg-emerald-50 hover:border-emerald-400",
+  preventiva:         "border-green-300   bg-white text-green-600   hover:bg-green-50   hover:border-green-400",
+  dia_vencimento:     "border-green-400   bg-white text-green-700   hover:bg-green-50   hover:border-green-500",
+  atraso_curto:       "border-green-500   bg-white text-green-700   hover:bg-green-100  hover:border-green-600",
+  negociacao:         "border-green-600   bg-white text-green-800   hover:bg-green-100  hover:border-green-700",
+  formal:             "border-green-700   bg-white text-green-900   hover:bg-green-100  hover:border-green-800",
 };
 
 const TIPO_SELECTED: Record<TipoMensagem, string> = {
-  condicao_pagamento: "bg-green-700 border-green-700 text-white",
-  aviso_vencimento:   "bg-green-700 border-green-700 text-white",
-  preventiva:         "bg-green-700 border-green-700 text-white",
-  dia_vencimento:     "bg-green-700 border-green-700 text-white",
-  atraso_curto:       "bg-green-700 border-green-700 text-white",
-  negociacao:         "bg-green-700 border-green-700 text-white",
-  formal:             "bg-green-700 border-green-700 text-white",
+  condicao_pagamento: "bg-emerald-500 border-emerald-500 text-white",
+  aviso_vencimento:   "bg-emerald-600 border-emerald-600 text-white",
+  preventiva:         "bg-green-600   border-green-600   text-white",
+  dia_vencimento:     "bg-green-700   border-green-700   text-white",
+  atraso_curto:       "bg-green-700   border-green-700   text-white",
+  negociacao:         "bg-green-800   border-green-800   text-white",
+  formal:             "bg-green-900   border-green-900   text-white",
 };
 
 function gerarPorTipoFallback(
