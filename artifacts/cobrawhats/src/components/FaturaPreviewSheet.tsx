@@ -175,7 +175,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
 export function FaturaPreviewSheet({ fatura, onClose }: Props) {
   return (
     <Dialog open={!!fatura} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-3xl w-full p-0 flex flex-col max-h-[90vh] overflow-hidden">
+      <DialogContent className="max-w-5xl w-full p-0 flex flex-col max-h-[90vh] overflow-hidden">
         {fatura && <FaturaPreviewContent fatura={fatura} />}
       </DialogContent>
     </Dialog>
