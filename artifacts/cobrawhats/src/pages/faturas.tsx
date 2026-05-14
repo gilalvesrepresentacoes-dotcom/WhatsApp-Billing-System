@@ -266,7 +266,7 @@ const COL_DEFS: Record<string, {
           : null;
       const fromDesc = fromFields
         ? null
-        : (f.descricao ?? "").match(/\b(\d+\/\d+)\b/)?.[1] ?? null;
+        : (f.descricao ?? "").match(/[Pp]arcela\s+(\d+\/\d+)/)?.[1] ?? null;
       const label = fromFields ?? fromDesc ?? "—";
       return (
         <span className="whitespace-nowrap tabular-nums">{label}</span>
