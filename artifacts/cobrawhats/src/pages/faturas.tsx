@@ -548,13 +548,13 @@ export default function Faturas() {
   const clearDateFilter = () => { setDataInicio(""); setDataFim(""); };
 
   const totals = useMemo(() => {
-    const list = displayFaturas ?? [];
+    const list = filteredFaturas;
     const total = list.reduce((s, f) => s + f.valor, 0);
     const pendente = list.filter((f) => f.status === "pendente").reduce((s, f) => s + f.valor, 0);
     const atrasado = list.filter((f) => f.status === "atrasado").reduce((s, f) => s + f.valor, 0);
     const pago = list.filter((f) => f.status === "pago").reduce((s, f) => s + f.valor, 0);
     return { count: list.length, total, pendente, atrasado, pago };
-  }, [displayFaturas]);
+  }, [filteredFaturas]);
 
   function handleExportExcel() {
     if (!displayFaturas || displayFaturas.length === 0) return;
