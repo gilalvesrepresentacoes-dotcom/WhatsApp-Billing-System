@@ -47,6 +47,30 @@ import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { usePageState } from "@/contexts/page-state";
 
+// ── Máscara CPF / CNPJ ────────────────────────────────────────────────────────
+
+function aplicarMascaraCnpjCpf(valor: string): string {
+  const d = valor.replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 11) {
+    return d
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  }
+  return d
+    .replace(/(\d{2})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1/$2")
+    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+}
+
+function formatarCnpjCpf(valor: string | null | undefined): string {
+  if (!valor) return "—";
+  const d = valor.replace(/\D/g, "");
+  if (d.length === 0) return valor;
+  return aplicarMascaraCnpjCpf(d);
+}
+
 const clienteSchema = z.object({
   codigoExterno: z.string().optional().or(z.literal("")),
   nome: z.string().min(2, "Nome é obrigatório"),
@@ -191,7 +215,7 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
           {cliente.cnpj && (
             <div className="flex items-center gap-2">
               <CreditCard className="h-3.5 w-3.5 shrink-0" />
-              <span>{cliente.cnpj}</span>
+              <span>{formatarCnpjCpf(cliente.cnpj)}</span>
             </div>
           )}
           {enderecoCompleto && (
@@ -514,7 +538,15 @@ function ClienteFormDialog({
                       <FormControl>
                         <div className="relative">
                           <CreditCard className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                          <Input className="pl-7 h-8 text-sm" placeholder="Apenas números" {...field} data-testid="input-cliente-cnpj" />
+                          <Input
+                            className="pl-7 h-8 text-sm"
+                            placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={(e) => field.onChange(aplicarMascaraCnpjCpf(e.target.value))}
+                            maxLength={18}
+                            data-testid="input-cliente-cnpj"
+                          />
                         </div>
                       </FormControl>
                       <FormMessage />
@@ -1214,7 +1246,7 @@ export default function Clientes() {
                           <span>{cliente.telefone}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{cliente.cnpj || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatarCnpjCpf(cliente.cnpj)}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {[cliente.cidade, cliente.estado].filter(Boolean).join(" / ") || "—"}
                       </TableCell>
