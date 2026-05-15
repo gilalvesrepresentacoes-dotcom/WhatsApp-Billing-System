@@ -1,13 +1,23 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Copy, Check, ExternalLink, MessageCircle, RotateCcw } from "lucide-react";
+import {
+  Copy, Check, ExternalLink, MessageCircle, RotateCcw,
+  Settings2, ChevronDown, ChevronUp, Save,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useGetConfiguracoes, type PixExtracao } from "@workspace/api-client-react";
+import {
+  useGetConfiguracoes,
+  useUpdateConfiguracoes,
+  getGetConfiguracoesQueryKey,
+  type PixExtracao,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_TEMPLATE_PIX, resolverTemplatePix } from "@/lib/mensagens";
+import { cn } from "@/lib/utils";
 
 async function copiarTexto(texto: string): Promise<boolean> {
   try {
@@ -71,6 +81,82 @@ function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string, 
   });
 }
 
+const VAR_GROUPS_PIX = [
+  {
+    id: "cliente",
+    label: "Cliente",
+    color: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+    vars: [
+      { key: "{nome}", desc: "Nome completo do pagador" },
+      { key: "{primeiroNome}", desc: "Primeiro nome do pagador" },
+    ],
+  },
+  {
+    id: "pedido",
+    label: "Pedido / PIX",
+    color: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100",
+    vars: [
+      { key: "{referente}", desc: "Referência do pedido (com parcela se houver)" },
+      { key: "{pedido}", desc: "Referência sem parcela" },
+      { key: "{parcelas}", desc: "Parcela atual/total — ex: 1/4" },
+      { key: "{valor}", desc: "Valor da cobrança (R$)" },
+      { key: "{vencimento}", desc: "Data de vencimento" },
+      { key: "{emissao}", desc: "Data de emissão / extração" },
+      { key: "{link}", desc: "Link público da página PIX" },
+    ],
+  },
+  {
+    id: "empresa",
+    label: "Empresa",
+    color: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+    vars: [
+      { key: "{empresa}", desc: "Nome da empresa remetente" },
+    ],
+  },
+];
+
+function TemplateVarPicker({ onInsert }: { onInsert: (v: string) => void }) {
+  const [openGroup, setOpenGroup] = useState<string | null>("pedido");
+
+  return (
+    <div className="border rounded-md divide-y text-xs">
+      {VAR_GROUPS_PIX.map((group) => (
+        <div key={group.id}>
+          <button
+            type="button"
+            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-muted/50 transition-colors font-medium text-muted-foreground"
+            onClick={() => setOpenGroup(openGroup === group.id ? null : group.id)}
+          >
+            <span>{group.label}</span>
+            {openGroup === group.id
+              ? <ChevronUp className="w-3 h-3" />
+              : <ChevronDown className="w-3 h-3" />
+            }
+          </button>
+          {openGroup === group.id && (
+            <div className="px-3 pb-2 pt-1 flex flex-wrap gap-1.5">
+              {group.vars.map(({ key, desc }) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={desc}
+                  onClick={() => onInsert(key)}
+                  className={cn(
+                    "font-mono px-1.5 py-0.5 rounded border text-[11px] transition-colors cursor-pointer",
+                    group.color
+                  )}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -82,20 +168,69 @@ interface Props {
 export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telefone }: Props) {
   const { toast } = useToast();
   const { data: config } = useGetConfiguracoes();
+  const updateConfig = useUpdateConfiguracoes();
+  const queryClient = useQueryClient();
+
   const empresa = config?.nomeEmpresa ?? "Minha Empresa";
-  const templateCustom = config?.templatePix;
+  const templateSalvo = config?.templatePix ?? "";
 
   const [mensagem, setMensagem] = useState("");
   const [mensagemGerada, setMensagemGerada] = useState("");
   const [copied, setCopied] = useState(false);
+  const [editandoModelo, setEditandoModelo] = useState(false);
+  const [templateEdit, setTemplateEdit] = useState("");
+  const templateTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const msg = buildMensagem(item, linkPublico, empresa, templateCustom);
+    const msg = buildMensagem(item, linkPublico, empresa, templateSalvo);
     setMensagem(msg);
     setMensagemGerada(msg);
     setCopied(false);
-  }, [open, item.id, empresa, linkPublico, templateCustom]);
+    setEditandoModelo(false);
+  }, [open, item.id, empresa, linkPublico, templateSalvo]);
+
+  useEffect(() => {
+    if (editandoModelo) {
+      setTemplateEdit(templateSalvo || DEFAULT_TEMPLATE_PIX);
+    }
+  }, [editandoModelo, templateSalvo]);
+
+  function insertAtCursor(varStr: string) {
+    const textarea = templateTextareaRef.current;
+    if (!textarea) {
+      setTemplateEdit((prev) => prev + varStr);
+      return;
+    }
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const newVal = templateEdit.substring(0, start) + varStr + templateEdit.substring(end);
+    setTemplateEdit(newVal);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + varStr.length, start + varStr.length);
+    });
+  }
+
+  function handleSalvarModelo() {
+    updateConfig.mutate(
+      { data: { templatePix: templateEdit || undefined } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
+          toast({ title: "Modelo salvo!", description: "Próximas mensagens usarão este modelo." });
+          setEditandoModelo(false);
+        },
+        onError: () => {
+          toast({ title: "Erro ao salvar", variant: "destructive" });
+        },
+      }
+    );
+  }
+
+  function handleRestaurarModelo() {
+    setTemplateEdit(DEFAULT_TEMPLATE_PIX);
+  }
 
   async function handleCopy() {
     const ok = await copiarTexto(mensagem);
@@ -118,6 +253,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   }
 
   const isEditado = mensagem !== mensagemGerada;
+  const templateAtivo = templateSalvo?.trim() ? "personalizado" : "padrão";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -137,6 +273,66 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
         </DialogHeader>
 
         <div className="flex flex-col gap-3 overflow-y-auto flex-1 min-h-0">
+
+          {/* Painel de edição do modelo */}
+          <div className="border rounded-lg overflow-hidden">
+            <button
+              type="button"
+              className="w-full flex items-center justify-between px-3 py-2 bg-muted/40 hover:bg-muted/70 transition-colors text-xs font-medium"
+              onClick={() => setEditandoModelo((v) => !v)}
+            >
+              <span className="flex items-center gap-1.5">
+                <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
+                Editar modelo de mensagem
+                <span className={cn(
+                  "ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold",
+                  templateAtivo === "personalizado"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-gray-100 text-gray-500"
+                )}>
+                  {templateAtivo}
+                </span>
+              </span>
+              {editandoModelo ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+
+            {editandoModelo && (
+              <div className="p-3 space-y-2 border-t bg-muted/20">
+                <p className="text-[11px] text-muted-foreground">
+                  Clique numa variável para inserir no cursor. O modelo salvo aqui vale para todas as mensagens PIX.
+                </p>
+                <TemplateVarPicker onInsert={insertAtCursor} />
+                <Textarea
+                  ref={templateTextareaRef}
+                  value={templateEdit}
+                  onChange={(e) => setTemplateEdit(e.target.value)}
+                  rows={7}
+                  className="font-mono text-xs resize-y"
+                  placeholder={DEFAULT_TEMPLATE_PIX}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRestaurarModelo}
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Restaurar padrão
+                  </button>
+                  <Button
+                    size="sm"
+                    className="gap-1.5 h-7 text-xs"
+                    onClick={handleSalvarModelo}
+                    disabled={updateConfig.isPending}
+                  >
+                    <Save className="h-3 w-3" />
+                    {updateConfig.isPending ? "Salvando..." : "Salvar modelo"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Mensagem atual */}
           <div className="space-y-1.5 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between shrink-0">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mensagem</p>
@@ -153,20 +349,9 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
             <Textarea
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
-              rows={13}
+              rows={10}
               className="font-mono text-xs resize-none flex-1"
             />
-            {templateCustom?.trim() ? (
-              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />
-                Usando template personalizado das configurações
-              </p>
-            ) : (
-              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-gray-400" />
-                Usando template padrão — personalize em Configurações → Templates PIX
-              </p>
-            )}
           </div>
         </div>
 
