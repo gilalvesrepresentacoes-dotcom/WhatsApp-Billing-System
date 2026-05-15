@@ -115,7 +115,7 @@ export default function PixLinkPublico() {
               src={logoGA}
               alt="Logo"
               className="object-contain rounded-xl flex-shrink-0"
-              style={{ height: "6rem", width: "6rem" }}
+              style={{ height: "7rem", width: "7rem" }}
             />
 
             <div className="flex-1 overflow-hidden">
