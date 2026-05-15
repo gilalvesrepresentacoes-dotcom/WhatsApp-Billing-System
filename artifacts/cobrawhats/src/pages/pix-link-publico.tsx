@@ -97,7 +97,7 @@ export default function PixLinkPublico() {
             <span className="block text-sm font-semibold tracking-[0.2em] text-gray-400 uppercase mb-1.5">
               Distribuidor
             </span>
-            <span className="block text-2xl font-bold text-gray-800 tracking-wide leading-none mb-3.5">
+            <span className="block text-2xl font-bold text-gray-800 tracking-wide leading-none mb-3.5 whitespace-nowrap">
               Sabbath Profissional Moc
             </span>
 
