@@ -80,9 +80,8 @@ export default function PixLinkPublico() {
     <div className="min-h-screen bg-[#f5f5f0] flex flex-col">
 
       {/* ── Cabeçalho ─────────────────────────────────────────────── */}
-      <div className="px-4 pt-6 pb-0 flex justify-center">
-      <header className="w-full max-w-md bg-white border border-gray-200 shadow-sm rounded-2xl">
-        <div className="px-6 py-3 flex items-center gap-4">
+      <header className="bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-lg mx-auto px-6 py-3 flex items-center gap-4">
           {/* Logo GA */}
           <img
             src={logoGA}
@@ -144,7 +143,6 @@ export default function PixLinkPublico() {
           </div>
         </div>
       </header>
-      </div>
 
       {/* ── Conteúdo ──────────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-10">
