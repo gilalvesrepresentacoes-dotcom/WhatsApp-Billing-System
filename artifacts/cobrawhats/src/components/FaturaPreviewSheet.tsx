@@ -4,7 +4,11 @@ import {
   useListEnvios,
   useCreateEnvio,
   useGetConfiguracoes,
+  useCoraEmitirBoleto,
+  useCoraAncancelarBoleto,
+  useGetCoraStatus,
   getListEnviosQueryKey,
+  getListFaturasQueryKey,
   type Fatura,
   type Envio,
 } from "@workspace/api-client-react";
@@ -17,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send } from "lucide-react";
+import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send, Receipt, Ban, ExternalLink, RefreshCw } from "lucide-react";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 
@@ -42,6 +46,124 @@ function StatusBadge({ status }: { status: string }) {
   if (status === "atrasado")
     return <Badge className="bg-red-100 text-red-700 border-0 text-xs px-2 py-0.5">Vencido</Badge>;
   return <Badge className="bg-amber-100 text-amber-700 border-0 text-xs px-2 py-0.5">A Vencer</Badge>;
+}
+
+function CoraBoletoSection({ fatura }: { fatura: Fatura }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: coraStatus } = useGetCoraStatus();
+  const emitir = useCoraEmitirBoleto();
+  const cancelar = useCoraAncancelarBoleto();
+
+  const temBoleto = !!fatura.coraInvoiceId;
+  const bolotoCancelado = fatura.coraStatus === "CANCELLED";
+  const boletoPago = fatura.coraStatus === "PAID" || fatura.status === "pago";
+
+  async function handleEmitir() {
+    try {
+      await emitir.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Boleto Cora emitido com sucesso!" });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao emitir boleto";
+      toast({ title: "Erro ao emitir boleto Cora", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleCancelar() {
+    try {
+      await cancelar.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Boleto Cora cancelado." });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao cancelar boleto";
+      toast({ title: "Erro ao cancelar boleto Cora", description: msg, variant: "destructive" });
+    }
+  }
+
+  if (!coraStatus?.configurado) return null;
+
+  const statusColor = bolotoCancelado
+    ? "bg-red-100 text-red-700"
+    : boletoPago
+    ? "bg-emerald-100 text-emerald-700"
+    : temBoleto
+    ? "bg-blue-100 text-blue-700"
+    : "bg-muted text-muted-foreground";
+
+  const statusLabel = bolotoCancelado
+    ? "Cancelado"
+    : boletoPago
+    ? "Pago"
+    : temBoleto
+    ? fatura.coraStatus ?? "Emitido"
+    : "Não emitido";
+
+  return (
+    <div className="mx-6 mb-4 rounded-lg border bg-muted/30 px-4 py-3 space-y-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Receipt className="h-4 w-4 text-blue-600 shrink-0" />
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Boleto Cora</span>
+          <Badge className={cn("text-xs border-0 px-2 py-0.5", statusColor)}>{statusLabel}</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          {temBoleto && fatura.coraBoletoUrl && (
+            <a
+              href={fatura.coraBoletoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Ver boleto
+            </a>
+          )}
+          {!temBoleto && !bolotoCancelado && fatura.status !== "pago" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
+              onClick={handleEmitir}
+              disabled={emitir.isPending}
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              {emitir.isPending ? "Emitindo..." : "Emitir Boleto"}
+            </Button>
+          )}
+          {temBoleto && !bolotoCancelado && !boletoPago && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
+              onClick={handleCancelar}
+              disabled={cancelar.isPending}
+            >
+              <Ban className="h-3.5 w-3.5" />
+              {cancelar.isPending ? "Cancelando..." : "Cancelar"}
+            </Button>
+          )}
+          {bolotoCancelado && fatura.status !== "pago" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
+              onClick={handleEmitir}
+              disabled={emitir.isPending}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {emitir.isPending ? "Emitindo..." : "Reemitir"}
+            </Button>
+          )}
+        </div>
+      </div>
+      {temBoleto && fatura.coraBarcode && (
+        <p className="text-xs font-mono text-muted-foreground break-all leading-relaxed">
+          {fatura.coraBarcode}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
@@ -118,6 +240,9 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
           </div>
         </DialogDescription>
       </DialogHeader>
+
+      {/* Cora boleto section */}
+      <CoraBoletoSection fatura={fatura} />
 
       {/* Two-column body */}
       <div className="flex flex-1 min-h-0 divide-x">

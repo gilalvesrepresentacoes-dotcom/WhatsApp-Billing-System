@@ -18,6 +18,8 @@ export const clientesTable = pgTable("clientes", {
   pontoReferencia: text("ponto_referencia"),
   latitude: text("latitude"),
   longitude: text("longitude"),
+  email: text("email"),
+  documento: text("documento"),
   consentimento: boolean("consentimento").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

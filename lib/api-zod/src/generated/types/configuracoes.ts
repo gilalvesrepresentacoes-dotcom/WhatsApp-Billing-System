@@ -5,6 +5,7 @@
  * CobraWhats - Sistema de Cobrança com WhatsApp
  * OpenAPI spec version: 0.1.0
  */
+import type { ConfiguracoesCoraAmbiente } from "./configuracoesCoraAmbiente";
 
 export interface Configuracoes {
   id: number;
@@ -77,5 +78,9 @@ export interface Configuracoes {
   critNegociacaoAte?: number;
   /** Formal: min dias em atraso */
   critFormalMinimo?: number;
+  /** Emitir boleto Cora automaticamente ao criar uma fatura */
+  coraAutoEmitir?: boolean;
+  /** Ambiente da API Cora */
+  coraAmbiente?: ConfiguracoesCoraAmbiente;
   updatedAt?: string;
 }

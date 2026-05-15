@@ -22,23 +22,56 @@ Sistema brasileiro de cobrança e gestão de faturas com automação de mensagen
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- DB schema: `lib/db/src/schema/` (faturas.ts, clientes.ts, configuracoes.ts, …)
+- API contract: `lib/api-spec/openapi.yaml` (source of truth for all endpoints)
+- Generated hooks: `lib/api-client-react/src/generated/api.ts`
+- Generated Zod schemas: `lib/api-zod/src/generated/`
+- API server routes: `artifacts/api-server/src/routes/`
+- Cora service: `artifacts/api-server/src/services/cora.ts`
+- Frontend pages: `artifacts/cobrawhats/src/pages/`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- **Contract-first API**: OpenAPI spec → Orval generates React Query hooks + Zod schemas. Run codegen after any spec change.
+- **Cora mTLS via Node built-in `https`**: No extra HTTP library dependencies — uses `https.Agent({ cert, key })` directly to satisfy mTLS requirements.
+- **Cora token caching**: Access token is cached in memory with `expires_at` guard (60s buffer). No DB storage needed.
+- **Auto-emit non-blocking**: Boleto emission after fatura creation is awaited inside a try/catch that only logs on failure — the fatura is always created regardless of Cora status.
+- **Webhook baixa automática**: `POST /api/cora/webhook` handles `invoice.paid` and `invoice.compensated` events and marks the fatura as `pago` automatically.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Gerenciamento de clientes e faturas com status dinâmico (pendente/atrasado/pago)
+- Cobrança Ativa: sugestão automática do tipo de mensagem WhatsApp por critério de atraso
+- Templates customizáveis por tipo de mensagem com variáveis dinâmicas
+- Extrator PIX com link público de pagamento
+- Integração Banco Cora: emissão automática de boleto/PIX ao criar fatura, baixa automática via webhook, cancelamento automático ao excluir fatura
+- Backup automático agendado com retenção configurável
+- Multi-usuário com roles admin/viewer
 
 ## User preferences
 
 - Responder **sempre em português** em todas as interações.
 
+## Cora Integration
+
+Secrets required (environment variables):
+- `CORA_CLIENT_ID` — Client ID da conta CoraPro
+- `CORA_CERTIFICATE` — Conteúdo do certificado mTLS em PEM (pode conter `\n` literais que serão substituídos por quebras de linha)
+- `CORA_PRIVATE_KEY` — Conteúdo da chave privada em PEM (idem)
+- `CORA_AMBIENTE` — `producao` (padrão) ou `stage` (para testes)
+
+Endpoints:
+- `GET /api/cora/status` — verifica se as credenciais estão configuradas
+- `POST /api/cora/webhook` — webhook público para baixa automática (configure no portal Cora)
+- `POST /api/cora/faturas/:id/emitir` — emite boleto manualmente
+- `POST /api/cora/faturas/:id/cancelar` — cancela boleto
+- `POST /api/cora/faturas/:id/consultar` — consulta status na Cora
+
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Sempre rodar `pnpm --filter @workspace/api-spec run codegen` após alterar `openapi.yaml` — os hooks e schemas gerados devem estar sincronizados
+- `pnpm run typecheck` deve ser o árbitro final sobre erros de tipo (não o editor LSP)
+- O PEM do certificado/chave Cora armazenado em env var com `\n` literais é convertido automaticamente em quebras de linha reais pelo serviço Cora
 
 ## Pointers
 

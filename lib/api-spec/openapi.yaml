@@ -541,6 +541,109 @@ paths:
                   atualizados:
                     type: integer
 
+  /cora/status:
+    get:
+      operationId: getCoraStatus
+      tags: [configuracoes]
+      summary: Verifica se a integração Cora está configurada
+      responses:
+        "200":
+          description: Status da integração
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoraStatus"
+
+  /cora/webhook:
+    post:
+      operationId: coraWebhook
+      tags: [configuracoes]
+      summary: Webhook Cora para baixa automática de faturas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoraWebhookInput"
+      responses:
+        "200":
+          description: Processado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+
+  /cora/faturas/{id}/emitir:
+    post:
+      operationId: coraEmitirBoleto
+      tags: [faturas]
+      summary: Emite boleto Cora para uma fatura
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Boleto emitido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoraEmitirResult"
+        "400":
+          description: Boleto já emitido ou Cora não configurado
+        "502":
+          description: Erro na API Cora
+
+  /cora/faturas/{id}/cancelar:
+    post:
+      operationId: coraAncancelarBoleto
+      tags: [faturas]
+      summary: Cancela boleto Cora de uma fatura
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Boleto cancelado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+        "400":
+          description: Fatura sem boleto Cora
+        "502":
+          description: Erro na API Cora
+
+  /cora/faturas/{id}/consultar:
+    post:
+      operationId: coraConsultarBoleto
+      tags: [faturas]
+      summary: Consulta status do boleto Cora de uma fatura
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+      responses:
+        "200":
+          description: Status consultado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, status]
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    type: string
+
   /faturas/{id}/pagar:
     patch:
       operationId: pagarFatura
@@ -1199,6 +1302,16 @@ components:
           type: ["string", "null"]
         detalhePagamento:
           type: ["string", "null"]
+        coraInvoiceId:
+          type: ["string", "null"]
+        coraBoletoUrl:
+          type: ["string", "null"]
+        coraBarcode:
+          type: ["string", "null"]
+        coraPixQrCode:
+          type: ["string", "null"]
+        coraStatus:
+          type: ["string", "null"]
         createdAt:
           type: string
 
@@ -1463,6 +1576,13 @@ components:
         critFormalMinimo:
           type: integer
           description: "Formal: min dias em atraso"
+        coraAutoEmitir:
+          type: boolean
+          description: "Emitir boleto Cora automaticamente ao criar uma fatura"
+        coraAmbiente:
+          type: string
+          enum: [producao, stage]
+          description: "Ambiente da API Cora"
         updatedAt:
           type: string
 
@@ -1521,6 +1641,55 @@ components:
           type: integer
         critFormalMinimo:
           type: integer
+        coraAutoEmitir:
+          type: boolean
+        coraAmbiente:
+          type: string
+          enum: [producao, stage]
+
+    CoraStatus:
+      type: object
+      required: [configurado, ambiente]
+      properties:
+        configurado:
+          type: boolean
+        ambiente:
+          type: string
+        clienteId:
+          type: ["string", "null"]
+
+    CoraWebhookInput:
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+
+    CoraEmitirResult:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        cora:
+          type: object
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+            barcode:
+              type: ["string", "null"]
+            pixQrCode:
+              type: ["string", "null"]
+            pixKey:
+              type: ["string", "null"]
+            boletoUrl:
+              type: ["string", "null"]
 
     ReceitaMensalItem:
       type: object

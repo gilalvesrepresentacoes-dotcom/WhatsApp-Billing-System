@@ -155,6 +155,16 @@ export interface Fatura {
   caixaConta?: string | null;
   /** @nullable */
   detalhePagamento?: string | null;
+  /** @nullable */
+  coraInvoiceId?: string | null;
+  /** @nullable */
+  coraBoletoUrl?: string | null;
+  /** @nullable */
+  coraBarcode?: string | null;
+  /** @nullable */
+  coraPixQrCode?: string | null;
+  /** @nullable */
+  coraStatus?: string | null;
   createdAt: string;
 }
 
@@ -311,6 +321,17 @@ export interface Devedor {
   quantidadeFaturas: number;
 }
 
+/**
+ * Ambiente da API Cora
+ */
+export type ConfiguracoesCoraAmbiente =
+  (typeof ConfiguracoesCoraAmbiente)[keyof typeof ConfiguracoesCoraAmbiente];
+
+export const ConfiguracoesCoraAmbiente = {
+  producao: "producao",
+  stage: "stage",
+} as const;
+
 export interface Configuracoes {
   id: number;
   nomeEmpresa: string;
@@ -382,8 +403,20 @@ export interface Configuracoes {
   critNegociacaoAte?: number;
   /** Formal: min dias em atraso */
   critFormalMinimo?: number;
+  /** Emitir boleto Cora automaticamente ao criar uma fatura */
+  coraAutoEmitir?: boolean;
+  /** Ambiente da API Cora */
+  coraAmbiente?: ConfiguracoesCoraAmbiente;
   updatedAt?: string;
 }
+
+export type ConfiguracoesUpdateCoraAmbiente =
+  (typeof ConfiguracoesUpdateCoraAmbiente)[keyof typeof ConfiguracoesUpdateCoraAmbiente];
+
+export const ConfiguracoesUpdateCoraAmbiente = {
+  producao: "producao",
+  stage: "stage",
+} as const;
 
 export interface ConfiguracoesUpdate {
   nomeEmpresa?: string;
@@ -412,6 +445,41 @@ export interface ConfiguracoesUpdate {
   critNegociacaoDe?: number;
   critNegociacaoAte?: number;
   critFormalMinimo?: number;
+  coraAutoEmitir?: boolean;
+  coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
+}
+
+export interface CoraStatus {
+  configurado: boolean;
+  ambiente: string;
+  /** @nullable */
+  clienteId?: string | null;
+}
+
+export type CoraWebhookInputData = { [key: string]: unknown };
+
+export interface CoraWebhookInput {
+  type?: string;
+  id?: string;
+  data?: CoraWebhookInputData;
+}
+
+export type CoraEmitirResultCora = {
+  id?: string;
+  status?: string;
+  /** @nullable */
+  barcode?: string | null;
+  /** @nullable */
+  pixQrCode?: string | null;
+  /** @nullable */
+  pixKey?: string | null;
+  /** @nullable */
+  boletoUrl?: string | null;
+};
+
+export interface CoraEmitirResult {
+  ok: boolean;
+  cora?: CoraEmitirResultCora;
 }
 
 export interface ReceitaMensalItem {
@@ -727,6 +795,11 @@ export const ListFaturasStatus = {
 
 export type MarcarPagoLote200 = {
   atualizados: number;
+};
+
+export type CoraConsultarBoleto200 = {
+  ok: boolean;
+  status: string;
 };
 
 export type ListEnviosParams = {

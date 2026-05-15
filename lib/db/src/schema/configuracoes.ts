@@ -30,6 +30,8 @@ export const configuracoesTable = pgTable("configuracoes", {
   critNegociacaoDe: integer("crit_negociacao_de").notNull().default(5),
   critNegociacaoAte: integer("crit_negociacao_ate").notNull().default(7),
   critFormalMinimo: integer("crit_formal_minimo").notNull().default(15),
+  coraAutoEmitir: boolean("cora_auto_emitir").notNull().default(false),
+  coraAmbiente: text("cora_ambiente").notNull().default("producao"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

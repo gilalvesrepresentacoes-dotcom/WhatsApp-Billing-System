@@ -5,6 +5,7 @@
  * CobraWhats - Sistema de Cobrança com WhatsApp
  * OpenAPI spec version: 0.1.0
  */
+import type { ConfiguracoesUpdateCoraAmbiente } from "./configuracoesUpdateCoraAmbiente";
 
 export interface ConfiguracoesUpdate {
   nomeEmpresa?: string;
@@ -33,4 +34,6 @@ export interface ConfiguracoesUpdate {
   critNegociacaoDe?: number;
   critNegociacaoAte?: number;
   critFormalMinimo?: number;
+  coraAutoEmitir?: boolean;
+  coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
 }

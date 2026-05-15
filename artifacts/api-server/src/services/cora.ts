@@ -1,0 +1,200 @@
+import https from "node:https";
+import crypto from "node:crypto";
+import { logger } from "../lib/logger";
+
+const BASE_PROD = "matls-clients.api.cora.com.br";
+const BASE_STAGE = "matls-clients.api.stage.cora.com.br";
+
+interface CoraToken {
+  access_token: string;
+  expires_at: number;
+}
+
+let cachedToken: CoraToken | null = null;
+
+export function isCoraConfigured(): boolean {
+  return !!(
+    process.env["CORA_CLIENT_ID"] &&
+    process.env["CORA_CERTIFICATE"] &&
+    process.env["CORA_PRIVATE_KEY"]
+  );
+}
+
+function getHost(): string {
+  return process.env["CORA_AMBIENTE"] === "stage" ? BASE_STAGE : BASE_PROD;
+}
+
+function createAgent(): https.Agent {
+  const cert = process.env["CORA_CERTIFICATE"]?.replace(/\\n/g, "\n");
+  const key = process.env["CORA_PRIVATE_KEY"]?.replace(/\\n/g, "\n");
+  return new https.Agent({ cert, key });
+}
+
+function httpsRequest(
+  host: string,
+  path: string,
+  method: string,
+  body: string | null,
+  headers: Record<string, string>,
+  agent: https.Agent
+): Promise<{ status: number; data: unknown }> {
+  return new Promise((resolve, reject) => {
+    const finalHeaders: Record<string, string | number> = { ...headers };
+    if (body) {
+      finalHeaders["Content-Length"] = Buffer.byteLength(body);
+    }
+
+    const req = https.request(
+      { hostname: host, path, method, headers: finalHeaders, agent },
+      (res) => {
+        let raw = "";
+        res.on("data", (chunk) => (raw += chunk));
+        res.on("end", () => {
+          try {
+            resolve({ status: res.statusCode ?? 0, data: JSON.parse(raw) });
+          } catch {
+            resolve({ status: res.statusCode ?? 0, data: raw });
+          }
+        });
+      }
+    );
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+async function getToken(): Promise<string> {
+  const now = Date.now();
+  if (cachedToken && cachedToken.expires_at > now + 60_000) {
+    return cachedToken.access_token;
+  }
+
+  const clientId = process.env["CORA_CLIENT_ID"]!;
+  const agent = createAgent();
+  const host = getHost();
+  const body = `grant_type=client_credentials&client_id=${encodeURIComponent(clientId)}`;
+
+  const res = await httpsRequest(host, "/token", "POST", body, {
+    "Content-Type": "application/x-www-form-urlencoded",
+  }, agent);
+
+  if (res.status !== 200) {
+    throw new Error(`Cora auth falhou (${res.status}): ${JSON.stringify(res.data)}`);
+  }
+
+  const { access_token, expires_in } = res.data as { access_token: string; expires_in: number };
+  cachedToken = { access_token, expires_at: now + expires_in * 1000 };
+  return access_token;
+}
+
+export interface CoraInvoiceResult {
+  id: string;
+  status: string;
+  barcode?: string;
+  pixQrCode?: string;
+  pixKey?: string;
+  boletoUrl?: string;
+}
+
+export interface EmitirBoletoInput {
+  faturaId: number;
+  valor: number;
+  vencimento: string;
+  clienteNome: string;
+  clienteDocumento?: string | null;
+  clienteEmail?: string | null;
+}
+
+export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoiceResult> {
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
+
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getHost();
+
+  const docDigits = input.clienteDocumento?.replace(/\D/g, "") ?? "";
+  const docType = docDigits.length === 11 ? "CPF" : "CNPJ";
+
+  const customer: Record<string, unknown> = { name: input.clienteNome };
+  if (docDigits) customer["document"] = { identity: docDigits, type: docType };
+  if (input.clienteEmail) customer["email"] = input.clienteEmail;
+
+  const body = JSON.stringify({
+    code: String(input.faturaId),
+    amount: Math.round(input.valor * 100),
+    due_date: input.vencimento,
+    customer,
+  });
+
+  const res = await httpsRequest(host, "/v2/invoices", "POST", body, {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    "Idempotency-Key": crypto.randomUUID(),
+  }, agent);
+
+  if (res.status !== 201 && res.status !== 200) {
+    throw new Error(`Cora emitir falhou (${res.status}): ${JSON.stringify(res.data)}`);
+  }
+
+  const d = res.data as Record<string, unknown>;
+  const pix = d["pix"] as Record<string, unknown> | undefined;
+  const pdf = d["pdf"] as Record<string, unknown> | undefined;
+
+  return {
+    id: d["id"] as string,
+    status: (d["status"] as string) ?? "ISSUED",
+    barcode: d["barcode"] as string | undefined,
+    pixQrCode: (pix?.["qr_code"] ?? d["pix_qr_code"]) as string | undefined,
+    pixKey: (pix?.["key"] ?? d["pix_key"]) as string | undefined,
+    boletoUrl: (pdf?.["url"] ?? d["pdf_url"]) as string | undefined,
+  };
+}
+
+export async function cancelarBoleto(coraInvoiceId: string): Promise<void> {
+  if (!isCoraConfigured()) return;
+
+  try {
+    const token = await getToken();
+    const agent = createAgent();
+    const host = getHost();
+
+    const res = await httpsRequest(
+      host,
+      `/v2/invoices/${coraInvoiceId}/cancel`,
+      "POST",
+      "{}",
+      {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      agent
+    );
+
+    if (res.status !== 200 && res.status !== 204) {
+      logger.warn({ coraInvoiceId, status: res.status, data: res.data }, "Cora cancelar: resposta inesperada");
+    }
+  } catch (err) {
+    logger.warn({ err, coraInvoiceId }, "Cora cancelar: erro ao cancelar boleto");
+  }
+}
+
+export async function consultarBoleto(coraInvoiceId: string): Promise<{ status: string }> {
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
+
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getHost();
+
+  const res = await httpsRequest(host, `/v2/invoices/${coraInvoiceId}`, "GET", null, {
+    Authorization: `Bearer ${token}`,
+  }, agent);
+
+  if (res.status !== 200) {
+    throw new Error(`Cora consultar falhou (${res.status}): ${JSON.stringify(res.data)}`);
+  }
+
+  const d = res.data as Record<string, unknown>;
+  return { status: d["status"] as string };
+}

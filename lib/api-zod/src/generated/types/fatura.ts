@@ -72,5 +72,15 @@ export interface Fatura {
   caixaConta?: string | null;
   /** @nullable */
   detalhePagamento?: string | null;
+  /** @nullable */
+  coraInvoiceId?: string | null;
+  /** @nullable */
+  coraBoletoUrl?: string | null;
+  /** @nullable */
+  coraBarcode?: string | null;
+  /** @nullable */
+  coraPixQrCode?: string | null;
+  /** @nullable */
+  coraStatus?: string | null;
   createdAt: string;
 }

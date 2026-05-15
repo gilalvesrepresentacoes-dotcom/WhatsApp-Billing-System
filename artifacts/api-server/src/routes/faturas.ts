@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { eq, and, or, inArray } from "drizzle-orm";
 import { requireAdmin } from "../middleware";
-import { db, faturasTable, clientesTable } from "@workspace/db";
+import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
+import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import {
   ListFaturasQueryParams,
   CreateFaturaBody,
@@ -123,6 +124,35 @@ router.post("/faturas", async (req, res): Promise<void> => {
     jurosR: parsed.data.jurosR != null ? String(parsed.data.jurosR) : undefined,
   }).returning();
 
+  // Auto-emissão Cora (assíncrona, sem bloquear a resposta)
+  if (isCoraConfigured()) {
+    try {
+      const [config] = await db.select().from(configuracoesTable).limit(1);
+      if (config?.coraAutoEmitir) {
+        const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
+        const resultado = await emitirBoleto({
+          faturaId: fatura.id,
+          valor: parseFloat(fatura.valor),
+          vencimento: fatura.vencimento,
+          clienteNome: cliente?.nome ?? "Desconhecido",
+          clienteDocumento: cliente?.documento ?? cliente?.cnpj,
+          clienteEmail: cliente?.email,
+        });
+        await db.update(faturasTable).set({
+          coraInvoiceId: resultado.id,
+          coraStatus: resultado.status,
+          coraBoletoUrl: resultado.boletoUrl ?? null,
+          coraBarcode: resultado.barcode ?? null,
+          coraPixQrCode: resultado.pixQrCode ?? null,
+          linkPagamento: resultado.boletoUrl ?? fatura.linkPagamento,
+        }).where(eq(faturasTable.id, fatura.id));
+        req.log.info({ faturaId: fatura.id, coraId: resultado.id }, "Boleto Cora emitido automaticamente");
+      }
+    } catch (err) {
+      req.log.warn({ err, faturaId: fatura.id }, "Erro na auto-emissão Cora (não bloqueia criação)");
+    }
+  }
+
   res.status(201).json(await enrichFatura(fatura));
 });
 
@@ -217,6 +247,13 @@ router.delete("/faturas/:id", requireAdmin, async (req, res): Promise<void> => {
   if (!fatura) {
     res.status(404).json({ error: "Fatura não encontrada" });
     return;
+  }
+
+  // Cancela boleto Cora associado (silencioso)
+  if (fatura.coraInvoiceId && fatura.coraStatus !== "CANCELLED" && fatura.coraStatus !== "PAID") {
+    cancelarBoleto(fatura.coraInvoiceId).catch((err) =>
+      req.log.warn({ err, coraId: fatura.coraInvoiceId }, "Erro ao cancelar boleto Cora na exclusão")
+    );
   }
 
   res.sendStatus(204);

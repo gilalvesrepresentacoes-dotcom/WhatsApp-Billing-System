@@ -36,6 +36,11 @@ export const faturasTable = pgTable("faturas", {
   caixaConta: text("caixa_conta"),
   detalhePagamento: text("detalhe_pagamento"),
   carteiraCnab: text("carteira_cnab"),
+  coraInvoiceId: text("cora_invoice_id"),
+  coraBoletoUrl: text("cora_boleto_url"),
+  coraBarcode: text("cora_barcode"),
+  coraPixQrCode: text("cora_pix_qr_code"),
+  coraStatus: text("cora_status"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

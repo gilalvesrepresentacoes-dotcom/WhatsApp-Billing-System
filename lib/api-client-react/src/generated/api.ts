@@ -31,6 +31,10 @@ import type {
   ClienteUpdate,
   Configuracoes,
   ConfiguracoesUpdate,
+  CoraConsultarBoleto200,
+  CoraEmitirResult,
+  CoraStatus,
+  CoraWebhookInput,
   CriarUsuarioInput,
   DashboardStats,
   Devedor,
@@ -2274,6 +2278,419 @@ export const useMarcarPagoLote = <
   TContext
 > => {
   return useMutation(getMarcarPagoLoteMutationOptions(options));
+};
+
+/**
+ * @summary Verifica se a integração Cora está configurada
+ */
+export const getGetCoraStatusUrl = () => {
+  return `/api/cora/status`;
+};
+
+export const getCoraStatus = async (
+  options?: RequestInit,
+): Promise<CoraStatus> => {
+  return customFetch<CoraStatus>(getGetCoraStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCoraStatusQueryKey = () => {
+  return [`/api/cora/status`] as const;
+};
+
+export const getGetCoraStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCoraStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCoraStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoraStatus>>> = ({
+    signal,
+  }) => getCoraStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCoraStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCoraStatus>>
+>;
+export type GetCoraStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Verifica se a integração Cora está configurada
+ */
+
+export function useGetCoraStatus<
+  TData = Awaited<ReturnType<typeof getCoraStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCoraStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Webhook Cora para baixa automática de faturas
+ */
+export const getCoraWebhookUrl = () => {
+  return `/api/cora/webhook`;
+};
+
+export const coraWebhook = async (
+  coraWebhookInput: CoraWebhookInput,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getCoraWebhookUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(coraWebhookInput),
+  });
+};
+
+export const getCoraWebhookMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraWebhook>>,
+    TError,
+    { data: BodyType<CoraWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraWebhook>>,
+  TError,
+  { data: BodyType<CoraWebhookInput> },
+  TContext
+> => {
+  const mutationKey = ["coraWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraWebhook>>,
+    { data: BodyType<CoraWebhookInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return coraWebhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraWebhook>>
+>;
+export type CoraWebhookMutationBody = BodyType<CoraWebhookInput>;
+export type CoraWebhookMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Webhook Cora para baixa automática de faturas
+ */
+export const useCoraWebhook = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraWebhook>>,
+    TError,
+    { data: BodyType<CoraWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraWebhook>>,
+  TError,
+  { data: BodyType<CoraWebhookInput> },
+  TContext
+> => {
+  return useMutation(getCoraWebhookMutationOptions(options));
+};
+
+/**
+ * @summary Emite boleto Cora para uma fatura
+ */
+export const getCoraEmitirBoletoUrl = (id: number) => {
+  return `/api/cora/faturas/${id}/emitir`;
+};
+
+export const coraEmitirBoleto = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CoraEmitirResult> => {
+  return customFetch<CoraEmitirResult>(getCoraEmitirBoletoUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCoraEmitirBoletoMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraEmitirBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraEmitirBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["coraEmitirBoleto"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraEmitirBoleto>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return coraEmitirBoleto(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraEmitirBoletoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraEmitirBoleto>>
+>;
+
+export type CoraEmitirBoletoMutationError = ErrorType<void>;
+
+/**
+ * @summary Emite boleto Cora para uma fatura
+ */
+export const useCoraEmitirBoleto = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraEmitirBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraEmitirBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCoraEmitirBoletoMutationOptions(options));
+};
+
+/**
+ * @summary Cancela boleto Cora de uma fatura
+ */
+export const getCoraAncancelarBoletoUrl = (id: number) => {
+  return `/api/cora/faturas/${id}/cancelar`;
+};
+
+export const coraAncancelarBoleto = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getCoraAncancelarBoletoUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCoraAncancelarBoletoMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraAncancelarBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraAncancelarBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["coraAncancelarBoleto"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraAncancelarBoleto>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return coraAncancelarBoleto(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraAncancelarBoletoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraAncancelarBoleto>>
+>;
+
+export type CoraAncancelarBoletoMutationError = ErrorType<void>;
+
+/**
+ * @summary Cancela boleto Cora de uma fatura
+ */
+export const useCoraAncancelarBoleto = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraAncancelarBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraAncancelarBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCoraAncancelarBoletoMutationOptions(options));
+};
+
+/**
+ * @summary Consulta status do boleto Cora de uma fatura
+ */
+export const getCoraConsultarBoletoUrl = (id: number) => {
+  return `/api/cora/faturas/${id}/consultar`;
+};
+
+export const coraConsultarBoleto = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CoraConsultarBoleto200> => {
+  return customFetch<CoraConsultarBoleto200>(getCoraConsultarBoletoUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCoraConsultarBoletoMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraConsultarBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraConsultarBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["coraConsultarBoleto"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraConsultarBoleto>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return coraConsultarBoleto(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraConsultarBoletoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraConsultarBoleto>>
+>;
+
+export type CoraConsultarBoletoMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Consulta status do boleto Cora de uma fatura
+ */
+export const useCoraConsultarBoleto = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraConsultarBoleto>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraConsultarBoleto>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCoraConsultarBoletoMutationOptions(options));
 };
 
 /**

@@ -10,6 +10,7 @@ import {
   useListFaturas,
   getListClientesQueryKey,
   getListFaturasQueryKey,
+  useGetCoraStatus,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -983,6 +984,7 @@ export default function Configuracoes() {
         </form>
       </Form>
 
+      <CoraCard />
       <SecurityCardLink />
       <ZonaDePerigo />
 
@@ -1031,6 +1033,160 @@ export default function Configuracoes() {
         />
       )}
     </div>
+  );
+}
+
+function CoraCard() {
+  const { data: coraStatus, isLoading: loadingStatus } = useGetCoraStatus();
+  const { data: config } = useGetConfiguracoes();
+  const updateConfig = useUpdateConfiguracoes();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [autoEmitir, setAutoEmitir] = useState(false);
+  const [ambiente, setAmbiente] = useState<"producao" | "stage">("producao");
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (config && !initialized.current) {
+      initialized.current = true;
+      setAutoEmitir(config.coraAutoEmitir ?? false);
+      setAmbiente((config.coraAmbiente ?? "producao") as "producao" | "stage");
+    }
+  }, [config]);
+
+  function handleSave() {
+    updateConfig.mutate(
+      { data: { coraAutoEmitir: autoEmitir, coraAmbiente: ambiente } },
+      {
+        onSuccess: () => {
+          toast({ title: "Configurações Cora salvas" });
+          queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Erro ao salvar configurações Cora", variant: "destructive" });
+        },
+      }
+    );
+  }
+
+  const configurado = coraStatus?.configurado ?? false;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="h-5 w-5 text-blue-600" />
+          Integração Banco Cora
+        </CardTitle>
+        <CardDescription>
+          Emissão automática de boletos e PIX via Banco Cora (CoraPro). Configure as chaves nas variáveis de ambiente do servidor.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {/* Status da conexão */}
+        <div className="rounded-lg border p-4 flex items-start gap-3">
+          {loadingStatus ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="h-4 w-4 rounded-full border-2 border-muted animate-spin border-t-primary" />
+              Verificando conexão...
+            </div>
+          ) : configurado ? (
+            <>
+              <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-emerald-700">Credenciais configuradas</p>
+                <p className="text-xs text-muted-foreground">
+                  Client ID: <code className="bg-muted px-1 py-0.5 rounded text-xs">{coraStatus?.clienteId ?? "—"}</code>
+                  {" · "}Ambiente: <code className="bg-muted px-1 py-0.5 rounded text-xs">{coraStatus?.ambiente ?? "producao"}</code>
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <ShieldOff className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-amber-700">Credenciais não configuradas</p>
+                <p className="text-xs text-muted-foreground">
+                  Adicione <code className="bg-muted px-1 rounded">CORA_CLIENT_ID</code>, <code className="bg-muted px-1 rounded">CORA_CERTIFICATE</code> e <code className="bg-muted px-1 rounded">CORA_PRIVATE_KEY</code> nas variáveis de ambiente do servidor para ativar a integração.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Configurações */}
+        <div className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm">
+          <div className="space-y-0.5">
+            <p className="text-base font-medium">Emissão Automática</p>
+            <p className="text-sm text-muted-foreground">
+              Emite boleto Cora automaticamente ao criar uma nova fatura.
+            </p>
+          </div>
+          <Switch
+            checked={autoEmitir}
+            onCheckedChange={setAutoEmitir}
+            disabled={!configurado}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Ambiente</label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setAmbiente("producao")}
+              disabled={!configurado}
+              className={cn(
+                "flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors",
+                ambiente === "producao"
+                  ? "border-primary bg-primary/5 text-primary"
+                  : "border-border text-muted-foreground hover:bg-muted/50"
+              )}
+            >
+              Produção
+            </button>
+            <button
+              type="button"
+              onClick={() => setAmbiente("stage")}
+              disabled={!configurado}
+              className={cn(
+                "flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors",
+                ambiente === "stage"
+                  ? "border-amber-500 bg-amber-50 text-amber-700"
+                  : "border-border text-muted-foreground hover:bg-muted/50"
+              )}
+            >
+              Stage (Testes)
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Use Stage durante a homologação. Troque para Produção ao ir ao ar.
+          </p>
+        </div>
+
+        <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-1">
+          <p className="font-medium text-foreground">Como configurar:</p>
+          <ol className="list-decimal list-inside space-y-1 text-xs">
+            <li>Acesse o portal do Banco Cora e baixe seu certificado mTLS (.pem)</li>
+            <li>Configure <code className="bg-background px-1 rounded">CORA_CLIENT_ID</code> com o Client ID da sua conta</li>
+            <li>Configure <code className="bg-background px-1 rounded">CORA_CERTIFICATE</code> com o conteúdo do certificado (.pem)</li>
+            <li>Configure <code className="bg-background px-1 rounded">CORA_PRIVATE_KEY</code> com a chave privada (.pem)</li>
+            <li>O webhook de baixa automática fica disponível em <code className="bg-background px-1 rounded">/api/cora/webhook</code></li>
+          </ol>
+        </div>
+      </CardContent>
+      <CardFooter className="border-t bg-muted/50 px-6 py-4">
+        <Button
+          onClick={handleSave}
+          disabled={updateConfig.isPending || !configurado}
+          className="ml-auto gap-2"
+        >
+          <Save className="h-4 w-4" />
+          {updateConfig.isPending ? "Salvando..." : "Salvar Configurações Cora"}
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
 

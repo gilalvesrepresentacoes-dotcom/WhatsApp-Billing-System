@@ -11,9 +11,11 @@ import backupsRouter from "./backups";
 import authRouter from "./auth";
 import usuariosRouter from "./usuarios";
 import pixRouter from "./pix";
+import coraRouter from "./cora";
 
 const router: IRouter = Router();
 
+router.use(coraRouter);
 router.use(pixRouter);
 router.use(authRouter);
 router.use(usuariosRouter);

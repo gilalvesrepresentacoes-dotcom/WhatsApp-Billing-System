@@ -410,6 +410,11 @@ export const ListFaturasResponseItem = zod.object({
   parcelaTotal: zod.number().nullish(),
   caixaConta: zod.string().nullish(),
   detalhePagamento: zod.string().nullish(),
+  coraInvoiceId: zod.string().nullish(),
+  coraBoletoUrl: zod.string().nullish(),
+  coraBarcode: zod.string().nullish(),
+  coraPixQrCode: zod.string().nullish(),
+  coraStatus: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -476,6 +481,11 @@ export const GetFaturaResponse = zod.object({
   parcelaTotal: zod.number().nullish(),
   caixaConta: zod.string().nullish(),
   detalhePagamento: zod.string().nullish(),
+  coraInvoiceId: zod.string().nullish(),
+  coraBoletoUrl: zod.string().nullish(),
+  coraBarcode: zod.string().nullish(),
+  coraPixQrCode: zod.string().nullish(),
+  coraStatus: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -552,6 +562,11 @@ export const UpdateFaturaResponse = zod.object({
   parcelaTotal: zod.number().nullish(),
   caixaConta: zod.string().nullish(),
   detalhePagamento: zod.string().nullish(),
+  coraInvoiceId: zod.string().nullish(),
+  coraBoletoUrl: zod.string().nullish(),
+  coraBarcode: zod.string().nullish(),
+  coraPixQrCode: zod.string().nullish(),
+  coraStatus: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -571,6 +586,72 @@ export const MarcarPagoLoteBody = zod.object({
 
 export const MarcarPagoLoteResponse = zod.object({
   atualizados: zod.number(),
+});
+
+/**
+ * @summary Verifica se a integração Cora está configurada
+ */
+export const GetCoraStatusResponse = zod.object({
+  configurado: zod.boolean(),
+  ambiente: zod.string(),
+  clienteId: zod.string().nullish(),
+});
+
+/**
+ * @summary Webhook Cora para baixa automática de faturas
+ */
+export const CoraWebhookBody = zod.object({
+  type: zod.string().optional(),
+  id: zod.string().optional(),
+  data: zod.record(zod.string(), zod.unknown()).optional(),
+});
+
+export const CoraWebhookResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Emite boleto Cora para uma fatura
+ */
+export const CoraEmitirBoletoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CoraEmitirBoletoResponse = zod.object({
+  ok: zod.boolean(),
+  cora: zod
+    .object({
+      id: zod.string().optional(),
+      status: zod.string().optional(),
+      barcode: zod.string().nullish(),
+      pixQrCode: zod.string().nullish(),
+      pixKey: zod.string().nullish(),
+      boletoUrl: zod.string().nullish(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Cancela boleto Cora de uma fatura
+ */
+export const CoraAncancelarBoletoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CoraAncancelarBoletoResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Consulta status do boleto Cora de uma fatura
+ */
+export const CoraConsultarBoletoParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CoraConsultarBoletoResponse = zod.object({
+  ok: zod.boolean(),
+  status: zod.string(),
 });
 
 /**
@@ -617,6 +698,11 @@ export const PagarFaturaResponse = zod.object({
   parcelaTotal: zod.number().nullish(),
   caixaConta: zod.string().nullish(),
   detalhePagamento: zod.string().nullish(),
+  coraInvoiceId: zod.string().nullish(),
+  coraBoletoUrl: zod.string().nullish(),
+  coraBarcode: zod.string().nullish(),
+  coraPixQrCode: zod.string().nullish(),
+  coraStatus: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -883,6 +969,14 @@ export const GetConfiguracoesResponse = zod.object({
     .number()
     .optional()
     .describe("Formal: min dias em atraso"),
+  coraAutoEmitir: zod
+    .boolean()
+    .optional()
+    .describe("Emitir boleto Cora automaticamente ao criar uma fatura"),
+  coraAmbiente: zod
+    .enum(["producao", "stage"])
+    .optional()
+    .describe("Ambiente da API Cora"),
   updatedAt: zod.string().optional(),
 });
 
@@ -916,6 +1010,8 @@ export const UpdateConfiguracoesBody = zod.object({
   critNegociacaoDe: zod.number().optional(),
   critNegociacaoAte: zod.number().optional(),
   critFormalMinimo: zod.number().optional(),
+  coraAutoEmitir: zod.boolean().optional(),
+  coraAmbiente: zod.enum(["producao", "stage"]).optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -1012,6 +1108,14 @@ export const UpdateConfiguracoesResponse = zod.object({
     .number()
     .optional()
     .describe("Formal: min dias em atraso"),
+  coraAutoEmitir: zod
+    .boolean()
+    .optional()
+    .describe("Emitir boleto Cora automaticamente ao criar uma fatura"),
+  coraAmbiente: zod
+    .enum(["producao", "stage"])
+    .optional()
+    .describe("Ambiente da API Cora"),
   updatedAt: zod.string().optional(),
 });
 
