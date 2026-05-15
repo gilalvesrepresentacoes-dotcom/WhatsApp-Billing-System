@@ -127,7 +127,7 @@ export default function PixLinkPublico() {
               </p>
 
               {/* Contatos */}
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <div className="flex flex-col gap-0.5 mt-1">
                 {/* WhatsApp */}
                 <a
                   href={`https://wa.me/${wppNum}`}
