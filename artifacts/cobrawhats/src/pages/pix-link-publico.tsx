@@ -86,7 +86,7 @@ export default function PixLinkPublico() {
           <img
             src={logoGA}
             alt="Logo GA"
-            className="h-24 w-24 object-contain rounded-xl flex-shrink-0"
+            className="h-28 w-28 object-contain rounded-xl flex-shrink-0"
           />
 
           {/* Separador vertical */}
