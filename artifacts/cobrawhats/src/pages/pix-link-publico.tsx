@@ -86,18 +86,18 @@ export default function PixLinkPublico() {
           <img
             src={logoGA}
             alt="Logo GA"
-            className="h-28 w-28 object-contain rounded-xl flex-shrink-0"
+            className="h-36 w-36 object-contain rounded-xl flex-shrink-0"
           />
 
           {/* Separador vertical */}
-          <div className="w-px h-16 bg-gray-200 flex-shrink-0" />
+          <div className="w-px h-20 bg-gray-200 flex-shrink-0" />
 
           {/* Nome empresa + redes sociais */}
           <div className="leading-tight">
-            <span className="block text-xs font-semibold tracking-[0.2em] text-gray-400 uppercase mb-1">
+            <span className="block text-sm font-semibold tracking-[0.2em] text-gray-400 uppercase mb-1.5">
               Distribuidor
             </span>
-            <span className="block text-xl font-bold text-gray-800 tracking-wide leading-none mb-3">
+            <span className="block text-2xl font-bold text-gray-800 tracking-wide leading-none mb-3.5">
               Sabbath Profissional Moc
             </span>
 
