@@ -149,9 +149,8 @@ export default function PixLinkPublico() {
 
         {/* Título da cobrança */}
         <div className="w-full max-w-md mb-5 text-center">
-          <span className="inline-block bg-green-600 text-white text-xs font-semibold tracking-widest uppercase px-4 py-1 rounded-full shadow-sm">
-            Cobrança via PIX
-          </span>
+          <h2 className="text-xl font-bold text-gray-800">Código PIX</h2>
+          <p className="text-sm text-gray-400 mt-0.5">Abra o app do seu banco e cole o código</p>
         </div>
 
         {/* Card principal */}
