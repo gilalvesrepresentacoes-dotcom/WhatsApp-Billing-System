@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useListFaturas, useGetConfiguracoes, type Fatura } from "@workspace/api-client-react";
 import { type TipoMensagem, determinaTipoMensagem, type CriteriosCobranca } from "@/lib/mensagens";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
+import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -106,6 +107,7 @@ export default function CobrancaAtiva() {
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<TipoMensagem | "todos">("todos");
   const [composerFatura, setComposerFatura] = useState<FaturaComSugestao | null>(null);
+  const [selectedFatura, setSelectedFatura] = useState<Fatura | null>(null);
 
   const crit: CriteriosCobranca | undefined = config ? {
     critPreventivaDe:  config.critPreventivaDe,
@@ -269,11 +271,16 @@ export default function CobrancaAtiva() {
                 ) : filtradas.length > 0 ? (
                   filtradas.map(({ fatura, tipo, diasInfo: info }, i) => {
                     const Icon = TIPO_ICON[tipo] ?? AlertCircle;
+                    const isSelected = selectedFatura?.id === fatura.id;
                     return (
                       <TableRow
                         key={fatura.id}
-                        className="animate-in fade-in slide-in-from-bottom-1"
+                        className={cn(
+                          "animate-in fade-in slide-in-from-bottom-1 cursor-pointer",
+                          isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/20"
+                        )}
                         style={{ animationDelay: `${i * 20}ms`, animationFillMode: "both" }}
+                        onClick={() => setSelectedFatura(fatura)}
                       >
                         <TableCell className="font-medium">{fatura.clienteNome}</TableCell>
                         <TableCell className="font-mono tabular-nums">
@@ -308,7 +315,7 @@ export default function CobrancaAtiva() {
                             size="sm"
                             variant="outline"
                             className="h-8 px-3 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
-                            onClick={() => setComposerFatura({ fatura, tipo, diasInfo: info })}
+                            onClick={(e) => { e.stopPropagation(); setComposerFatura({ fatura, tipo, diasInfo: info }); }}
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             Mensagem
@@ -362,6 +369,11 @@ export default function CobrancaAtiva() {
           tipoInicial={composerFatura.tipo}
         />
       )}
+
+      <FaturaPreviewSheet
+        fatura={selectedFatura}
+        onClose={() => setSelectedFatura(null)}
+      />
     </div>
   );
 }
