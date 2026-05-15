@@ -939,7 +939,7 @@ export default function Faturas() {
 
         {/* Summary totals bar */}
         {!isLoading && displayFaturas && (
-          <div className="px-4 py-2 border-t bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <div className="px-4 py-2.5 border-t bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="font-semibold text-foreground">{filteredFaturas.length} cobranças encontradas</span>
             <span className="text-muted-foreground">|</span>
             <span>A vencer <span className="font-semibold text-amber-600 dark:text-amber-400">{formatCurrency(totals.pendente)}</span></span>
