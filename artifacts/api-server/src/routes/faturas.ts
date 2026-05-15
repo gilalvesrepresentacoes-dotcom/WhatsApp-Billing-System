@@ -76,10 +76,7 @@ router.get("/faturas", async (req, res): Promise<void> => {
 
   let rows = await db.select().from(faturasTable).orderBy(faturasTable.vencimento);
 
-  if (query.data.status && query.data.status !== "todos") {
-    rows = rows.filter((f) => f.status === query.data.status);
-  }
-
+  // Filtros que não dependem do status calculado
   if (query.data.clienteId) {
     rows = rows.filter((f) => f.clienteId === query.data.clienteId);
   }
@@ -93,6 +90,11 @@ router.get("/faturas", async (req, res): Promise<void> => {
   }
 
   let enriched = await enrichFaturas(rows);
+
+  // Filtro de status aplicado após enriquecimento (status é calculado dinamicamente)
+  if (query.data.status && query.data.status !== "todos") {
+    enriched = enriched.filter((f) => f.status === query.data.status);
+  }
 
   if (query.data.search) {
     const search = query.data.search.toLowerCase();
