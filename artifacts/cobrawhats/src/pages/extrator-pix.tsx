@@ -153,34 +153,30 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  // Cedente — extrai nome ignorando CPF/CNPJ no início e parando no próximo campo
-  const NEXT_FIELD = /sacador|avalista|pagador|sacado|devedor|cpf|cnpj|vencimento|valor|referente|descri/i;
+  // Beneficiário/Cedente — extrai nome ignorando CPF/CNPJ no início e parando no próximo campo
+  const NEXT_FIELD_RE = /local\s+de\s+pagamento|sacador|avalista|pagador|sacado|devedor|nosso\s+n[uú]mero|n[uú]mero\s+do\s+documento|agência|vencimento|valor|referente|descri|cpf[:/\s]|cnpj[:/\s]/i;
   const CPF_CNPJ_PREFIX = /^[\d\s.\/\-]{7,25}\s*/;
 
-  function limparCedente(raw: string): string {
-    // Remove CPF/CNPJ do início se houver
+  function limparBeneficiario(raw: string): string {
     let nome = raw.replace(CPF_CNPJ_PREFIX, "");
-    // Para antes de chegar no próximo campo
-    const stopMatch = nome.match(NEXT_FIELD);
+    const stopMatch = nome.match(NEXT_FIELD_RE);
     if (stopMatch?.index != null && stopMatch.index > 0) {
       nome = nome.slice(0, stopMatch.index);
     }
     return nome.trim().replace(/\s{2,}/g, " ").replace(/[:\-\s]+$/, "").slice(0, 120);
   }
 
-  const cedentePatterns = [
-    // "Cedente:" — captura o restante da linha
-    /cedente[:\s]+([^\n\r]{4,200})/i,
-    // "Sacador/Avalista:" ou "Sacador Avalista:"
-    /sacador[\s\/]*avalista[:\s]+([^\n\r]{4,200})/i,
-    // "Beneficiário:"
+  // Tenta em ordem de prioridade: Beneficiário → Cedente → Sacador/Avalista
+  const benefPatterns = [
     /benefici[aá]rio[:\s]+([^\n\r]{4,200})/i,
+    /cedente[:\s]+([^\n\r]{4,200})/i,
+    /sacador[\s\/]*avalista[:\s]+([^\n\r]{4,200})/i,
   ];
 
-  for (const pat of cedentePatterns) {
+  for (const pat of benefPatterns) {
     const m = texto.match(pat);
     if (m) {
-      const nome = limparCedente(m[1]);
+      const nome = limparBeneficiario(m[1]);
       if (nome.length >= 3) { cedente = nome; break; }
     }
   }
@@ -281,7 +277,7 @@ function PixCard({
                 {/* Cedente */}
                 {item.cedente && (
                   <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    <span className="font-semibold text-foreground/70">Cedente:</span> {item.cedente}
+                    <span className="font-semibold text-foreground/70">Beneficiário:</span> {item.cedente}
                   </p>
                 )}
                 {/* Referente */}
