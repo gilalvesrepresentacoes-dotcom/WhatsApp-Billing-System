@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
+import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListClientes, 
@@ -6,11 +7,13 @@ import {
   useUpdateCliente, 
   useListFaturas,
   useListHistoricoMensagens,
+  useImportarExcel,
   getListClientesQueryKey,
   Cliente,
+  type ImportarExcelResult,
 } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock, UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, TableProperties, RefreshCw, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
@@ -741,6 +745,332 @@ function ClienteFormDialog({
   );
 }
 
+// ── Importar Excel Dialog ─────────────────────────────────────────────────────
+
+function prepareFile(
+  file: File,
+  onReady: (dados: string, nomeArquivo: string) => void,
+  onError: () => void,
+) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const arrayBuffer = e.target?.result as ArrayBuffer;
+    if (!arrayBuffer) { onError(); return; }
+    const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array", cellDates: true });
+    for (const sheetName of workbook.SheetNames) {
+      const sheet = workbook.Sheets[sheetName];
+      for (const addr of Object.keys(sheet)) {
+        if (addr.startsWith("!")) continue;
+        const cell = sheet[addr] as XLSX.CellObject;
+        if (cell.t === "d" || (cell.t === "n" && cell.z && XLSX.SSF.is_date(String(cell.z)))) {
+          cell.z = "dd/mm/yyyy";
+        }
+      }
+    }
+    const xlsxBase64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" }) as string;
+    const nomeArquivo = file.name.replace(/\.xls$/i, ".xlsx");
+    onReady(xlsxBase64, nomeArquivo);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function ImportarClientesDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const importarExcel = useImportarExcel();
+
+  const [dragActive, setDragActive] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<ImportarExcelResult | null>(null);
+  const [estruturaAberta, setEstruturaAberta] = useState(false);
+
+  const isXls = file?.name.toLowerCase().endsWith(".xls") && !file?.name.toLowerCase().endsWith(".xlsx");
+
+  const handleDrag = useCallback((e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setDragActive(e.type === "dragenter" || e.type === "dragover");
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setDragActive(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f) {
+      if (/\.(xlsx|xls|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
+      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx, .xls ou .csv.", variant: "destructive" });
+    }
+  }, [toast]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) { setFile(e.target.files[0]); setResult(null); }
+  };
+
+  const handleUpload = () => {
+    if (!file) return;
+    if (isXls) toast({ title: "Arquivo convertido", description: "O formato .xls foi convertido para .xlsx automaticamente." });
+    prepareFile(
+      file,
+      (dados, nomeArquivo) => {
+        importarExcel.mutate(
+          { data: { dados, nomeArquivo } },
+          {
+            onSuccess: (data) => {
+              setResult(data);
+              queryClient.invalidateQueries();
+              if (data.erros.length === 0)
+                toast({ title: "Importação concluída", description: `${data.importados} registros importados com sucesso.` });
+              else
+                toast({ title: "Importação parcial", description: "Ocorreram alguns erros durante a importação." });
+            },
+            onError: () => toast({ title: "Erro de importação", description: "Falha ao processar o arquivo no servidor.", variant: "destructive" }),
+          },
+        );
+      },
+      () => toast({ title: "Erro", description: "Falha ao ler o arquivo.", variant: "destructive" }),
+    );
+  };
+
+  const handleDownloadModelo = () => {
+    const sample = [{
+      "Código cliente": "CLI-001", "Nome cliente": "Mercado Central Ltda",
+      "CNPJ cliente": "12.345.678/0001-99", "Telefone": "11999990001",
+      "Logradouro": "Rua das Flores", "Número": "123", "Complemento": "Sala 4",
+      "Bairro": "Centro", "Cidade": "São Paulo", "Estado": "SP", "CEP": "01310-100",
+      "Ponto de referência": "Próximo ao mercado", "Latitude": "-23.5505", "Longitude": "-46.6333",
+      "Emissão": "01/05/2025", "Vencimento": "31/05/2025",
+      "Referente": "Fornecimento — Maio/2025", "Valor R$": "1500,00",
+      "Data pagamento": "", "Pago R$": "", "Desconto R$": "", "Abatimento R$": "",
+      "Multa R$": "", "Multa%": "", "Juros R$": "", "Juros Mensal %": "", "Acréscimo R$": "",
+      "Forma de pagamento": "Boleto", "Categoria": "Mensalidade",
+      "Número do pedido": "PED-2025-001", "Emissão do pedido": "28/04/2025",
+      "Número da NF-e": "NFe-00001", "Vendedor": "Ana Costa",
+      "Representada": "Distribuidora XYZ", "Observação": "Texto livre opcional", "Carteira CNAB": "109",
+    }];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    ws["!cols"] = Object.keys(sample[0]).map((k) => ({ wch: Math.max(k.length + 2, 14) }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Modelo");
+    XLSX.writeFile(wb, "modelo_importacao.xlsx");
+    toast({ title: "Modelo baixado", description: "Abra o arquivo e preencha com seus dados." });
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setFile(null);
+    setResult(null);
+    setEstruturaAberta(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); else onOpenChange(true); }}>
+      <DialogContent className="max-w-2xl w-full max-h-[90vh] flex flex-col">
+        <DialogHeader className="shrink-0">
+          <DialogTitle className="flex items-center gap-2">
+            <FileSpreadsheet className="h-5 w-5 text-primary" />
+            Importar Clientes via Planilha
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="overflow-y-auto flex-1 min-h-0 space-y-4 pr-1">
+          {/* Upload / Result */}
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+              <div>
+                <p className="font-semibold text-sm">Upload de Planilha</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Aceita <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong>. Cria ou atualiza clientes e faturas.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleDownloadModelo} className="shrink-0">
+                <TableProperties className="mr-2 h-4 w-4" /> Baixar Modelo
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {!result ? (
+                <div
+                  className={cn(
+                    "border-2 border-dashed rounded-xl p-10 text-center flex flex-col items-center justify-center transition-colors cursor-pointer",
+                    dragActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/50",
+                    file ? "bg-muted/30 border-solid border-muted-foreground/30" : "",
+                  )}
+                  onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
+                  onClick={() => !file && document.getElementById("import-clientes-input")?.click()}
+                >
+                  <input
+                    id="import-clientes-input"
+                    type="file"
+                    className="hidden"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={handleChange}
+                  />
+                  {file ? (
+                    <div className="flex flex-col items-center gap-3 w-full">
+                      <div className="h-14 w-14 bg-primary/10 rounded-full flex items-center justify-center">
+                        <FileSpreadsheet className="h-7 w-7 text-primary" />
+                      </div>
+                      <div className="text-center">
+                        <p className="font-medium">{file.name}</p>
+                        <p className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                        {isXls && (
+                          <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1">
+                            <RefreshCw className="h-3 w-3" /> Será convertido para .xlsx
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex gap-3 mt-2">
+                        <Button variant="outline" onClick={(e) => { e.stopPropagation(); setFile(null); setResult(null); }}>
+                          <X className="mr-2 h-4 w-4" /> Remover
+                        </Button>
+                        <Button onClick={(e) => { e.stopPropagation(); handleUpload(); }} disabled={importarExcel.isPending}>
+                          <UploadCloud className="mr-2 h-4 w-4" />
+                          {importarExcel.isPending ? "Processando..." : "Importar Agora"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="h-14 w-14 bg-muted rounded-full flex items-center justify-center mb-3">
+                        <UploadCloud className="h-7 w-7 text-muted-foreground" />
+                      </div>
+                      <p className="font-medium">Clique ou arraste um arquivo</p>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                        Suporta <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong> com até 5MB.
+                      </p>
+                      <Button variant="outline" className="mt-4 pointer-events-none" size="sm">
+                        Selecionar Arquivo
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <div className="flex flex-col items-center py-4 text-center">
+                    <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-600 mb-3 dark:bg-green-900/30">
+                      <CheckCircle2 className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-lg font-semibold">Processamento Concluído</h3>
+                    <p className="text-sm text-muted-foreground mt-0.5">Arquivo <strong>{file?.name}</strong> processado.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-muted p-4 rounded-lg text-center">
+                      <span className="text-3xl font-bold text-primary block">{result.importados}</span>
+                      <span className="text-xs text-muted-foreground">Linhas Importadas</span>
+                    </div>
+                    <div className="bg-muted p-4 rounded-lg text-center">
+                      <span className={cn("text-3xl font-bold block", result.erros.length > 0 ? "text-destructive" : "text-muted-foreground")}>
+                        {result.erros.length}
+                      </span>
+                      <span className="text-xs text-muted-foreground">Erros Encontrados</span>
+                    </div>
+                  </div>
+                  {result.erros.length > 0 && (
+                    <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>Foram encontrados {result.erros.length} erros</AlertTitle>
+                      <AlertDescription className="mt-2 max-h-32 overflow-y-auto">
+                        <ul className="list-disc pl-5 space-y-1 text-xs">
+                          {result.erros.map((erro, i) => <li key={i}>{erro}</li>)}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+            </CardContent>
+            {result && (
+              <CardFooter className="bg-muted/50 justify-between">
+                <Button variant="ghost" size="sm" onClick={handleDownloadModelo}>
+                  <TableProperties className="mr-2 h-4 w-4" /> Baixar Modelo
+                </Button>
+                <Button size="sm" onClick={() => { setFile(null); setResult(null); }}>
+                  Importar Outro Arquivo
+                </Button>
+              </CardFooter>
+            )}
+          </Card>
+
+          {/* Estrutura esperada (colapsável) */}
+          <Card>
+            <CardHeader
+              className="cursor-pointer select-none py-3"
+              onClick={() => setEstruturaAberta((v) => !v)}
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold">Estrutura Esperada da Planilha</p>
+                <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", estruturaAberta && "rotate-180")} />
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Clientes existentes são atualizados quando o <span className="font-mono font-medium">Código cliente</span> ou o telefone já coincidem.
+              </p>
+            </CardHeader>
+            {estruturaAberta && (
+              <CardContent className="pt-0">
+                <div className="rounded-md border overflow-hidden text-xs">
+                  <table className="w-full">
+                    <thead className="bg-muted text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium">Coluna</th>
+                        <th className="px-3 py-2 text-left font-medium">Obrigatório</th>
+                        <th className="px-3 py-2 text-left font-medium">Exemplo</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      <tr className="bg-muted/40">
+                        <td colSpan={3} className="px-3 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Dados do Cliente</td>
+                      </tr>
+                      {[
+                        ["Código cliente", "Não", "CLI-001"],
+                        ["Nome cliente", "Sim", "Mercado Central Ltda"],
+                        ["Telefone", "Sim", "11999999999"],
+                        ["CNPJ cliente", "Não", "12.345.678/0001-99"],
+                        ["Logradouro", "Não", "Rua das Flores"],
+                        ["Número", "Não", "123"],
+                        ["Bairro / Cidade / Estado / CEP", "Não", "Centro / SP / 01310-100"],
+                      ].map(([col, req, ex]) => (
+                        <tr key={col}>
+                          <td className="px-3 py-1.5 font-mono">{col}</td>
+                          <td className={cn("px-3 py-1.5 font-medium", req === "Sim" ? "text-primary" : "text-muted-foreground")}>{req}</td>
+                          <td className="px-3 py-1.5 text-muted-foreground">{ex}</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-muted/40">
+                        <td colSpan={3} className="px-3 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Dados da Fatura</td>
+                      </tr>
+                      {[
+                        ["Vencimento", "Sim", "31/05/2025"],
+                        ["Valor R$", "Sim", "1.500,00"],
+                        ["Referente", "Não", "Serviços — Maio/2025"],
+                        ["Emissão", "Não", "01/05/2025"],
+                        ["Data pagamento", "Não", "05/06/2025 → marca como Pago"],
+                        ["Pago R$", "Não", "1.500,00"],
+                        ["Número do pedido / NF-e", "Não", "PED-001 / NFe-001"],
+                      ].map(([col, req, ex]) => (
+                        <tr key={col}>
+                          <td className="px-3 py-1.5 font-mono">{col}</td>
+                          <td className={cn("px-3 py-1.5 font-medium", req === "Sim" ? "text-primary" : "text-muted-foreground")}>{req}</td>
+                          <td className="px-3 py-1.5 text-muted-foreground">{ex}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            )}
+          </Card>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Página principal ──────────────────────────────────────────────────────────
+
 export default function Clientes() {
   const pageState = usePageState();
   const [search, setSearch] = useState(pageState.get<string>("clientes.search") ?? "");
@@ -748,6 +1078,7 @@ export default function Clientes() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
 
   // Persiste busca
   useEffect(() => { pageState.set("clientes.search", search); }, [search, pageState]);
@@ -805,9 +1136,14 @@ export default function Clientes() {
           <h2 className="text-3xl font-bold tracking-tight">Clientes</h2>
           <p className="text-muted-foreground">Gerencie sua base de clientes e contatos.</p>
         </div>
-        <Button onClick={openCreateDialog} data-testid="button-novo-cliente">
-          <Plus className="mr-2 h-4 w-4" /> Novo Cliente
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" /> Importar Excel
+          </Button>
+          <Button onClick={openCreateDialog} data-testid="button-novo-cliente">
+            <Plus className="mr-2 h-4 w-4" /> Novo Cliente
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -934,6 +1270,12 @@ export default function Clientes() {
         onOpenChange={setIsDialogOpen}
         clienteToEdit={clienteToEdit}
         onSuccess={handleFormSuccess}
+      />
+
+      {/* Import Excel Dialog */}
+      <ImportarClientesDialog
+        open={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
       />
 
     </div>
