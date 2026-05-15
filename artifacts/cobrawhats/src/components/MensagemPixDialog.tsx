@@ -214,7 +214,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
 
   function handleSalvarModelo() {
     updateConfig.mutate(
-      { data: { templatePix: templateEdit || undefined } },
+      { data: { templatePix: templateEdit } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });

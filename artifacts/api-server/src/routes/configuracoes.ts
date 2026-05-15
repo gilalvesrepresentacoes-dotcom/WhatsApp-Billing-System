@@ -25,6 +25,12 @@ router.patch("/configuracoes", async (req, res): Promise<void> => {
   }
 
   const config = await getOrCreateConfig();
+
+  if (Object.keys(parsed.data).length === 0) {
+    res.json({ ...config, updatedAt: config.updatedAt.toISOString() });
+    return;
+  }
+
   const [updated] = await db
     .update(configuracoesTable)
     .set(parsed.data)
