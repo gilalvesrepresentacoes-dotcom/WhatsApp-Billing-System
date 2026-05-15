@@ -213,51 +213,54 @@ function PixCard({
 }: CardProps) {
   const mostrarSugestao =
     !item.clienteId && item.sugestaoClienteId && !sugestaoDescartada.has(item.id);
-  const iniciais = item.clienteNome?.[0]?.toUpperCase() ?? "?";
 
   return (
     <Card className="shadow-sm hover:shadow-md transition-shadow">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
-          <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-800 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0 mt-0.5">
-            {iniciais}
+          {/* Avatar — ícone de pessoa */}
+          <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-800 flex items-center justify-center text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5">
+            <UserCheck className="h-4 w-4" />
           </div>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="font-semibold text-sm leading-tight truncate">
+                {/* Nome do pagador */}
+                <p className="font-bold text-sm leading-snug truncate">
                   {item.clienteNome ?? "Cliente não identificado"}
                 </p>
+                {/* Cedente */}
                 {item.cedente && (
                   <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    <span className="font-medium text-foreground/60">Cedente:</span> {item.cedente}
+                    <span className="font-semibold text-foreground/70">Cedente:</span> {item.cedente}
                   </p>
                 )}
+                {/* Referente */}
                 {item.referente && (
-                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.referente}</p>
+                  <p className="text-xs text-muted-foreground italic mt-0.5 truncate">{item.referente}</p>
                 )}
               </div>
               <button
                 onClick={() => onDeletar(item.id)}
-                className="text-muted-foreground/40 hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
+                className="text-muted-foreground/30 hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {(item.valor != null || item.vencimento) && (
-              <div className="flex items-center gap-3 mt-2">
+              <div className="flex items-center gap-2 mt-2.5">
                 {item.valor != null && (
-                  <span className="flex items-center gap-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
-                    <Flame className="h-3.5 w-3.5" />{fmtMoeda(item.valor)}
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-900/20 dark:text-orange-300 dark:border-orange-800 rounded-full px-2.5 py-1">
+                    <Flame className="h-3 w-3" />{fmtMoeda(item.valor)}
                   </span>
                 )}
                 {item.vencimento && (
-                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <CalendarDays className="h-3.5 w-3.5" />{fmtData(item.vencimento)}
+                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 rounded-full px-2.5 py-1">
+                    <CalendarDays className="h-3 w-3" />{fmtData(item.vencimento)}
                     {item.parcela != null && (
-                      <span className="ml-0.5 text-xs">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
+                      <span className="ml-0.5 opacity-70">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
                     )}
                   </span>
                 )}
