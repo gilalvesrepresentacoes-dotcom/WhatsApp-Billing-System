@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Copy, Check, ExternalLink, MessageCircle, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useGetConfiguracoes, type PixExtracao } from "@workspace/api-client-react";
+import { DEFAULT_TEMPLATE_PIX, resolverTemplatePix } from "@/lib/mensagens";
 
 async function copiarTexto(texto: string): Promise<boolean> {
   try {
@@ -38,19 +39,36 @@ function fmtMoeda(v: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 }
 
-function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string): string {
+function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string, templateCustom?: string | null): string {
   const nome = item.clienteNome ?? "Cliente";
+  const primeiroNome = nome.split(" ")[0];
   const referente = item.referente ?? "—";
   const dataExtracao = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("pt-BR")
     : "—";
   const valor = fmtMoeda(item.valor);
   const vencimento = fmtData(item.vencimento);
-  const pedidoLinha = item.parcela != null
+  const parcelas = item.parcela != null
+    ? `${item.parcela}/${item.parcelaTotal ?? "?"}`
+    : "";
+  const referenteComParcela = item.parcela != null
     ? `${referente} - Parcela ${item.parcela}/${item.parcelaTotal ?? "?"}`
     : referente;
 
-  return `*Olá, ${nome}*\n\nAgradecemos por sua compra na *${empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: ${pedidoLinha}\n📆 Emissão: ${dataExtracao}\n💰 Valor: ${valor}\n📅 Vencimento: *${vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n${linkPublico}`;
+  const template = templateCustom?.trim() || DEFAULT_TEMPLATE_PIX;
+
+  return resolverTemplatePix(template, {
+    nome,
+    primeiroNome,
+    empresa,
+    referente: referenteComParcela,
+    pedido: referente,
+    valor,
+    vencimento,
+    emissao: dataExtracao,
+    parcelas,
+    link: linkPublico,
+  });
 }
 
 interface Props {
@@ -65,6 +83,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const { toast } = useToast();
   const { data: config } = useGetConfiguracoes();
   const empresa = config?.nomeEmpresa ?? "Minha Empresa";
+  const templateCustom = config?.templatePix;
 
   const [mensagem, setMensagem] = useState("");
   const [mensagemGerada, setMensagemGerada] = useState("");
@@ -72,11 +91,11 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
 
   useEffect(() => {
     if (!open) return;
-    const msg = buildMensagem(item, linkPublico, empresa);
+    const msg = buildMensagem(item, linkPublico, empresa, templateCustom);
     setMensagem(msg);
     setMensagemGerada(msg);
     setCopied(false);
-  }, [open, item.id, empresa, linkPublico]);
+  }, [open, item.id, empresa, linkPublico, templateCustom]);
 
   async function handleCopy() {
     const ok = await copiarTexto(mensagem);
@@ -137,6 +156,17 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
               rows={13}
               className="font-mono text-xs resize-none flex-1"
             />
+            {templateCustom?.trim() ? (
+              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />
+                Usando template personalizado das configurações
+              </p>
+            ) : (
+              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-gray-400" />
+                Usando template padrão — personalize em Configurações → Templates PIX
+              </p>
+            )}
           </div>
         </div>
 

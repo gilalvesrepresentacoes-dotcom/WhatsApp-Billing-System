@@ -234,6 +234,30 @@ export function resolverTemplate(
   return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
 }
 
+/** Template padrão para mensagem PIX */
+export const DEFAULT_TEMPLATE_PIX = `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {referente}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n{link}`;
+
+export interface PixTemplateVars {
+  nome: string;
+  primeiroNome: string;
+  empresa: string;
+  referente: string;
+  pedido: string;
+  valor: string;
+  vencimento: string;
+  emissao: string;
+  parcelas: string;
+  link: string;
+}
+
+export function resolverTemplatePix(
+  template: string,
+  vars: PixTemplateVars
+): string {
+  const map: Record<string, string> = { ...vars };
+  return template.replace(/\{(\w+)\}/g, (_, key) => map[key] ?? `{${key}}`);
+}
+
 export function gerarMensagemParaCliente(nome: string, telefone: string, nomeEmpresa = "Minha Empresa"): string {
   return `LEMBRETE DE COBRANCA\n\nOla ${nome},\n\nEntramos em contato para informar que existem faturas em aberto vinculadas ao seu cadastro.\n\nPor favor, acesse o portal do cliente ou entre em contato conosco para regularizar sua situacao e evitar multas e juros.\n\nAgradecemos sua atencao.\n\n---\n${nomeEmpresa}`;
 }

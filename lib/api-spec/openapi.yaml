@@ -1430,6 +1430,9 @@ components:
         templateFormal:
           type: ["string", "null"]
           description: "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}"
+        templatePix:
+          type: ["string", "null"]
+          description: "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}"
         backupAtivo:
           type: boolean
         backupHorario:
@@ -1490,6 +1493,8 @@ components:
         templateNegociacao:
           type: string
         templateFormal:
+          type: string
+        templatePix:
           type: string
         backupAtivo:
           type: boolean

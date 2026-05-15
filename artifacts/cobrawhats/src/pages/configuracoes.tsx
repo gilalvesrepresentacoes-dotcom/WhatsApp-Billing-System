@@ -113,6 +113,40 @@ const VAR_GROUPS = [
   },
 ];
 
+const VAR_GROUPS_PIX = [
+  {
+    id: "pix_cliente",
+    label: "Cliente",
+    color: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+    vars: [
+      { key: "{nome}", desc: "Nome completo do pagador" },
+      { key: "{primeiroNome}", desc: "Primeiro nome do pagador" },
+    ],
+  },
+  {
+    id: "pix_pedido",
+    label: "Pedido / PIX",
+    color: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100",
+    vars: [
+      { key: "{referente}", desc: "Referência do pedido (com parcela se houver)" },
+      { key: "{pedido}", desc: "Referência sem parcela" },
+      { key: "{parcelas}", desc: "Parcela atual/total — ex: 1/4" },
+      { key: "{valor}", desc: "Valor da cobrança (R$)" },
+      { key: "{vencimento}", desc: "Data de vencimento" },
+      { key: "{emissao}", desc: "Data de emissão / extração" },
+      { key: "{link}", desc: "Link público da página PIX" },
+    ],
+  },
+  {
+    id: "pix_empresa",
+    label: "Empresa",
+    color: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+    vars: [
+      { key: "{empresa}", desc: "Nome da empresa remetente" },
+    ],
+  },
+];
+
 const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateCondicaoPagamento: `*Olá, {primeiroNome}*\n\nO vencimento de sua compra *Pedido N° {pedido} valor total de R$ {valorTotal}* emitido em {emissao} foi programado para:\n\n*CONDIÇÃO DE PAGAMENTO:*\n\n{lista_parcelas}\n\nBom trabalho para você!\n\nFique por dentro das nossas novidades no Instagram:\n👉 @sabbathprofissionalmoc\n—\n{empresa}`,
   templateAvisoVencimento: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {numeroPedidoParcela}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\nCheckout de Pagamentos👇Pix toque copie.\n{link}`,
@@ -121,6 +155,7 @@ const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateAtrasoCurto: `FATURA EM ATRASO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dia(s) em atraso.\n\nRegularize agora:\n{link}\n\nMulta atual: {multa} ({multaPercent})\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n{empresa} - Evite juros`,
   templateNegociacao: `OPORTUNIDADE DE RENEGOCIACAO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - {desconto}\nOPCAO 2: Parcelamento em 3x - {parcela}/mes\n\nRenegocie agora: {link}\n\n---\n{empresa} - Boa fe sempre`,
   templateFormal: `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) {nome},\n\nSua divida referente a {descricao} no valor original de {valor} esta ha {dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: {valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n{empresa} - Recuperacao de Credito`,
+  templatePix: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {referente}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n{link}`,
 };
 
 const EXEMPLO_VARS: Record<string, string> = {
@@ -128,6 +163,9 @@ const EXEMPLO_VARS: Record<string, string> = {
   valorTotal: "3.750,00",
   lista_parcelas: "2085-1/3   15/05/2026   R$ 1.250,00\n2085-2/3   15/06/2026   R$ 1.250,00\n2085-3/3   15/07/2026   R$ 1.250,00",
   numeroPedidoParcela: "2085-1/3",
+  referente: "Referente Ao Pedido 2085 - Parcela 1/4",
+  pedido: "2085",
+  parcelas: "1/4",
   nome: "João Silva",
   cnpj: "123.456.789-00",
   codigo: "CLI-2085",
@@ -138,13 +176,11 @@ const EXEMPLO_VARS: Record<string, string> = {
   valor: "R$ 1.250,00",
   descricao: "Parcela 2/3 - Fornecimento Mensal",
   link: "https://pagamento.cobrawhats.com/pay/123",
-  pedido: "2085",
   nfe: "NF-12345",
   vendedor: "Gil Alves",
   representada: "Sabbath Profissional Moc",
   formaPagamento: "PIX",
   categoria: "Revenda de mercadoria",
-  parcelas: "2/3",
   observacao: "Cliente preferencial - aguarda contato",
   vencimento: "15/05/2026",
   emissao: "15/04/2026",
@@ -173,6 +209,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
   templateAtrasoCurto: "Atraso Curto",
   templateNegociacao: "Negociação",
   templateFormal: "Formal",
+  templatePix: "PIX Extrator",
 };
 
 const TEMPLATE_COLORS: Record<string, string> = {
@@ -183,6 +220,7 @@ const TEMPLATE_COLORS: Record<string, string> = {
   templateAtrasoCurto: "bg-orange-100 text-orange-800",
   templateNegociacao: "bg-purple-100 text-purple-800",
   templateFormal: "bg-red-100 text-red-800",
+  templatePix: "bg-green-100 text-green-800",
 };
 
 const TEMPLATE_BORDER_COLORS: Record<string, string> = {
@@ -193,6 +231,7 @@ const TEMPLATE_BORDER_COLORS: Record<string, string> = {
   templateAtrasoCurto: "border-orange-200 hover:border-orange-400 hover:bg-orange-50",
   templateNegociacao: "border-purple-200 hover:border-purple-400 hover:bg-purple-50",
   templateFormal: "border-red-200 hover:border-red-400 hover:bg-red-50",
+  templatePix: "border-green-200 hover:border-green-400 hover:bg-green-50",
 };
 
 const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
@@ -203,6 +242,7 @@ const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
   templateAtrasoCurto: "Enviada nos primeiros dias após o vencimento",
   templateNegociacao: "Oferece desconto ou parcelamento para recuperar dívidas",
   templateFormal: "Tom jurídico para cobranças com risco de negativação",
+  templatePix: "Mensagem enviada ao abrir 'WhatsApp' no Extrator PIX com link de pagamento",
 };
 
 const configSchema = z.object({
@@ -220,6 +260,7 @@ const configSchema = z.object({
   templateAtrasoCurto: z.string().optional().or(z.literal("")),
   templateNegociacao: z.string().optional().or(z.literal("")),
   templateFormal: z.string().optional().or(z.literal("")),
+  templatePix: z.string().optional().or(z.literal("")),
   backupAtivo: z.boolean(),
   backupHorario: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   backupRetencaoDias: z.coerce.number().int().min(1).max(365),
@@ -233,14 +274,14 @@ const configSchema = z.object({
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
-type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal";
+type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal" | "templatePix";
 
-function VarGroupPicker({ onInsert }: { onInsert: (v: string) => void }) {
-  const [openGroup, setOpenGroup] = useState<string | null>("cliente");
+function VarGroupPicker({ onInsert, groups = VAR_GROUPS }: { onInsert: (v: string) => void; groups?: typeof VAR_GROUPS }) {
+  const [openGroup, setOpenGroup] = useState<string | null>(groups[0]?.id ?? null);
 
   return (
     <div className="border rounded-md divide-y text-xs">
-      {VAR_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.id}>
           <button
             type="button"
@@ -312,7 +353,10 @@ function TemplateEditor({
         Clique em uma variável para inserir no cursor. Passe o mouse para ver a descrição.
       </p>
 
-      <VarGroupPicker onInsert={insertAtCursor} />
+      <VarGroupPicker
+        onInsert={insertAtCursor}
+        groups={fieldKey === "templatePix" ? VAR_GROUPS_PIX : VAR_GROUPS}
+      />
 
       <Textarea
         ref={textareaRef}
@@ -346,6 +390,7 @@ export default function Configuracoes() {
     "templateAtrasoCurto",
     "templateNegociacao",
     "templateFormal",
+    "templatePix",
   ];
 
   function handlePickerSelect(key: TemplateKey) {
@@ -370,6 +415,7 @@ export default function Configuracoes() {
       templateAtrasoCurto: "",
       templateNegociacao: "",
       templateFormal: "",
+      templatePix: "",
       backupAtivo: true,
       backupHorario: "06:00",
       backupRetencaoDias: 30,
@@ -401,6 +447,7 @@ export default function Configuracoes() {
         templateAtrasoCurto: config.templateAtrasoCurto || "",
         templateNegociacao: config.templateNegociacao || "",
         templateFormal: config.templateFormal || "",
+        templatePix: config.templatePix || "",
         backupAtivo: config.backupAtivo ?? true,
         backupHorario: config.backupHorario ?? "06:00",
         backupRetencaoDias: config.backupRetencaoDias ?? 30,
@@ -425,6 +472,7 @@ export default function Configuracoes() {
       templateAtrasoCurto: values.templateAtrasoCurto || undefined,
       templateNegociacao: values.templateNegociacao || undefined,
       templateFormal: values.templateFormal || undefined,
+      templatePix: values.templatePix || undefined,
     };
     updateConfig.mutate(
       { data },
@@ -469,6 +517,7 @@ export default function Configuracoes() {
     "templateAtrasoCurto",
     "templateNegociacao",
     "templateFormal",
+    "templatePix",
   ];
 
   return (

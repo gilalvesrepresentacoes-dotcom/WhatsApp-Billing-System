@@ -18,6 +18,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   templateAtrasoCurto: text("template_atraso_curto"),
   templateNegociacao: text("template_negociacao"),
   templateFormal: text("template_formal"),
+  templatePix: text("template_pix"),
   backupAtivo: boolean("backup_ativo").notNull().default(true),
   backupHorario: text("backup_horario").notNull().default("06:00"),
   backupRetencaoDias: integer("backup_retencao_dias").notNull().default(30),

@@ -21,6 +21,7 @@ export interface ConfiguracoesUpdate {
   templateAtrasoCurto?: string;
   templateNegociacao?: string;
   templateFormal?: string;
+  templatePix?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;

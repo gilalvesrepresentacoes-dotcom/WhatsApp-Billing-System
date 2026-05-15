@@ -358,6 +358,11 @@ export interface Configuracoes {
    * @nullable
    */
   templateFormal?: string | null;
+  /**
+   * Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}
+   * @nullable
+   */
+  templatePix?: string | null;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
@@ -393,6 +398,7 @@ export interface ConfiguracoesUpdate {
   templateAtrasoCurto?: string;
   templateNegociacao?: string;
   templateFormal?: string;
+  templatePix?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;

@@ -840,6 +840,12 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
     ),
+  templatePix: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}",
+    ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -892,6 +898,7 @@ export const UpdateConfiguracoesBody = zod.object({
   templateAtrasoCurto: zod.string().optional(),
   templateNegociacao: zod.string().optional(),
   templateFormal: zod.string().optional(),
+  templatePix: zod.string().optional(),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -954,6 +961,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .nullish()
     .describe(
       "Custom template for formal notice message. Variables: {nome}, {valor}, {dias}, {descricao}, {empresa}, {valorAtualizado}",
+    ),
+  templatePix: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}",
     ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
