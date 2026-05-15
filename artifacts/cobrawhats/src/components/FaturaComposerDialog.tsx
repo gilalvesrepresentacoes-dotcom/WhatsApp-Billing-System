@@ -21,6 +21,10 @@ import {
   gerarMensagemFormal,
   gerarMensagemCondicaoPagamento,
   resolverTemplate,
+  resolverTemplatePix,
+  DEFAULT_TEMPLATE_PIX,
+  formatMoeda,
+  formatDataPtBR,
   TIPO_TEMPLATE_KEY,
 } from "@/lib/mensagens";
 import {
@@ -57,7 +61,9 @@ async function copiarTexto(texto: string): Promise<boolean> {
   } catch { return false; }
 }
 
-const TIPOS: TipoMensagem[] = [
+type ExtendedTipo = TipoMensagem | "pix";
+
+const TIPOS: ExtendedTipo[] = [
   "condicao_pagamento",
   "aviso_vencimento",
   "preventiva",
@@ -65,9 +71,10 @@ const TIPOS: TipoMensagem[] = [
   "atraso_curto",
   "negociacao",
   "formal",
+  "pix",
 ];
 
-const TIPO_LABELS: Record<TipoMensagem, string> = {
+const TIPO_LABELS: Record<ExtendedTipo, string> = {
   condicao_pagamento: "Condição Pagamento",
   aviso_vencimento: "Aviso Vencimento",
   preventiva: "Preventiva",
@@ -75,9 +82,10 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
   atraso_curto: "Atraso Curto",
   negociacao: "Negociação",
   formal: "Formal",
+  pix: "Mensagem PIX",
 };
 
-const TIPO_COLORS: Record<TipoMensagem, string> = {
+const TIPO_COLORS: Record<ExtendedTipo, string> = {
   condicao_pagamento: "border-emerald-200 bg-white text-emerald-500 hover:bg-emerald-50 hover:border-emerald-300",
   aviso_vencimento:   "border-emerald-300 bg-white text-emerald-600 hover:bg-emerald-50 hover:border-emerald-400",
   preventiva:         "border-green-300   bg-white text-green-600   hover:bg-green-50   hover:border-green-400",
@@ -85,9 +93,10 @@ const TIPO_COLORS: Record<TipoMensagem, string> = {
   atraso_curto:       "border-green-500   bg-white text-green-700   hover:bg-green-100  hover:border-green-600",
   negociacao:         "border-green-600   bg-white text-green-800   hover:bg-green-100  hover:border-green-700",
   formal:             "border-green-700   bg-white text-green-900   hover:bg-green-100  hover:border-green-800",
+  pix:                "border-blue-400    bg-white text-blue-700   hover:bg-blue-50    hover:border-blue-500",
 };
 
-const TIPO_SELECTED: Record<TipoMensagem, string> = {
+const TIPO_SELECTED: Record<ExtendedTipo, string> = {
   condicao_pagamento: "bg-emerald-500 border-emerald-500 text-white",
   aviso_vencimento:   "bg-emerald-600 border-emerald-600 text-white",
   preventiva:         "bg-green-600   border-green-600   text-white",
@@ -95,6 +104,7 @@ const TIPO_SELECTED: Record<TipoMensagem, string> = {
   atraso_curto:       "bg-green-700   border-green-700   text-white",
   negociacao:         "bg-green-800   border-green-800   text-white",
   formal:             "bg-green-900   border-green-900   text-white",
+  pix:                "bg-blue-600    border-blue-600    text-white",
 };
 
 function gerarPorTipoFallback(
@@ -165,7 +175,7 @@ interface FaturaComposerDialogProps {
   onOpenChange: (open: boolean) => void;
   fatura: Fatura;
   nomeEmpresa?: string;
-  tipoInicial?: TipoMensagem;
+  tipoInicial?: ExtendedTipo;
 }
 
 export function FaturaComposerDialog({
@@ -198,8 +208,42 @@ export function FaturaComposerDialog({
 
   const empresa = config?.nomeEmpresa ?? nomeEmpresa;
 
+  /** Gera mensagem no formato PIX (extrator) a partir dos dados da fatura */
+  function calcPixMsg(): { texto: string; usouTemplate: boolean } {
+    const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    const templateSalvo = config?.templatePixPersonalizado && config?.templatePix
+      ? config.templatePix
+      : null;
+    const tpl = templateSalvo ?? DEFAULT_TEMPLATE_PIX;
+    const usouTemplate = !!templateSalvo;
+
+    const numeroPedido = fatura.numeroPedido ?? fatura.descricao ?? "—";
+    const parcelas = fatura.parcelaAtual && fatura.parcelaTotal
+      ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+      : "";
+    const referente = fatura.parcelaAtual && fatura.parcelaTotal
+      ? `${numeroPedido} - Parcela ${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+      : numeroPedido;
+    const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;
+
+    const texto = resolverTemplatePix(tpl, {
+      nome: fatura.clienteNome,
+      primeiroNome: fatura.clienteNome.split(" ")[0],
+      empresa,
+      referente,
+      pedido: numeroPedido,
+      valor: formatMoeda(fatura.valor),
+      vencimento: formatDataPtBR(fatura.vencimento),
+      emissao: formatDataPtBR(emissao),
+      parcelas,
+      link,
+    });
+    return { texto, usouTemplate };
+  }
+
   /** Retorna { texto, usouTemplate } para um tipo */
-  function calcMsg(tipo: TipoMensagem): { texto: string; usouTemplate: boolean } {
+  function calcMsg(tipo: ExtendedTipo): { texto: string; usouTemplate: boolean } {
+    if (tipo === "pix") return calcPixMsg();
     const chave = TIPO_TEMPLATE_KEY[tipo] as keyof typeof config;
     const templateSalvo = config ? (config[chave] as string | null | undefined) : null;
     const parcelas = tipo === "condicao_pagamento" ? parcelasDoPedido : undefined;
@@ -216,7 +260,7 @@ export function FaturaComposerDialog({
   };
 
   const [tipoAuto, setTipoAuto] = useState<TipoMensagem>(calcTipoAuto);
-  const [tipoSelecionado, setTipoSelecionado] = useState<TipoMensagem>("condicao_pagamento");
+  const [tipoSelecionado, setTipoSelecionado] = useState<ExtendedTipo>("condicao_pagamento");
   const [mensagem, setMensagem] = useState(() => calcMsg("condicao_pagamento").texto);
   const [mensagemGerada, setMensagemGerada] = useState(() => calcMsg("condicao_pagamento").texto);
   const [usouTemplate, setUsouTemplate] = useState(() => calcMsg(calcTipoAuto()).usouTemplate);
@@ -261,7 +305,7 @@ export function FaturaComposerDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, open]);
 
-  function handleTipoChange(t: TipoMensagem) {
+  function handleTipoChange(t: ExtendedTipo) {
     const { texto, usouTemplate: ut } = calcMsg(t);
     setTipoSelecionado(t);
     setMensagem(texto);
@@ -292,7 +336,7 @@ export function FaturaComposerDialog({
           faturaId: fatura.id,
           clienteNome: fatura.clienteNome,
           telefone: fatura.clienteTelefone ?? "",
-          tipoMensagem: tipoSelecionado,
+          tipoMensagem: tipoSelecionado === "pix" ? "aviso_vencimento" : tipoSelecionado,
           mensagem,
           status: "simulado",
         },
@@ -326,7 +370,7 @@ export function FaturaComposerDialog({
         id: fatura.clienteId,
         data: {
           faturaId: fatura.id,
-          tipoMensagem: tipoSelecionado,
+          tipoMensagem: tipoSelecionado === "pix" ? "aviso_vencimento" : tipoSelecionado,
           mensagem,
         },
       },
