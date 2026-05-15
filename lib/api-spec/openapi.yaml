@@ -1433,6 +1433,9 @@ components:
         templatePix:
           type: ["string", "null"]
           description: "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}"
+        templatePixPersonalizado:
+          type: boolean
+          description: "Whether to use the custom PIX template (true) or the default one (false)"
         backupAtivo:
           type: boolean
         backupHorario:
@@ -1496,6 +1499,8 @@ components:
           type: string
         templatePix:
           type: string
+        templatePixPersonalizado:
+          type: boolean
         backupAtivo:
           type: boolean
         backupHorario:

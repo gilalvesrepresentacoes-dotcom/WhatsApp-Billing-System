@@ -846,6 +846,12 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}",
     ),
+  templatePixPersonalizado: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether to use the custom PIX template (true) or the default one (false)",
+    ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -899,6 +905,7 @@ export const UpdateConfiguracoesBody = zod.object({
   templateNegociacao: zod.string().optional(),
   templateFormal: zod.string().optional(),
   templatePix: zod.string().optional(),
+  templatePixPersonalizado: zod.boolean().optional(),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -967,6 +974,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .nullish()
     .describe(
       "Custom template for PIX extraction WhatsApp message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {referente}, {valor}, {vencimento}, {emissao}, {parcelas}, {link}",
+    ),
+  templatePixPersonalizado: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether to use the custom PIX template (true) or the default one (false)",
     ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),

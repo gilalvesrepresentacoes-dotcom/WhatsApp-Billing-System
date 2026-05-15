@@ -58,6 +58,8 @@ export interface Configuracoes {
    * @nullable
    */
   templatePix?: string | null;
+  /** Whether to use the custom PIX template (true) or the default one (false) */
+  templatePixPersonalizado?: boolean;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
