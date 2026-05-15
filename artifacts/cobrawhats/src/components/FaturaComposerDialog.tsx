@@ -295,7 +295,10 @@ export function FaturaComposerDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parcelasDoPedido, open]);
 
-  // Regenera ao carregar configurações (templates podem ter chegado depois)
+  // Regenera ao carregar configurações (templates podem ter chegado depois do dialog abrir)
+  // Não inclui `open` nas deps: a inicialização já é feita no efeito acima.
+  // Sem `open`, o efeito roda apenas quando config chega/muda com o dialog já aberto,
+  // evitando sobrescrever tipoSelecionado com closure obsoleta.
   useEffect(() => {
     if (!open || !config) return;
     const { texto, usouTemplate: ut } = calcMsg(tipoSelecionado);
@@ -303,7 +306,7 @@ export function FaturaComposerDialog({
     setMensagemGerada(texto);
     setUsouTemplate(ut);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, open]);
+  }, [config]);
 
   function handleTipoChange(t: ExtendedTipo) {
     const { texto, usouTemplate: ut } = calcMsg(t);
