@@ -18,6 +18,7 @@ import {
   useSalvarPixExtracao,
   useDeletarPixExtracao,
   useVincularPixExtracao,
+  getListarPixExtracoesQueryKey,
   type PixExtracao,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,7 @@ PDFJS.GlobalWorkerOptions.workerSrc = new URL(
 
 // ── Constantes ──────────────────────────────────────────────────────────────
 const PAGE_SIZE = 10;
-const RECENTES_LIMIT = 8;
+const RECENTES_LIMIT = 10;
 
 // ── Formatação ───────────────────────────────────────────────────────────────
 function fmtMoeda(v: number | null | undefined) {
@@ -381,8 +382,11 @@ export default function ExtratorPix() {
           parcelaTotal: dadosTexto.parcelaTotal,
         },
       }, {
-        onSuccess: () => {
-          qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
+        onSuccess: (novoItem) => {
+          // Atualiza o cache imediatamente — novo item aparece no topo de Recentes
+          qc.setQueryData<PixExtracao[]>(getListarPixExtracoesQueryKey(), (prev) =>
+            prev ? [novoItem, ...prev] : [novoItem],
+          );
           toast({ title: "PIX extraído com sucesso!", description: file.name });
         },
         onError: () => toast({ title: "Erro ao salvar", variant: "destructive" }),
@@ -424,7 +428,7 @@ export default function ExtratorPix() {
     if (!item.sugestaoClienteId) return;
     vincular.mutate({ id: item.id, data: { clienteId: item.sugestaoClienteId } }, {
       onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
+        qc.invalidateQueries({ queryKey: getListarPixExtracoesQueryKey() });
         toast({ title: "Cliente vinculado!" });
       },
     });
@@ -437,7 +441,7 @@ export default function ExtratorPix() {
   function handleDeletar(id: number) {
     deletar.mutate({ id }, {
       onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["listarPixExtracoes"] });
+        qc.invalidateQueries({ queryKey: getListarPixExtracoesQueryKey() });
         toast({ title: "Extração removida." });
       },
     });
