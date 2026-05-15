@@ -370,7 +370,10 @@ export default function ExtratorPix() {
 
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-  function getLinkPublico(token: string) {
+  function getLinkPublico(token: string, shortCode?: string | null) {
+    if (shortCode) {
+      return `${window.location.origin}${base}/api/px/${shortCode}`;
+    }
     return `${window.location.origin}${base}/pix/${token}`;
   }
 
@@ -443,7 +446,7 @@ export default function ExtratorPix() {
   }
 
   function enviarLink(item: PixItem) {
-    navigator.clipboard.writeText(getLinkPublico(item.token));
+    navigator.clipboard.writeText(getLinkPublico(item.token, item.shortCode));
     toast({ title: "Link copiado!", description: "Envie para o cliente pagar." });
   }
 
@@ -682,7 +685,7 @@ export default function ExtratorPix() {
           open={!!mensagemItem}
           onOpenChange={(v) => { if (!v) setMensagemItem(null); }}
           item={mensagemItem}
-          linkPublico={getLinkPublico(mensagemItem.token)}
+          linkPublico={getLinkPublico(mensagemItem.token, mensagemItem.shortCode)}
           telefone={mensagemItem.sugestaoClienteTelefone}
         />
       )}

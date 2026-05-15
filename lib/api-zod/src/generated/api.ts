@@ -1138,6 +1138,12 @@ export const ListarHistoricoImportacoesResponse = zod.array(
 export const ListarPixExtracoesResponseItem = zod.object({
   id: zod.number(),
   token: zod.string(),
+  shortCode: zod
+    .string()
+    .nullish()
+    .describe(
+      "Short 8-char code for the public PIX link (e.g., \/px\/a3f8b2c1)",
+    ),
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),
@@ -1180,6 +1186,12 @@ export const GetPixLinkParams = zod.object({
 export const GetPixLinkResponse = zod.object({
   id: zod.number(),
   token: zod.string(),
+  shortCode: zod
+    .string()
+    .nullish()
+    .describe(
+      "Short 8-char code for the public PIX link (e.g., \/px\/a3f8b2c1)",
+    ),
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),
@@ -1217,6 +1229,12 @@ export const VincularPixExtracaoBody = zod.object({
 export const VincularPixExtracaoResponse = zod.object({
   id: zod.number(),
   token: zod.string(),
+  shortCode: zod
+    .string()
+    .nullish()
+    .describe(
+      "Short 8-char code for the public PIX link (e.g., \/px\/a3f8b2c1)",
+    ),
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),

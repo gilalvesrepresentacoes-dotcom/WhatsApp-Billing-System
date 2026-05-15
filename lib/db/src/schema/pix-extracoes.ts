@@ -5,6 +5,7 @@ import { faturasTable } from "./faturas";
 export const pixExtracoesTable = pgTable("pix_extracoes", {
   id: serial("id").primaryKey(),
   token: text("token").notNull().unique(),
+  shortCode: text("short_code").unique(),
   clienteId: integer("cliente_id").references(() => clientesTable.id, { onDelete: "set null" }),
   faturaId: integer("fatura_id").references(() => faturasTable.id, { onDelete: "set null" }),
   clienteNome: text("cliente_nome"),

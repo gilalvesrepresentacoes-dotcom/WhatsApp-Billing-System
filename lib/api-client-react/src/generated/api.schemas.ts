@@ -648,6 +648,11 @@ export interface HistoricoMensagemInput {
 export interface PixExtracao {
   id: number;
   token: string;
+  /**
+   * Short 8-char code for the public PIX link (e.g., /px/a3f8b2c1)
+   * @nullable
+   */
+  shortCode?: string | null;
   /** @nullable */
   clienteId?: number | null;
   /** @nullable */

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { db, pixExtracoesTable, clientesTable } from "@workspace/db";
-import { eq, desc, ilike, or } from "drizzle-orm";
+import { eq, desc, ilike, isNull } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -20,6 +20,10 @@ interface PixSalvarBody {
 interface PixVincularBody {
   clienteId?: number | null;
   faturaId?: number | null;
+}
+
+function gerarShortCode(): string {
+  return randomBytes(4).toString("hex");
 }
 
 async function sugerirCliente(clienteNome: string | null | undefined) {
@@ -54,6 +58,21 @@ function formatExtracao(
   };
 }
 
+/** Redirect short link: /api/px/:code → /pix/:token (frontend page) */
+router.get("/px/:code", async (req, res): Promise<void> => {
+  try {
+    const [row] = await db.select({ token: pixExtracoesTable.token })
+      .from(pixExtracoesTable)
+      .where(eq(pixExtracoesTable.shortCode, req.params.code));
+    if (!row) { res.status(404).send("Link não encontrado"); return; }
+    const base = process.env.BASE_PATH?.replace(/\/$/, "") ?? "";
+    res.redirect(`${base}/pix/${row.token}`);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao redirecionar link curto PIX");
+    res.status(500).send("Erro interno");
+  }
+});
+
 router.get("/pix/link/:token", async (req, res): Promise<void> => {
   try {
     const [row] = await db.select().from(pixExtracoesTable)
@@ -71,6 +90,18 @@ router.get("/pix", async (req, res): Promise<void> => {
     const rows = await db.select().from(pixExtracoesTable)
       .orderBy(desc(pixExtracoesTable.createdAt))
       .limit(100);
+
+    // Lazy backfill: generate shortCode for rows that don't have one yet
+    const semCodigo = rows.filter(r => !r.shortCode);
+    if (semCodigo.length > 0) {
+      await Promise.all(semCodigo.map(async (r) => {
+        const code = gerarShortCode();
+        await db.update(pixExtracoesTable)
+          .set({ shortCode: code })
+          .where(eq(pixExtracoesTable.id, r.id));
+        r.shortCode = code;
+      }));
+    }
 
     const result = await Promise.all(rows.map(async (row) => {
       if (row.clienteId) return formatExtracao(row);
@@ -91,10 +122,12 @@ router.post("/pix/salvar", async (req, res): Promise<void> => {
 
   const { pixCode, clienteNome, cedente, referente, valor, vencimento, parcela, parcelaTotal } = body;
   const token = randomBytes(24).toString("hex");
+  const shortCode = gerarShortCode();
 
   try {
     const [row] = await db.insert(pixExtracoesTable).values({
       token,
+      shortCode,
       pixCode,
       clienteNome: clienteNome ?? null,
       cedente: cedente ?? null,

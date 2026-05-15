@@ -1868,6 +1868,9 @@ components:
           type: integer
         token:
           type: string
+        shortCode:
+          type: ["string", "null"]
+          description: "Short 8-char code for the public PIX link (e.g., /px/a3f8b2c1)"
         clienteId:
           type: ["integer", "null"]
         faturaId:
