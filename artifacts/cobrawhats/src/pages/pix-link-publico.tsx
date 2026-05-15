@@ -175,32 +175,32 @@ export default function PixLinkPublico() {
               </div>
             )}
 
-            {/* Valor / Vencimento / Parcela */}
-            <div className="flex flex-wrap gap-3">
+            {/* Valor / Vencimento / Parcela — mesma linha */}
+            <div className="flex items-stretch gap-2">
               {data.valor != null && (
-                <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5">
+                <div className="flex-1 flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5 min-w-0">
                   <Banknote className="h-4 w-4 text-green-600 flex-shrink-0" />
-                  <div>
-                    <p className="text-[10px] font-semibold text-green-600 uppercase tracking-widest leading-none mb-0.5">Valor</p>
-                    <p className="text-green-800 font-bold text-base">{fmtMoeda(data.valor)}</p>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-semibold text-green-600 uppercase tracking-widest leading-none mb-0.5">Valor</p>
+                    <p className="text-green-800 font-bold text-sm truncate">{fmtMoeda(data.valor)}</p>
                   </div>
                 </div>
               )}
               {data.vencimento && (
-                <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5">
+                <div className="flex-1 flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2.5 min-w-0">
                   <Calendar className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                  <div>
-                    <p className="text-[10px] font-semibold text-blue-500 uppercase tracking-widest leading-none mb-0.5">Vencimento</p>
-                    <p className="text-blue-800 font-bold text-base">{fmtData(data.vencimento)}</p>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-semibold text-blue-500 uppercase tracking-widest leading-none mb-0.5">Vencimento</p>
+                    <p className="text-blue-800 font-bold text-sm truncate">{fmtData(data.vencimento)}</p>
                   </div>
                 </div>
               )}
               {data.parcela != null && (
-                <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5">
+                <div className="flex-1 flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 min-w-0">
                   <Hash className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Parcela</p>
-                    <p className="text-gray-700 font-bold text-base">
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Parcela</p>
+                    <p className="text-gray-700 font-bold text-sm truncate">
                       {data.parcela}{data.parcelaTotal ? `/${data.parcelaTotal}` : ""}
                     </p>
                   </div>
