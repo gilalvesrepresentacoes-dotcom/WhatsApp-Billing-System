@@ -104,10 +104,23 @@ export function gerarMensagemDiaVencimento(
 }
 
 export function gerarMensagemAtrasoCurto(
-  nome: string, valor: number, dias: number, link: string, descricao: string, nomeEmpresa = "Minha Empresa"
+  nome: string,
+  valor: number,
+  dias: number,
+  link: string,
+  descricao: string,
+  nomeEmpresa = "Minha Empresa",
+  numeroPedido?: string | null,
+  parcelaAtual?: number | null,
+  parcelaTotal?: number | null,
+  vencimento?: string | null,
 ): string {
-  const multa = valor * 0.02;
-  return `FATURA EM ATRASO\n\n${nome}, identificamos que sua fatura ${descricao} de ${formatMoeda(valor)} esta ha ${dias} dia(s) em atraso.\n\nRegularize agora:\n${link}\n\nMulta atual: ${formatMoeda(multa)} (2%)\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n${nomeEmpresa} - Evite juros`;
+  const pedido = numeroPedido ?? descricao;
+  const parcelaStr = parcelaAtual && parcelaTotal
+    ? `*${parcelaAtual}/${parcelaTotal}*`
+    : "";
+  const vencimentoStr = vencimento ? `*${formatDataPtBR(vencimento)}*` : "";
+  return `-- PARCELA EM ATRASO --\n\nOla\n${nome}\n\nSua compra pedido Nº ${pedido} parcela ${parcelaStr} com vencimento em ${vencimentoStr} no Valor de ${formatMoeda(valor)} está em atraso.\n\nProvidencie o pagamento para regularização.\nSe já pagou desconsidere este lembrete.\n\nCheckout Pagamento 👇 Pix Toque Copie\n${link}`;
 }
 
 export function gerarMensagemNegociacao(
@@ -137,10 +150,10 @@ export function gerarMensagemParaFatura(fatura: Fatura, nomeEmpresa = "Minha Emp
   let mensagem = "";
   if (tipo === "preventiva") mensagem = gerarMensagemPreventiva(fatura.clienteNome, fatura.valor, fatura.vencimento, link, descricao, nomeEmpresa);
   else if (tipo === "dia_vencimento") mensagem = gerarMensagemDiaVencimento(fatura.clienteNome, fatura.valor, link, descricao, nomeEmpresa);
-  else if (tipo === "atraso_curto") mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso, link, descricao, nomeEmpresa);
+  else if (tipo === "atraso_curto") mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso, link, descricao, nomeEmpresa, fatura.numeroPedido, fatura.parcelaAtual, fatura.parcelaTotal, fatura.vencimento);
   else if (tipo === "negociacao") mensagem = gerarMensagemNegociacao(fatura.clienteNome, fatura.valor, fatura.diasAtraso, link, descricao, nomeEmpresa);
   else if (tipo === "formal") mensagem = gerarMensagemFormal(fatura.clienteNome, fatura.valor, fatura.diasAtraso, descricao, nomeEmpresa);
-  else mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso || 1, link, descricao, nomeEmpresa);
+  else mensagem = gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, fatura.diasAtraso || 1, link, descricao, nomeEmpresa, fatura.numeroPedido, fatura.parcelaAtual, fatura.parcelaTotal, fatura.vencimento);
 
   return { tipo, mensagem };
 }

@@ -152,7 +152,7 @@ function gerarPorTipoFallback(
     case "dia_vencimento":
       return gerarMensagemDiaVencimento(fatura.clienteNome, fatura.valor, link, descricao, nomeEmpresa);
     case "atraso_curto":
-      return gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, dias, link, descricao, nomeEmpresa);
+      return gerarMensagemAtrasoCurto(fatura.clienteNome, fatura.valor, dias, link, descricao, nomeEmpresa, fatura.numeroPedido, fatura.parcelaAtual, fatura.parcelaTotal, fatura.vencimento);
     case "negociacao":
       return gerarMensagemNegociacao(fatura.clienteNome, fatura.valor, dias, link, descricao, nomeEmpresa);
     case "formal":
