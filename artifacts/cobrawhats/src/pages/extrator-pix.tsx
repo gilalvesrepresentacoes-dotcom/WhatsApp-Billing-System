@@ -111,6 +111,7 @@ function extrairVencimentoEParcela(texto: string) {
   let cedente: string | undefined;
   let referenteTexto: string | undefined;
   let pagador: string | undefined;
+  let valorTexto: number | undefined;
 
   // Vencimento
   const vencPatterns = [
@@ -131,6 +132,25 @@ function extrairVencimentoEParcela(texto: string) {
   for (const pat of parcPatterns) {
     const m = texto.match(pat);
     if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
+  }
+
+  // Valor — extrai do texto do PDF como fallback quando o QR Code não traz campo 54
+  const valorPatterns = [
+    /valor\s+(?:do\s+documento|cobrado|total|da\s+parcela|pix)[:\s]+R?\$?\s*([\d.,]+)/i,
+    /valor[:\s]+R?\$?\s*([\d.,]+)/i,
+    /R\$\s*([\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2}))/,
+  ];
+  for (const pat of valorPatterns) {
+    const m = texto.match(pat);
+    if (m) {
+      const raw = m[1].trim();
+      // normaliza "1.234,56" → 1234.56 e "1234.56" → 1234.56
+      const norm = raw.includes(",")
+        ? raw.replace(/\./g, "").replace(",", ".")
+        : raw;
+      const parsed = parseFloat(norm);
+      if (!isNaN(parsed) && parsed > 0) { valorTexto = parsed; break; }
+    }
   }
 
   // Cedente — captura a linha inteira após "Cedente:" sem modificar o conteúdo
@@ -183,7 +203,7 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador };
+  return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador, valorTexto };
 }
 
 // ── Tipo local ────────────────────────────────────────────────────────────────
@@ -379,7 +399,7 @@ export default function ExtratorPix() {
           clienteNome,
           cedente: dadosTexto.cedente,
           referente,
-          valor: dadosPix.valor,
+          valor: dadosPix.valor ?? dadosTexto.valorTexto,
           vencimento: dadosTexto.vencimento,
           parcela: dadosTexto.parcela,
           parcelaTotal: dadosTexto.parcelaTotal,
