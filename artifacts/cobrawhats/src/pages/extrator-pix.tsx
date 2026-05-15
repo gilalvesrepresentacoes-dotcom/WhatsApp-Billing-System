@@ -133,26 +133,17 @@ function extrairVencimentoEParcela(texto: string) {
     if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
   }
 
-  // Cedente — captura "cedente: texto" OU "CNPJ/CPF número NomeDaCedente"
-  // Remove sufixos indesejados como "Sacado", "Sacador", "Pagador", "CPF", "CNPJ" que
-  // aparecem na mesma linha em alguns layouts de boleto
-  const limparCedente = (raw: string) =>
-    raw.trim()
-      .replace(/\s*(sacador?|pagador|devedor|cpf|cnpj)[^\n]*/i, "")
-      .replace(/\s{2,}/g, " ")
-      .trim()
-      .slice(0, 120);
-
-  const cedenteNomeMatch = texto.match(/cedente[:\s]+([^\n\r]{4,80})/i);
+  // Cedente — captura a linha inteira após "Cedente:" sem modificar o conteúdo
+  const cedenteNomeMatch = texto.match(/cedente[:\s]+([^\n\r]{4,200})/i);
   if (cedenteNomeMatch) {
-    cedente = limparCedente(cedenteNomeMatch[1]);
+    cedente = cedenteNomeMatch[1].trim().replace(/\s{2,}/g, " ").slice(0, 200);
   } else {
     // Padrão: número de CNPJ/CPF seguido de nome
     const cnpjNomeMatch = texto.match(
       /(\d{2,3}[\.\s]\d{3}[\.\s]\d{3}[\/\s]?\d{0,4}[-\s]?\d{0,2})\s+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{5,80})/,
     );
     if (cnpjNomeMatch) {
-      cedente = limparCedente(`${cnpjNomeMatch[1]} ${cnpjNomeMatch[2]}`);
+      cedente = `${cnpjNomeMatch[1].trim()} ${cnpjNomeMatch[2].trim()}`.replace(/\s{2,}/g, " ").slice(0, 200);
     }
   }
 
@@ -247,7 +238,7 @@ function PixCard({
                 )}
                 {/* Referente */}
                 {item.referente && (
-                  <p className="text-xs font-medium text-foreground/80 mt-0.5 truncate">{item.referente}</p>
+                  <p className="text-xs italic text-muted-foreground mt-2 truncate">{item.referente}</p>
                 )}
               </div>
               <button
@@ -261,13 +252,13 @@ function PixCard({
             {(item.valor != null || item.vencimento) && (
               <div className="flex items-center gap-2 mt-2.5">
                 {item.valor != null && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800 rounded-full px-2.5 py-1">
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800 rounded-full px-3 py-1">
                     💰 {fmtMoeda(item.valor)}
                   </span>
                 )}
                 {item.vencimento && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 rounded-full px-2.5 py-1">
-                    <CalendarDays className="h-3 w-3" />{fmtData(item.vencimento)}
+                  <span className="inline-flex items-center gap-1 text-sm font-medium bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 rounded-full px-3 py-1">
+                    <CalendarDays className="h-3.5 w-3.5" />{fmtData(item.vencimento)}
                     {item.parcela != null && (
                       <span className="ml-0.5 opacity-70">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
                     )}
