@@ -49,7 +49,7 @@ function fmtMoeda(v: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 }
 
-function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string, templateCustom?: string | null): string {
+function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string, template: string): string {
   const nome = item.clienteNome ?? "Cliente";
   const primeiroNome = nome.split(" ")[0];
   const referente = item.referente ?? "—";
@@ -64,8 +64,6 @@ function buildMensagem(item: PixExtracao, linkPublico: string, empresa: string, 
   const referenteComParcela = item.parcela != null
     ? `${referente} - Parcela ${item.parcela}/${item.parcelaTotal ?? "?"}`
     : referente;
-
-  const template = templateCustom?.trim() || DEFAULT_TEMPLATE_PIX;
 
   return resolverTemplatePix(template, {
     nome,
@@ -157,6 +155,8 @@ function TemplateVarPicker({ onInsert }: { onInsert: (v: string) => void }) {
   );
 }
 
+type ModoTemplate = "padrao" | "personalizado";
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -174,16 +174,20 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const empresa = config?.nomeEmpresa ?? "Minha Empresa";
   const templateSalvo = config?.templatePix ?? "";
 
+  const modoAtual: ModoTemplate = templateSalvo.trim() ? "personalizado" : "padrao";
+
   const [mensagem, setMensagem] = useState("");
   const [mensagemGerada, setMensagemGerada] = useState("");
   const [copied, setCopied] = useState(false);
   const [editandoModelo, setEditandoModelo] = useState(false);
+  const [modoEdicao, setModoEdicao] = useState<ModoTemplate>("padrao");
   const [templateEdit, setTemplateEdit] = useState("");
   const templateTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const msg = buildMensagem(item, linkPublico, empresa, templateSalvo);
+    const tpl = templateSalvo.trim() || DEFAULT_TEMPLATE_PIX;
+    const msg = buildMensagem(item, linkPublico, empresa, tpl);
     setMensagem(msg);
     setMensagemGerada(msg);
     setCopied(false);
@@ -192,9 +196,19 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
 
   useEffect(() => {
     if (editandoModelo) {
-      setTemplateEdit(templateSalvo || DEFAULT_TEMPLATE_PIX);
+      setModoEdicao(modoAtual);
+      setTemplateEdit(templateSalvo.trim() || DEFAULT_TEMPLATE_PIX);
     }
-  }, [editandoModelo, templateSalvo]);
+  }, [editandoModelo]);
+
+  function handleModoChange(novo: ModoTemplate) {
+    setModoEdicao(novo);
+    if (novo === "padrao") {
+      setTemplateEdit(DEFAULT_TEMPLATE_PIX);
+    } else {
+      setTemplateEdit(templateSalvo.trim() || DEFAULT_TEMPLATE_PIX);
+    }
+  }
 
   function insertAtCursor(varStr: string) {
     const textarea = templateTextareaRef.current;
@@ -213,12 +227,16 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   }
 
   function handleSalvarModelo() {
+    const novoTemplate = modoEdicao === "padrao" ? "" : templateEdit;
     updateConfig.mutate(
-      { data: { templatePix: templateEdit } },
+      { data: { templatePix: novoTemplate } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
-          toast({ title: "Modelo salvo!", description: "Próximas mensagens usarão este modelo." });
+          const descricao = modoEdicao === "padrao"
+            ? "Voltando ao modelo padrão."
+            : "Próximas mensagens usarão o modelo personalizado.";
+          toast({ title: "Modelo salvo!", description: descricao });
           setEditandoModelo(false);
         },
         onError: () => {
@@ -226,10 +244,6 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
         },
       }
     );
-  }
-
-  function handleRestaurarModelo() {
-    setTemplateEdit(DEFAULT_TEMPLATE_PIX);
   }
 
   async function handleCopy() {
@@ -253,7 +267,6 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   }
 
   const isEditado = mensagem !== mensagemGerada;
-  const templateAtivo = templateSalvo?.trim() ? "personalizado" : "padrão";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -283,41 +296,86 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
             >
               <span className="flex items-center gap-1.5">
                 <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
-                Editar modelo de mensagem
+                Modelo de mensagem
                 <span className={cn(
                   "ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold",
-                  templateAtivo === "personalizado"
+                  modoAtual === "personalizado"
                     ? "bg-green-100 text-green-700"
                     : "bg-gray-100 text-gray-500"
                 )}>
-                  {templateAtivo}
+                  {modoAtual === "personalizado" ? "personalizado" : "padrão"}
                 </span>
               </span>
               {editandoModelo ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
 
             {editandoModelo && (
-              <div className="p-3 space-y-2 border-t bg-muted/20">
-                <p className="text-[11px] text-muted-foreground">
-                  Clique numa variável para inserir no cursor. O modelo salvo aqui vale para todas as mensagens PIX.
-                </p>
-                <TemplateVarPicker onInsert={insertAtCursor} />
-                <Textarea
-                  ref={templateTextareaRef}
-                  value={templateEdit}
-                  onChange={(e) => setTemplateEdit(e.target.value)}
-                  rows={7}
-                  className="font-mono text-xs resize-y"
-                  placeholder={DEFAULT_TEMPLATE_PIX}
-                />
-                <div className="flex items-center justify-between gap-2">
+              <div className="p-3 space-y-3 border-t bg-muted/20">
+
+                {/* Seletor Padrão / Personalizado */}
+                <div className="flex rounded-md border overflow-hidden text-xs font-medium">
                   <button
                     type="button"
-                    onClick={handleRestaurarModelo}
-                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => handleModoChange("padrao")}
+                    className={cn(
+                      "flex-1 py-1.5 transition-colors",
+                      modoEdicao === "padrao"
+                        ? "bg-white text-foreground shadow-sm"
+                        : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                    )}
                   >
-                    <RotateCcw className="h-3 w-3" /> Restaurar padrão
+                    Padrão
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleModoChange("personalizado")}
+                    className={cn(
+                      "flex-1 py-1.5 border-l transition-colors",
+                      modoEdicao === "personalizado"
+                        ? "bg-white text-foreground shadow-sm"
+                        : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Personalizado
+                  </button>
+                </div>
+
+                {modoEdicao === "padrao" ? (
+                  /* Modo Padrão: exibe o template somente leitura */
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-muted-foreground">
+                      Modelo original do sistema. Não pode ser editado.
+                    </p>
+                    <pre className="font-mono text-[11px] bg-muted/50 rounded-md p-3 whitespace-pre-wrap leading-relaxed text-muted-foreground border">
+                      {DEFAULT_TEMPLATE_PIX}
+                    </pre>
+                  </div>
+                ) : (
+                  /* Modo Personalizado: editor completo */
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-muted-foreground">
+                      Clique numa variável para inserir no cursor. O modelo salvo vale para todas as mensagens PIX.
+                    </p>
+                    <TemplateVarPicker onInsert={insertAtCursor} />
+                    <Textarea
+                      ref={templateTextareaRef}
+                      value={templateEdit}
+                      onChange={(e) => setTemplateEdit(e.target.value)}
+                      rows={7}
+                      className="font-mono text-xs resize-y"
+                      placeholder={DEFAULT_TEMPLATE_PIX}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTemplateEdit(DEFAULT_TEMPLATE_PIX)}
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Copiar modelo padrão
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1 border-t">
                   <Button
                     size="sm"
                     className="gap-1.5 h-7 text-xs"
