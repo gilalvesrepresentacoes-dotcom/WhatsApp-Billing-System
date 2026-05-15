@@ -483,7 +483,9 @@ export default function Faturas() {
     if (status === EM_ABERTO_TAB)
       return faturas.filter((f) => f.status !== "pago");
     if (status === A_VENCER_TAB)
-      return [...faturas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+      return [...faturas]
+        .filter((f) => f.status === "pendente")
+        .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     return faturas;
   }, [faturas, status]);
 
