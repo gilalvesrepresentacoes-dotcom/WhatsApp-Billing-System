@@ -153,17 +153,45 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  // Cedente — captura a linha inteira após "Cedente:" sem modificar o conteúdo
-  const cedenteNomeMatch = texto.match(/cedente[:\s]+([^\n\r]{4,200})/i);
-  if (cedenteNomeMatch) {
-    cedente = cedenteNomeMatch[1].trim().replace(/\s{2,}/g, " ").slice(0, 200);
-  } else {
-    // Padrão: número de CNPJ/CPF seguido de nome
+  // Cedente — extrai nome ignorando CPF/CNPJ no início e parando no próximo campo
+  const NEXT_FIELD = /sacador|avalista|pagador|sacado|devedor|cpf|cnpj|vencimento|valor|referente|descri/i;
+  const CPF_CNPJ_PREFIX = /^[\d\s.\/\-]{7,25}\s*/;
+
+  function limparCedente(raw: string): string {
+    // Remove CPF/CNPJ do início se houver
+    let nome = raw.replace(CPF_CNPJ_PREFIX, "");
+    // Para antes de chegar no próximo campo
+    const stopMatch = nome.match(NEXT_FIELD);
+    if (stopMatch?.index != null && stopMatch.index > 0) {
+      nome = nome.slice(0, stopMatch.index);
+    }
+    return nome.trim().replace(/\s{2,}/g, " ").replace(/[:\-\s]+$/, "").slice(0, 120);
+  }
+
+  const cedentePatterns = [
+    // "Cedente:" — captura o restante da linha
+    /cedente[:\s]+([^\n\r]{4,200})/i,
+    // "Sacador/Avalista:" ou "Sacador Avalista:"
+    /sacador[\s\/]*avalista[:\s]+([^\n\r]{4,200})/i,
+    // "Beneficiário:"
+    /benefici[aá]rio[:\s]+([^\n\r]{4,200})/i,
+  ];
+
+  for (const pat of cedentePatterns) {
+    const m = texto.match(pat);
+    if (m) {
+      const nome = limparCedente(m[1]);
+      if (nome.length >= 3) { cedente = nome; break; }
+    }
+  }
+
+  // Último recurso: CNPJ/CPF seguido imediatamente de nome próprio
+  if (!cedente) {
     const cnpjNomeMatch = texto.match(
       /(\d{2,3}[\.\s]\d{3}[\.\s]\d{3}[\/\s]?\d{0,4}[-\s]?\d{0,2})\s+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{5,80})/,
     );
     if (cnpjNomeMatch) {
-      cedente = `${cnpjNomeMatch[1].trim()} ${cnpjNomeMatch[2].trim()}`.replace(/\s{2,}/g, " ").slice(0, 200);
+      cedente = cnpjNomeMatch[2].trim().replace(/\s{2,}/g, " ").slice(0, 120);
     }
   }
 
