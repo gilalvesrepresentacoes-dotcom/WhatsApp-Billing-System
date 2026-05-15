@@ -82,16 +82,16 @@ export default function PixLinkPublico() {
       {/* ── Cabeçalho ─────────────────────────────────────────────── */}
       <div className="px-4 pt-6 pb-0 flex justify-center">
       <header className="w-full max-w-md bg-white border border-gray-200 shadow-sm rounded-2xl">
-        <div className="px-6 py-4 flex items-center gap-4">
+        <div className="px-6 py-3 flex items-center gap-4">
           {/* Logo GA */}
           <img
             src={logoGA}
             alt="Logo GA"
-            className="h-36 w-36 object-contain rounded-xl flex-shrink-0"
+            className="h-24 w-24 object-contain rounded-xl flex-shrink-0"
           />
 
           {/* Separador vertical */}
-          <div className="w-px h-20 bg-gray-200 flex-shrink-0" />
+          <div className="w-px h-14 bg-gray-200 flex-shrink-0" />
 
           {/* Nome empresa + redes sociais */}
           <div className="leading-tight">
