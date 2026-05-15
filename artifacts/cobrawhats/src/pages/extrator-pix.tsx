@@ -3,7 +3,7 @@ import * as PDFJS from "pdfjs-dist";
 import jsQR from "jsqr";
 import {
   QrCode, Upload, Copy, Link2, Trash2, CheckCircle2, Loader2,
-  MessageSquare, UserCheck, X, CalendarDays, Flame, Search,
+  MessageSquare, UserCheck, X, CalendarDays, Search,
   ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -134,16 +134,25 @@ function extrairVencimentoEParcela(texto: string) {
   }
 
   // Cedente — captura "cedente: texto" OU "CNPJ/CPF número NomeDaCedente"
+  // Remove sufixos indesejados como "Sacado", "Sacador", "Pagador", "CPF", "CNPJ" que
+  // aparecem na mesma linha em alguns layouts de boleto
+  const limparCedente = (raw: string) =>
+    raw.trim()
+      .replace(/\s*(sacador?|pagador|devedor|cpf|cnpj)[^\n]*/i, "")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      .slice(0, 120);
+
   const cedenteNomeMatch = texto.match(/cedente[:\s]+([^\n\r]{4,80})/i);
   if (cedenteNomeMatch) {
-    cedente = cedenteNomeMatch[1].trim().replace(/\s{2,}/g, " ").slice(0, 120);
+    cedente = limparCedente(cedenteNomeMatch[1]);
   } else {
     // Padrão: número de CNPJ/CPF seguido de nome
     const cnpjNomeMatch = texto.match(
       /(\d{2,3}[\.\s]\d{3}[\.\s]\d{3}[\/\s]?\d{0,4}[-\s]?\d{0,2})\s+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{5,80})/,
     );
     if (cnpjNomeMatch) {
-      cedente = `${cnpjNomeMatch[1].trim()} ${cnpjNomeMatch[2].trim()}`.slice(0, 120);
+      cedente = limparCedente(`${cnpjNomeMatch[1]} ${cnpjNomeMatch[2]}`);
     }
   }
 
@@ -238,7 +247,7 @@ function PixCard({
                 )}
                 {/* Referente */}
                 {item.referente && (
-                  <p className="text-xs text-muted-foreground italic mt-0.5 truncate">{item.referente}</p>
+                  <p className="text-xs font-medium text-foreground/80 mt-0.5 truncate">{item.referente}</p>
                 )}
               </div>
               <button
@@ -252,8 +261,8 @@ function PixCard({
             {(item.valor != null || item.vencimento) && (
               <div className="flex items-center gap-2 mt-2.5">
                 {item.valor != null && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-900/20 dark:text-orange-300 dark:border-orange-800 rounded-full px-2.5 py-1">
-                    <Flame className="h-3 w-3" />{fmtMoeda(item.valor)}
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800 rounded-full px-2.5 py-1">
+                    💰 {fmtMoeda(item.valor)}
                   </span>
                 )}
                 {item.vencimento && (
