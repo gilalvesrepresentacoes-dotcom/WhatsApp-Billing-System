@@ -186,7 +186,7 @@ export default function PixLinkPublico() {
           {data.clienteNome && (
             <div className="bg-green-600 px-5 py-4">
               <p className="text-green-100 text-[10px] font-semibold uppercase tracking-widest mb-0.5">Pagador</p>
-              <p className="text-white font-bold text-lg leading-snug">{data.clienteNome}</p>
+              <p className="text-white font-bold text-sm sm:text-base leading-snug">{data.clienteNome}</p>
             </div>
           )}
 
