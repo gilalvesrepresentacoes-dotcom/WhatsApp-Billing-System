@@ -1,0 +1,829 @@
+// ===== pages/Home.jsx =====
+
+import React, { useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Loader2, Copy, Check, Share2, Trash2, QrCode, User, Plus, Link2, UploadCloud, FileText, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { readQrCodeFromPdf, extractTextFromPdf, extractBoletoData } from '@/components/QrCodeReader.jsx';
+import MensagemWhatsApp from '@/components/MensagemWhatsApp';
+import VincularClienteModal from '@/components/VincularClienteModal';
+import SugestaoClienteBanner from '@/components/SugestaoClienteBanner';
+
+export default function Home() {
+  const [records, setRecords] = useState([]);
+  const [loadingRecords, setLoadingRecords] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const [copiedLinkId, setCopiedLinkId] = useState(null);
+  const [vincularRecord, setVincularRecord] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    loadRecords();
+  }, []);
+
+  const loadRecords = async () => {
+    setLoadingRecords(true);
+    const data = await base44.entities.PixCode.list('-created_date', 8);
+    setRecords(data);
+    setLoadingRecords(false);
+  };
+
+  const generateShareId = () =>
+    Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+
+  const handleFileChange = async (e) => {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+
+    setIsProcessing(true);
+    toast.info('Lendo boleto com IA...');
+
+    try {
+      toast.info('Lendo QR Code do boleto...');
+
+      const pixCode = await readQrCodeFromPdf(selectedFile);
+
+      if (!pixCode) {
+        toast.error('QR Code não encontrado no PDF. Verifique se o boleto possui QR Code PIX.');
+        setIsProcessing(false);
+        e.target.value = '';
+        return;
+      }
+
+      console.log('QR Code lido:', pixCode);
+      toast.info('QR Code lido! Extraindo dados do boleto...');
+
+      const pdfText = await extractTextFromPdf(selectedFile);
+      const result = extractBoletoData(pdfText);
+
+      console.log('Dados extraídos:', result);
+
+      const shareId = generateShareId();
+      const saved = await base44.entities.PixCode.create({
+        client_name: result.sacado_name || 'Sem nome',
+        code: pixCode,
+        value: result.value || '',
+        due_date: result.due_date || '',
+        cedente_name: result.cedente_name || '',
+        installment: result.installment || '',
+        description: result.description || '',
+        client_phone: result.client_phone || '',
+        share_id: shareId,
+        original_file_url: ''
+      });
+
+      setRecords(prev => [saved, ...prev]);
+      toast.success(`Boleto de ${result.sacado_name || 'cliente'} salvo!`);
+    } catch (err) {
+      console.error('Erro detalhado:', err);
+      toast.error(`Erro: ${err.message || 'Falha ao processar boleto'}`);
+    } finally {
+      setIsProcessing(false);
+      e.target.value = '';
+    }
+  };
+
+  const copyCode = async (record) => {
+    await navigator.clipboard.writeText(record.code);
+    setCopiedId(record.id);
+    toast.success('Código PIX copiado!');
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const shareLink = async (record) => {
+    const url = `https://pix-code-link.base44.app/Pix?id=${record.share_id}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedLinkId(record.id);
+    toast.success('Link copiado! Envie para o cliente.');
+    setTimeout(() => setCopiedLinkId(null), 2000);
+  };
+
+  const deleteRecord = async (record) => {
+    if (!confirm(`Excluir PIX de ${record.client_name}?`)) return;
+    await base44.entities.PixCode.delete(record.id);
+    setRecords(prev => prev.filter(r => r.id !== record.id));
+    toast.success('Excluído!');
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type === 'application/pdf') {
+      handleFileChange({ target: { files: [file], value: '' } });
+    } else {
+      toast.error('Apenas arquivos PDF são aceitos.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <div className="max-w-2xl mx-auto px-4 py-8">
+        {/* ... UI ... */}
+      </div>
+    </div>
+  );
+}
+
+
+// ===== pages/Pix.jsx =====
+
+import React, { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Copy, Check, QrCode, Loader2, AlertCircle, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+export default function Pix() {
+  const [pixData, setPixData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [autoCopied, setAutoCopied] = useState(false);
+
+  useEffect(() => {
+    loadPixCode();
+  }, []);
+
+  const loadPixCode = async () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const shareId = urlParams.get('id');
+
+    if (!shareId) {
+      setError('Link inválido');
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const results = await base44.entities.PixCode.filter({ share_id: shareId });
+      if (!results || results.length === 0) {
+        setError('Código PIX não encontrado');
+        setIsLoading(false);
+        return;
+      }
+      const pix = results[0];
+      setPixData(pix);
+      try {
+        await navigator.clipboard.writeText(pix.code);
+        setAutoCopied(true);
+        toast.success('Código PIX copiado automaticamente!');
+      } catch {}
+    } catch (err) {
+      setError(`Erro: ${err?.message || JSON.stringify(err)}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const copyCode = async () => {
+    if (!pixData) return;
+    await navigator.clipboard.writeText(pixData.code);
+    setCopied(true);
+    toast.success('Código PIX copiado!');
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // ... render
+}
+
+
+// ===== pages/Historico.jsx =====
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Copy, Check, Share2, Loader2, QrCode, ChevronLeft, ChevronRight, Search, X, SlidersHorizontal } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { format, startOfDay, endOfDay } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+
+const PAGE_SIZE = 10;
+
+const parseValue = (valStr) => {
+  if (!valStr) return null;
+  const cleaned = valStr.replace(/[R$\s.]/g, '').replace(',', '.');
+  const num = parseFloat(cleaned);
+  return isNaN(num) ? null : num;
+};
+
+export default function Historico() {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [copiedId, setCopiedId] = useState(null);
+  const [copiedLinkId, setCopiedLinkId] = useState(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchName, setSearchName] = useState('');
+  const [searchCode, setSearchCode] = useState('');
+  const [valueOp, setValueOp] = useState('eq');
+  const [valueAmount, setValueAmount] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  useEffect(() => {
+    base44.entities.PixCode.list('-created_date', 500).then(data => {
+      setRecords(data);
+      setLoading(false);
+    });
+  }, []);
+
+  // ... filtering, pagination, render
+}
+
+
+// ===== pages/Clientes.jsx =====
+
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Loader2, Plus, Search, Trash2, Edit2, Phone, Mail, FileText, Download, Upload, Users, MessageSquare, Send } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import ClienteModal from '@/components/ClienteModal';
+import ClienteHistoricoModal from '@/components/ClienteHistoricoModal';
+import MensagemMassaModal from '@/components/MensagemMassaModal';
+import ClienteMensagensModal from '@/components/ClienteMensagensModal';
+
+export default function Clientes() {
+  const [clientes, setClientes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [editingCliente, setEditingCliente] = useState(null);
+
+  useEffect(() => {
+    base44.entities.Cliente.list('-created_date', 500).then(data => {
+      setClientes(data);
+      setLoading(false);
+    });
+  }, []);
+
+  // CRUD operations, CSV import/export...
+  // render
+}
+
+
+// ===== pages/Dashboard.jsx =====
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Loader2, TrendingUp, DollarSign, FileText, CheckCircle, BarChart2 } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+
+const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
+
+export default function Dashboard() {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState('7d');
+
+  useEffect(() => {
+    base44.entities.PixCode.list('-created_date', 500).then(data => {
+      setRecords(data);
+      setLoading(false);
+    });
+  }, []);
+
+  // Statistics: byDay, totalValue, byCedente, successRate
+  // render charts
+}
+
+
+// ===== pages/Mensagens.jsx =====
+
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Plus, Loader2, MessageSquare, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import TemplateCard from '@/components/mensagens/TemplateCard';
+import TemplateModal from '@/components/mensagens/TemplateModal';
+
+export default function Mensagens() {
+  const [templates, setTemplates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(null);
+  const [filtroCategoria, setFiltroCategoria] = useState('todos');
+  const [busca, setBusca] = useState('');
+
+  useEffect(() => {
+    base44.entities.MensagemTemplate.list('-created_date', 200).then(data => {
+      setTemplates(data);
+      setLoading(false);
+    });
+  }, []);
+
+  // CRUD: handleSave, handleEdit, handleDelete, handleToggle
+  // render
+}
+
+
+// ===== pages/MensagensEnviadas.jsx =====
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Loader2, Search, MessageSquare, Copy, Check, Phone, Calendar, X, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+
+export default function MensagensEnviadas() {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterChannel, setFilterChannel] = useState('all');
+
+  useEffect(() => {
+    base44.entities.MessageHistory.list('-created_date', 200).then(data => {
+      setRecords(data);
+      setLoading(false);
+    });
+  }, []);
+
+  // Filters, copy, render
+}
+
+
+// ===== pages/Backup.jsx =====
+
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Download, Upload, Clock, CheckCircle2, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+
+export default function Backup() {
+  const [loading, setLoading] = useState(false);
+  const [autoBackupEnabled, setAutoBackupEnabled] = useState(() => {
+    return JSON.parse(localStorage.getItem('autoBackupEnabled') || 'false');
+  });
+
+  const performBackup = async () => {
+    setLoading(true);
+    const pixCodes = await base44.entities.PixCode.list('-created_date', 1000);
+    const clientes = await base44.entities.Cliente.list('-created_date', 1000);
+    const mensagens = await base44.entities.MessageHistory.list('-created_date', 1000);
+    const backupData = { timestamp: new Date().toISOString(), pixCodes, clientes, mensagens, version: '1.0' };
+    // download JSON...
+    setLoading(false);
+  };
+
+  // exportAllData, handleImport, render
+}
+
+
+// ===== components/QrCodeReader.jsx =====
+
+import jsQR from 'jsqr';
+import * as pdfjs from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+async function getPdfDocument(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  return pdfjs.getDocument({ data: arrayBuffer }).promise;
+}
+
+export async function extractTextFromPdf(file) {
+  const pdf = await getPdfDocument(file);
+  let fullText = '';
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum);
+    const textContent = await page.getTextContent();
+    fullText += textContent.items.map(item => item.str).join(' ') + '\n';
+  }
+  return fullText;
+}
+
+export async function readQrCodeFromPdf(file) {
+  const pdf = await getPdfDocument(file);
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum);
+    for (const scale of [3, 2]) {
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+      if (code && code.data) return code.data;
+    }
+  }
+  return null;
+}
+
+export function extractBoletoData(text) {
+  // Valor
+  let value = null;
+  const valuePatterns = [
+    /[Vv]alor\s+(?:[Dd]o\s+[Dd]ocumento|[Cc]obrado|[Dd]a\s+[Ff]atura|[Tt]otal|[Ll]íquido)?[\s:]*R?\$?\s*([\d]{1,3}(?:[.,]\d{3})*[.,]\d{2})/,
+    /(?:R\$|BRL)\s*([\d]{1,3}(?:[.,]\d{3})*[.,]\d{2})/,
+    /([\d]{1,3}(?:\.\d{3})+,\d{2})/,
+  ];
+  for (const pat of valuePatterns) {
+    const m = text.match(pat);
+    if (m) { value = `R$ ${m[1].trim()}`; break; }
+  }
+
+  // Vencimento
+  let due_date = null;
+  const datePatterns = [
+    /[Vv]encimento[\s:]*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/,
+    /[Vv]enc\.?[\s:]*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/,
+    /(\d{2}[\/\-]\d{2}[\/\-]\d{4})/,
+  ];
+  for (const pat of datePatterns) {
+    const m = text.match(pat);
+    if (m) { due_date = m[1].replace(/-/g, '/'); break; }
+  }
+
+  // Sacado
+  let sacado_name = null;
+  const sacadoPatterns = [
+    /(?:Sacado|Pagador|Devedor|Cliente)[\/\s:]+([A-ZÀ-Ÿa-zà-ÿ][^\n\r]{4,80}?)(?=\s{2,}|CPF|CNPJ|Tel|Fone|Rua|Av\.|$)/im,
+  ];
+  for (const pat of sacadoPatterns) {
+    const m = text.match(pat);
+    if (m) {
+      let name = m[1].replace(/\s+/g, ' ').trim()
+        .replace(/\s*[-–]\s*CPF.*$/i, '').trim()
+        .replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}.*$/, '').trim();
+      if (name.length >= 4) { sacado_name = name; break; }
+    }
+  }
+
+  // Cedente, parcela, descrição, telefone...
+  return { sacado_name, cedente_name: null, value, due_date, installment: null, description: null, client_phone: null };
+}
+
+
+// ===== components/MensagemWhatsApp.jsx =====
+
+import React, { useState } from 'react';
+import { Copy, Check, MessageSquare, X, FileText, ExternalLink } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { base44 } from '@/api/base44Client';
+
+function buildWhatsAppUrl(phone, message) {
+  const encoded = encodeURIComponent(message);
+  let num = phone ? phone.replace(/\D/g, '') : '';
+  if (num && !num.startsWith('55')) num = '55' + num;
+  return num ? `https://web.whatsapp.com/send?phone=${num}&text=${encoded}` : '';
+}
+
+function buildMessage(record, shareLink) {
+  const nomeCompleto = record.client_name || '';
+  let numeroPedido = '';
+  let numeroPedidoParcela = '';
+  if (record.description) {
+    const pedidoMatch = record.description.match(/[Pp]edido\s+(\d+)/);
+    if (pedidoMatch) numeroPedido = pedidoMatch[1];
+    const parcelaMatch = record.description.match(/[Pp]arcela\s+(\d+\/\d+)/);
+    if (parcelaMatch) numeroPedidoParcela = parcelaMatch[1];
+  }
+  if (!numeroPedidoParcela && record.installment) numeroPedidoParcela = record.installment;
+
+  const pedidoLinha = numeroPedido
+    ? `${numeroPedido}${numeroPedidoParcela ? `-${numeroPedidoParcela}` : ''}`
+    : numeroPedidoParcela || '—';
+
+  const dataEmissao = record.created_date
+    ? new Date(record.created_date).toLocaleDateString('pt-BR')
+    : '';
+
+  return `*Olá, ${nomeCompleto}*
+
+Agradecemos por sua compra na *Sabbath Profissional*. Abaixo está o link com chave Pix para pagamento.
+
+📋 Pedido: ${pedidoLinha}
+📆 Emissão: ${dataEmissao || '—'}
+💰 Valor: ${record.value || '—'}
+📅 Vencimento: ${record.due_date || '—'}
+
+*Checkout de Pagamentos👇Pix toque copie.*
+${shareLink}`;
+}
+
+export default function MensagemWhatsApp({ record }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const shareLink = `https://pix-code-link.base44.app/Pix?id=${record.share_id}`;
+  const mensagem = buildMessage(record, shareLink);
+
+  const saveHistory = async (channel) => {
+    await base44.entities.MessageHistory.create({
+      client_name: record.client_name,
+      client_phone: record.client_phone || '',
+      pix_code_id: record.id,
+      message_content: mensagem,
+      value: record.value || '',
+      due_date: record.due_date || '',
+      status: 'sent',
+      channel
+    });
+  };
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(mensagem);
+    await saveHistory('copy');
+    setCopied(true);
+    toast.success('Mensagem copiada!');
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // render modal
+}
+
+
+// ===== components/VincularClienteModal.jsx =====
+
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { X, Search, Plus, Check, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+
+export default function VincularClienteModal({ pixRecord, onVinculado, onClose }) {
+  const [clientes, setClientes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [newName, setNewName] = useState(pixRecord?.client_name || '');
+  const [newPhone, setNewPhone] = useState(pixRecord?.client_phone || '');
+  const [newEmail, setNewEmail] = useState('');
+
+  useEffect(() => {
+    base44.entities.Cliente.list('-name', 500).then(data => {
+      setClientes(data);
+      setLoading(false);
+    });
+  }, []);
+
+  const handleVincular = async (cliente) => {
+    setSaving(true);
+    await base44.entities.PixCode.update(pixRecord.id, {
+      client_id: cliente.id,
+      client_phone: cliente.phone || pixRecord.client_phone
+    });
+    toast.success(`Vinculado a ${cliente.name}!`);
+    onVinculado(cliente);
+    onClose();
+  };
+
+  const handleCriarVincular = async () => {
+    if (!newName.trim()) return;
+    setSaving(true);
+    const cliente = await base44.entities.Cliente.create({ name: newName, phone: newPhone, email: newEmail });
+    await base44.entities.PixCode.update(pixRecord.id, {
+      client_id: cliente.id,
+      client_phone: cliente.phone || pixRecord.client_phone
+    });
+    toast.success('Cliente criado e vinculado!');
+    onVinculado(cliente);
+    onClose();
+  };
+
+  // render modal
+}
+
+
+// ===== components/SugestaoClienteBanner.jsx =====
+
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { UserCheck, X, Check, Loader2 } from 'lucide-react';
+
+function similarity(a = '', b = '') {
+  const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, '');
+  const wordsA = normalize(a).split(/\s+/).filter(w => w.length > 2);
+  const wordsB = normalize(b).split(/\s+/).filter(w => w.length > 2);
+  if (!wordsA.length || !wordsB.length) return 0;
+  const matches = wordsA.filter(w => wordsB.includes(w)).length;
+  return matches / Math.max(wordsA.length, wordsB.length);
+}
+
+function findBestMatch(clientes, sacadoName, sacadoPhone) {
+  let best = null, bestScore = 0;
+  const phoneDigits = sacadoPhone ? sacadoPhone.replace(/\D/g, '') : '';
+  for (const c of clientes) {
+    let score = similarity(c.name, sacadoName);
+    if (phoneDigits && c.phone) {
+      const cPhone = c.phone.replace(/\D/g, '');
+      if (cPhone === phoneDigits || cPhone.endsWith(phoneDigits.slice(-8))) score += 0.6;
+    }
+    if (score > bestScore) { bestScore = score; best = c; }
+  }
+  return bestScore >= 0.4 ? { cliente: best, score: bestScore } : null;
+}
+
+export default function SugestaoClienteBanner({ pixRecord, onVinculado }) {
+  const [sugestao, setSugestao] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (pixRecord.client_id) { setLoading(false); return; }
+    base44.entities.Cliente.list('-name', 500).then(clientes => {
+      setSugestao(findBestMatch(clientes, pixRecord.client_name, pixRecord.client_phone));
+      setLoading(false);
+    });
+  }, [pixRecord.id]);
+
+  if (loading || dismissed || pixRecord.client_id || !sugestao) return null;
+
+  const handleConfirm = async () => {
+    setConfirming(true);
+    await base44.entities.PixCode.update(pixRecord.id, {
+      client_id: sugestao.cliente.id,
+      client_phone: sugestao.cliente.phone || pixRecord.client_phone
+    });
+    onVinculado(sugestao.cliente);
+    setDismissed(true);
+  };
+
+  // render banner
+}
+
+
+// ===== components/mensagens/TemplateCard.jsx =====
+
+import React, { useState } from 'react';
+import { Pencil, Trash2, Copy, Check, ToggleLeft, ToggleRight } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+const CATEGORIA_LABELS = {
+  cobranca: { label: 'Cobrança', color: 'bg-red-100 text-red-700' },
+  lembrete: { label: 'Lembrete', color: 'bg-yellow-100 text-yellow-700' },
+  agradecimento: { label: 'Agradecimento', color: 'bg-emerald-100 text-emerald-700' },
+  confirmacao: { label: 'Confirmação', color: 'bg-blue-100 text-blue-700' },
+  outros: { label: 'Outros', color: 'bg-slate-100 text-slate-700' },
+};
+
+export default function TemplateCard({ template, onEdit, onDelete, onToggle }) {
+  const [copied, setCopied] = useState(false);
+  const cat = CATEGORIA_LABELS[template.categoria] || CATEGORIA_LABELS.outros;
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(template.conteudo);
+    setCopied(true);
+    toast.success('Mensagem copiada!');
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // render card
+}
+
+
+// ===== components/mensagens/TemplateModal.jsx =====
+
+import React, { useState } from 'react';
+import { X, MessageSquare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+const categorias = [
+  { value: 'cobranca', label: 'Cobrança' },
+  { value: 'lembrete', label: 'Lembrete' },
+  { value: 'agradecimento', label: 'Agradecimento' },
+  { value: 'confirmacao', label: 'Confirmação' },
+  { value: 'outros', label: 'Outros' },
+];
+
+const variaveis = [
+  { tag: '{nome}', desc: 'Nome do cliente' },
+  { tag: '{valor}', desc: 'Valor do boleto' },
+  { tag: '{vencimento}', desc: 'Data de vencimento' },
+  { tag: '{parcela}', desc: 'Número da parcela' },
+  { tag: '{link}', desc: 'Link de pagamento PIX' },
+  { tag: '{pedido}', desc: 'Número do pedido' },
+];
+
+export default function TemplateModal({ template, onSave, onClose }) {
+  const [nome, setNome] = useState(template?.nome || '');
+  const [categoria, setCategoria] = useState(template?.categoria || 'cobranca');
+  const [conteudo, setConteudo] = useState(template?.conteudo || '');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!nome.trim() || !conteudo.trim()) return;
+    setSaving(true);
+    await onSave({ nome: nome.trim(), categoria, conteudo: conteudo.trim(), ativo: template?.ativo ?? true });
+    setSaving(false);
+  };
+
+  // render modal with inputs, variable buttons, textarea
+}
+
+
+// ===== entities/PixCode.json =====
+
+{
+  "name": "PixCode",
+  "type": "object",
+  "properties": {
+    "client_name": { "type": "string", "description": "Nome do sacado (pagador)" },
+    "cedente_name": { "type": "string", "description": "Nome do cedente (beneficiário)" },
+    "code": { "type": "string", "description": "Código PIX copia e cola extraído do boleto" },
+    "value": { "type": "string", "description": "Valor do boleto" },
+    "due_date": { "type": "string", "description": "Data de vencimento" },
+    "installment": { "type": "string", "description": "Número da parcela (ex: 1/12, 2/6)" },
+    "description": { "type": "string", "description": "Descrição do boleto" },
+    "client_phone": { "type": "string", "description": "Telefone/WhatsApp do sacado" },
+    "share_id": { "type": "string", "description": "ID único para link de compartilhamento" },
+    "original_file_url": { "type": "string", "description": "URL do PDF original" },
+    "client_id": { "type": "string", "description": "ID do cliente vinculado" }
+  },
+  "required": ["client_name", "code", "share_id"],
+  "rls": {
+    "create": { "user_condition": { "$ne": null } },
+    "read": {},
+    "update": { "created_by": "{{user.email}}" },
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}
+
+
+// ===== entities/Cliente.json =====
+
+{
+  "name": "Cliente",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Nome completo do cliente" },
+    "document": { "type": "string", "description": "CPF ou CNPJ do cliente" },
+    "phone": { "type": "string", "description": "Telefone/WhatsApp (ex: 5511999999999)" },
+    "email": { "type": "string", "description": "E-mail do cliente" },
+    "notes": { "type": "string", "description": "Observações" }
+  },
+  "required": ["name"],
+  "rls": {
+    "create": { "user_condition": { "$ne": null } },
+    "read": { "created_by": "{{user.email}}" },
+    "update": { "created_by": "{{user.email}}" },
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}
+
+
+// ===== entities/MensagemTemplate.json =====
+
+{
+  "name": "MensagemTemplate",
+  "type": "object",
+  "properties": {
+    "nome": { "type": "string", "description": "Nome do template" },
+    "categoria": {
+      "type": "string",
+      "enum": ["cobranca", "lembrete", "agradecimento", "confirmacao", "outros"],
+      "default": "cobranca"
+    },
+    "conteudo": { "type": "string", "description": "Conteúdo da mensagem com variáveis como {nome}, {valor}, {vencimento}" },
+    "ativo": { "type": "boolean", "default": true }
+  },
+  "required": ["nome", "conteudo"],
+  "rls": {
+    "create": { "user_condition": { "$ne": null } },
+    "read": { "created_by": "{{user.email}}" },
+    "update": { "created_by": "{{user.email}}" },
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}
+
+
+// ===== entities/MessageHistory.json =====
+
+{
+  "name": "MessageHistory",
+  "type": "object",
+  "properties": {
+    "client_name": { "type": "string" },
+    "client_phone": { "type": "string" },
+    "pix_code_id": { "type": "string" },
+    "message_content": { "type": "string" },
+    "value": { "type": "string" },
+    "due_date": { "type": "string" },
+    "status": { "type": "string", "enum": ["sent", "failed", "pending"], "default": "sent" },
+    "channel": { "type": "string", "enum": ["whatsapp", "copy"], "default": "whatsapp" }
+  },
+  "required": ["client_name", "message_content", "status"],
+  "rls": {
+    "create": { "user_condition": { "$ne": null } },
+    "read": { "created_by": "{{user.email}}" },
+    "update": { "created_by": "{{user.email}}" },
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}
+

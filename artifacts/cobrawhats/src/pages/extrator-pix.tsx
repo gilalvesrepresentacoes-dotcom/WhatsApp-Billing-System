@@ -1,13 +1,16 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useMemo } from "react";
 import * as PDFJS from "pdfjs-dist";
 import jsQR from "jsqr";
 import {
   QrCode, Upload, Copy, Link2, Trash2, CheckCircle2, Loader2,
-  MessageSquare, Unlink, UserCheck, X, CalendarDays, Flame,
+  MessageSquare, UserCheck, X, CalendarDays, Flame, Search,
+  ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -18,13 +21,19 @@ import {
   type PixExtracao,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { MensagemPixDialog } from "@/components/MensagemPixDialog";
+import { VincularClientePixModal } from "@/components/VincularClientePixModal";
 
 PDFJS.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
 
-// ── Formatação ─────────────────────────────────────────────────────────────
+// ── Constantes ──────────────────────────────────────────────────────────────
+const PAGE_SIZE = 10;
+const RECENTES_LIMIT = 8;
+
+// ── Formatação ───────────────────────────────────────────────────────────────
 function fmtMoeda(v: number | null | undefined) {
   if (v == null) return null;
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -35,7 +44,7 @@ function fmtData(d: string | null | undefined) {
   return `${dia}/${m}/${y}`;
 }
 
-// ── PIX EMV parser ─────────────────────────────────────────────────────────
+// ── PIX EMV parser ───────────────────────────────────────────────────────────
 function parseEmv(emv: string): Record<string, string> {
   const fields: Record<string, string> = {};
   let i = 0;
@@ -61,21 +70,23 @@ function extrairDadosPix(code: string) {
   return { valor, nome, referente };
 }
 
-// ── Extração do PDF ────────────────────────────────────────────────────────
+// ── Extração do PDF ──────────────────────────────────────────────────────────
 async function extrairQrCodeDoPdf(file: File): Promise<string | null> {
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await PDFJS.getDocument({ data: arrayBuffer }).promise;
   for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 3 });
-    const canvas = document.createElement("canvas");
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext("2d")!;
-    await page.render({ canvasContext: ctx as unknown as CanvasRenderingContext2D, canvas, viewport }).promise;
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
-    if (qr?.data) return qr.data;
+    for (const scale of [3, 2]) {
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext("2d")!;
+      await page.render({ canvasContext: ctx as unknown as CanvasRenderingContext2D, canvas, viewport }).promise;
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
+      if (qr?.data) return qr.data;
+    }
   }
   return null;
 }
@@ -118,11 +129,9 @@ function extrairVencimentoEParcela(texto: string) {
     if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
   }
 
-  // Cedente (emissor do boleto)
   const cedenteMatch = texto.match(/cedente[:\s]+([^\n\r]+)/i);
   if (cedenteMatch) cedente = cedenteMatch[1].trim().slice(0, 80);
 
-  // Pagador / Sacado (nome do cliente no boleto)
   const pagadorPatterns = [
     /pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
     /sacado[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
@@ -132,7 +141,6 @@ function extrairVencimentoEParcela(texto: string) {
   for (const pat of pagadorPatterns) {
     const m = texto.match(pat);
     if (m) {
-      // Remove CPF/CNPJ e números que possam estar colados
       pagador = m[1].trim().replace(/\s*\d[\d.\-\/]+\s*$/, "").trim().slice(0, 80);
       break;
     }
@@ -141,13 +149,136 @@ function extrairVencimentoEParcela(texto: string) {
   return { vencimento, parcela, parcelaTotal, cedente, pagador };
 }
 
-// ── Tipo local da lista ────────────────────────────────────────────────────
+// ── Tipo local ────────────────────────────────────────────────────────────────
 type PixItem = PixExtracao & {
   sugestaoClienteTelefone?: string | null;
   sugestaoClienteCodigo?: string | null;
 };
 
-// ── Componente principal ───────────────────────────────────────────────────
+// ── Card de extração ──────────────────────────────────────────────────────────
+interface CardProps {
+  item: PixItem;
+  copiadoId: number | null;
+  sugestaoDescartada: Set<number>;
+  onCopiar: (item: PixItem) => void;
+  onLink: (item: PixItem) => void;
+  onMensagem: (item: PixItem) => void;
+  onVincular: (item: PixItem) => void;
+  onConfirmarSugestao: (item: PixItem) => void;
+  onDescartarSugestao: (id: number) => void;
+  onDeletar: (id: number) => void;
+}
+
+function PixCard({
+  item, copiadoId, sugestaoDescartada,
+  onCopiar, onLink, onMensagem, onVincular,
+  onConfirmarSugestao, onDescartarSugestao, onDeletar,
+}: CardProps) {
+  const mostrarSugestao =
+    !item.clienteId && item.sugestaoClienteId && !sugestaoDescartada.has(item.id);
+  const iniciais = item.clienteNome?.[0]?.toUpperCase() ?? "?";
+
+  return (
+    <Card className="shadow-sm hover:shadow-md transition-shadow">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-800 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0 mt-0.5">
+            {iniciais}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-sm leading-tight truncate">
+                  {item.clienteNome ?? "Cliente não identificado"}
+                </p>
+                {item.referente && (
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.referente}</p>
+                )}
+              </div>
+              <button
+                onClick={() => onDeletar(item.id)}
+                className="text-muted-foreground/40 hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {(item.valor != null || item.vencimento) && (
+              <div className="flex items-center gap-3 mt-2">
+                {item.valor != null && (
+                  <span className="flex items-center gap-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
+                    <Flame className="h-3.5 w-3.5" />{fmtMoeda(item.valor)}
+                  </span>
+                )}
+                {item.vencimento && (
+                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <CalendarDays className="h-3.5 w-3.5" />{fmtData(item.vencimento)}
+                    {item.parcela != null && (
+                      <span className="ml-0.5 text-xs">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {mostrarSugestao && (
+              <div className="mt-2.5 flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
+                <UserCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                <span className="text-xs text-blue-700 dark:text-blue-300 flex-1 min-w-0 truncate">
+                  Sugestão: <strong>{item.sugestaoClienteNome}</strong>
+                  {item.sugestaoClienteTelefone && (
+                    <span className="font-mono ml-1">· {item.sugestaoClienteTelefone}</span>
+                  )}
+                </span>
+                <Button
+                  variant="default"
+                  size="sm"
+                  className="h-6 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"
+                  onClick={() => onConfirmarSugestao(item)}
+                >
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
+                </Button>
+                <button
+                  className="text-blue-400 hover:text-blue-600 flex-shrink-0"
+                  onClick={() => onDescartarSugestao(item.id)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="mt-2.5">
+              <p className="text-xs text-muted-foreground mb-1 font-medium">Código PIX</p>
+              <div className="bg-muted/50 rounded-lg px-3 py-1.5">
+                <p className="text-xs font-mono text-muted-foreground truncate">{item.pixCode}</p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 flex-1" onClick={() => onCopiar(item)}>
+                {copiadoId === item.id
+                  ? <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Copiado</>
+                  : <><Copy className="h-3.5 w-3.5" /> Copiar PIX</>}
+              </Button>
+              <Button size="sm" className="h-8 text-xs gap-1.5 flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => onLink(item)}>
+                <Link2 className="h-3.5 w-3.5" /> Enviar link
+              </Button>
+              <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 flex-1" onClick={() => onMensagem(item)}>
+                <MessageSquare className="h-3.5 w-3.5" /> Mensagem
+              </Button>
+              <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 flex-1" onClick={() => onVincular(item)}>
+                <UserCheck className="h-3.5 w-3.5" /> Vincular
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Componente principal ──────────────────────────────────────────────────────
 export default function ExtratorPix() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -156,6 +287,16 @@ export default function ExtratorPix() {
   const [processando, setProcessando] = useState(false);
   const [copiadoId, setCopiadoId] = useState<number | null>(null);
   const [sugestaoDescartada, setSugestaoDescartada] = useState<Set<number>>(new Set());
+
+  // Dialogs
+  const [mensagemItem, setMensagemItem] = useState<PixItem | null>(null);
+  const [vincularItem, setVincularItem] = useState<PixItem | null>(null);
+
+  // Historico filters
+  const [searchNome, setSearchNome] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
 
   const { data: extracoes, isLoading } = useListarPixExtracoes();
   const salvar = useSalvarPixExtracao();
@@ -168,6 +309,7 @@ export default function ExtratorPix() {
     return `${window.location.origin}${base}/pix/${token}`;
   }
 
+  // ── Processar PDF ────────────────────────────────────────────────────────
   async function processarPdf(file: File) {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       toast({ title: "Arquivo inválido", description: "Envie um arquivo PDF.", variant: "destructive" });
@@ -182,8 +324,6 @@ export default function ExtratorPix() {
       }
       const dadosPix = extrairDadosPix(qrCode);
       const dadosTexto = extrairVencimentoEParcela(texto);
-
-      // Prioridade: pagador do texto do boleto > nome do EMV (field 59 = cedente/recebedor)
       const clienteNome = dadosTexto.pagador ?? dadosPix.nome;
 
       salvar.mutate({
@@ -223,6 +363,7 @@ export default function ExtratorPix() {
     if (file) processarPdf(file);
   }, []);
 
+  // ── Ações dos cards ───────────────────────────────────────────────────────
   async function copiarPix(item: PixItem) {
     await navigator.clipboard.writeText(item.pixCode);
     setCopiadoId(item.id);
@@ -231,17 +372,8 @@ export default function ExtratorPix() {
   }
 
   function enviarLink(item: PixItem) {
-    const link = getLinkPublico(item.token);
-    navigator.clipboard.writeText(link);
+    navigator.clipboard.writeText(getLinkPublico(item.token));
     toast({ title: "Link copiado!", description: "Envie para o cliente pagar." });
-  }
-
-  function enviarMensagem(item: PixItem) {
-    const link = getLinkPublico(item.token);
-    const tel = (item as PixItem).sugestaoClienteTelefone?.replace(/\D/g, "") ?? "";
-    const msg = encodeURIComponent(`Olá! Segue o link para pagamento via PIX: ${link}`);
-    const url = tel ? `https://wa.me/55${tel}?text=${msg}` : `https://wa.me/?text=${msg}`;
-    window.open(url, "_blank");
   }
 
   function confirmarSugestao(item: PixItem) {
@@ -255,7 +387,7 @@ export default function ExtratorPix() {
   }
 
   function descartarSugestao(id: number) {
-    setSugestaoDescartada(prev => new Set([...prev, id]));
+    setSugestaoDescartada((prev) => { const s = new Set(prev); s.add(id); return s; });
   }
 
   function handleDeletar(id: number) {
@@ -267,8 +399,82 @@ export default function ExtratorPix() {
     });
   }
 
+  // ── Dados derivados ───────────────────────────────────────────────────────
+  const todos = (extracoes ?? []) as PixItem[];
+  const recentes = todos.slice(0, RECENTES_LIMIT);
+
+  const filtrados = useMemo(() => {
+    let list = todos;
+    if (searchNome.trim()) {
+      const q = searchNome.trim().toLowerCase();
+      list = list.filter((r) =>
+        (r.clienteNome ?? "").toLowerCase().includes(q) ||
+        (r.referente ?? "").toLowerCase().includes(q),
+      );
+    }
+    if (dateFrom) list = list.filter((r) => r.vencimento && r.vencimento >= dateFrom);
+    if (dateTo)   list = list.filter((r) => r.vencimento && r.vencimento <= dateTo);
+    return list;
+  }, [todos, searchNome, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filtrados.length / PAGE_SIZE));
+  const paginados = filtrados.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const cardProps = (item: PixItem) => ({
+    item,
+    copiadoId,
+    sugestaoDescartada,
+    onCopiar: copiarPix,
+    onLink: enviarLink,
+    onMensagem: (i: PixItem) => setMensagemItem(i),
+    onVincular: (i: PixItem) => setVincularItem(i),
+    onConfirmarSugestao: confirmarSugestao,
+    onDescartarSugestao: descartarSugestao,
+    onDeletar: handleDeletar,
+  });
+
+  // ── Upload zone ───────────────────────────────────────────────────────────
+  const uploadZone = (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Adicionar novo boleto</CardTitle>
+        <CardDescription>Clique para selecionar ou arraste e solte o PDF aqui</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div
+          onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
+          onClick={() => !processando && inputRef.current?.click()}
+          className={cn(
+            "border-2 border-dashed rounded-xl flex flex-col items-center justify-center py-10 px-6 cursor-pointer transition-colors",
+            dragActive
+              ? "border-green-500 bg-green-50 dark:bg-green-900/20"
+              : "border-muted-foreground/25 hover:border-green-400 hover:bg-green-50/50",
+            processando && "opacity-60 cursor-wait",
+          )}
+        >
+          {processando ? (
+            <>
+              <Loader2 className="h-9 w-9 text-green-600 animate-spin mb-2" />
+              <p className="font-medium text-muted-foreground text-sm">Processando boleto... extraindo QR Code PIX</p>
+            </>
+          ) : (
+            <>
+              <Upload className="h-8 w-8 text-green-600 mb-2" />
+              <p className="font-medium text-sm">
+                Clique para selecionar ou <span className="text-green-600 font-semibold">arraste e solte</span> o PDF aqui
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Apenas arquivos .PDF de boletos com QR Code PIX</p>
+            </>
+          )}
+        </div>
+        <input ref={inputRef} type="file" accept=".pdf" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) processarPdf(f); }} />
+      </CardContent>
+    </Card>
+  );
+
   return (
-    <div className="space-y-6 overflow-y-auto flex-1 min-h-0 pb-6">
+    <div className="space-y-4 overflow-y-auto flex-1 min-h-0 pb-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <QrCode className="h-6 w-6 text-green-600" /> Extrator de PIX
@@ -276,200 +482,147 @@ export default function ExtratorPix() {
         <p className="text-muted-foreground text-sm mt-1">Boletos → Código PIX</p>
       </div>
 
-      {/* Upload */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Adicionar novo boleto</CardTitle>
-          <CardDescription>Clique para selecionar ou arraste e solte o PDF aqui</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div
-            onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
-            onClick={() => !processando && inputRef.current?.click()}
-            className={cn(
-              "border-2 border-dashed rounded-xl flex flex-col items-center justify-center py-10 px-6 cursor-pointer transition-colors",
-              dragActive ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25 hover:border-green-400 hover:bg-green-50/50",
-              processando && "opacity-60 cursor-wait"
+      <Tabs defaultValue="recentes" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="recentes">Recentes</TabsTrigger>
+          <TabsTrigger value="historico">
+            Histórico {todos.length > 0 && `(${todos.length})`}
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ── Aba Recentes ──────────────────────────────────────────────── */}
+        <TabsContent value="recentes" className="space-y-4">
+          {uploadZone}
+
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : recentes.length === 0 ? (
+            <Alert>
+              <QrCode className="h-4 w-4" />
+              <AlertDescription>Nenhum código extraído ainda. Envie um boleto PDF acima para começar.</AlertDescription>
+            </Alert>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Últimos {recentes.length} códigos salvos
+              </p>
+              {recentes.map((item) => <PixCard key={item.id} {...cardProps(item)} />)}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ── Aba Histórico ─────────────────────────────────────────────── */}
+        <TabsContent value="historico" className="space-y-4">
+          {/* Filtros */}
+          <div className="flex flex-wrap gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por nome ou referente..."
+                value={searchNome}
+                onChange={(e) => { setSearchNome(e.target.value); setPage(1); }}
+                className="pl-9"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <CalendarDays className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <Input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                className="w-36 text-sm"
+                placeholder="De"
+              />
+              <span className="text-muted-foreground text-sm">—</span>
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                className="w-36 text-sm"
+                placeholder="Até"
+              />
+            </div>
+            {(searchNome || dateFrom || dateTo) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => { setSearchNome(""); setDateFrom(""); setDateTo(""); setPage(1); }}
+              >
+                <X className="h-4 w-4 mr-1" /> Limpar
+              </Button>
             )}
-          >
-            {processando ? (
-              <>
-                <Loader2 className="h-9 w-9 text-green-600 animate-spin mb-2" />
-                <p className="font-medium text-muted-foreground text-sm">Processando boleto... extraindo QR Code PIX</p>
-              </>
-            ) : (
-              <>
-                <Upload className="h-8 w-8 text-green-600 mb-2" />
-                <p className="font-medium text-sm">
-                  Clique para selecionar ou <span className="text-green-600 font-semibold">arraste e solte</span> o PDF aqui
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">Apenas arquivos .PDF de boletos com QR Code PIX</p>
-              </>
-            )}
           </div>
-          <input ref={inputRef} type="file" accept=".pdf" className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) processarPdf(f); }} />
-        </CardContent>
-      </Card>
 
-      {/* Lista */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-            ÚLTIMOS CÓDIGOS SALVOS {extracoes?.length ? `(${extracoes.length})` : ""}
-          </h2>
-        </div>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : filtrados.length === 0 ? (
+            <Alert>
+              <Search className="h-4 w-4" />
+              <AlertDescription>
+                {searchNome || dateFrom || dateTo
+                  ? "Nenhum resultado para os filtros aplicados."
+                  : "Nenhum código extraído ainda."}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                {filtrados.length} registro{filtrados.length !== 1 ? "s" : ""}
+                {totalPages > 1 && ` · página ${page} de ${totalPages}`}
+              </p>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : !extracoes?.length ? (
-          <Alert>
-            <QrCode className="h-4 w-4" />
-            <AlertDescription>Nenhum código extraído ainda. Envie um boleto PDF acima para começar.</AlertDescription>
-          </Alert>
-        ) : (
-          <div className="space-y-3">
-            {(extracoes as PixItem[]).map((item) => {
-              const mostrarSugestao = !item.clienteId && item.sugestaoClienteId && !sugestaoDescartada.has(item.id);
-              const iniciais = item.clienteNome?.[0]?.toUpperCase() ?? "?";
+              <div className="space-y-3">
+                {paginados.map((item) => <PixCard key={item.id} {...cardProps(item)} />)}
+              </div>
 
-              return (
-                <Card key={item.id} className="shadow-sm hover:shadow-md transition-shadow">
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-3">
-                      {/* Avatar */}
-                      <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-800 flex items-center justify-center text-green-700 dark:text-green-400 font-bold text-sm flex-shrink-0 mt-0.5">
-                        {iniciais}
-                      </div>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <Button
+                    variant="outline" size="sm"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm text-muted-foreground min-w-[80px] text-center">
+                    {page} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline" size="sm"
+                    disabled={page === totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
 
-                      <div className="flex-1 min-w-0">
-                        {/* Linha 1: Nome + lixeira */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm leading-tight truncate">
-                              {item.clienteNome ?? "Cliente não identificado"}
-                            </p>
-                            {item.referente && (
-                              <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.referente}</p>
-                            )}
-                          </div>
-                          <button
-                            onClick={() => handleDeletar(item.id)}
-                            className="text-muted-foreground/40 hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Linha 2: Valor + Vencimento */}
-                        {(item.valor != null || item.vencimento) && (
-                          <div className="flex items-center gap-3 mt-2">
-                            {item.valor != null && (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
-                                <Flame className="h-3.5 w-3.5" />
-                                {fmtMoeda(item.valor)}
-                              </span>
-                            )}
-                            {item.vencimento && (
-                              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                                <CalendarDays className="h-3.5 w-3.5" />
-                                {fmtData(item.vencimento)}
-                                {item.parcela != null && (
-                                  <span className="ml-0.5 text-xs">· {item.parcela}/{item.parcelaTotal ?? "?"}</span>
-                                )}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Linha 3: Sugestão de cliente */}
-                        {mostrarSugestao && (
-                          <div className="mt-2.5 flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
-                            <UserCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                            <span className="text-xs text-blue-700 dark:text-blue-300 flex-1 min-w-0 truncate">
-                              Sugestão: <strong>{item.sugestaoClienteNome}</strong>
-                              {item.sugestaoClienteTelefone && (
-                                <span className="font-mono ml-1">· {item.sugestaoClienteTelefone}</span>
-                              )}
-                            </span>
-                            <Button
-                              variant="default"
-                              size="sm"
-                              className="h-6 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"
-                              onClick={() => confirmarSugestao(item)}
-                            >
-                              <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
-                            </Button>
-                            <button
-                              className="text-blue-400 hover:text-blue-600 flex-shrink-0"
-                              onClick={() => descartarSugestao(item.id)}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Linha 4: Código PIX */}
-                        <div className="mt-2.5">
-                          <p className="text-xs text-muted-foreground mb-1 font-medium">Código PIX</p>
-                          <div className="bg-muted/50 rounded-lg px-3 py-1.5">
-                            <p className="text-xs font-mono text-muted-foreground truncate">
-                              {item.pixCode}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Linha 5: Botões de ação */}
-                        <div className="mt-3 flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs gap-1.5 flex-1"
-                            onClick={() => copiarPix(item)}
-                          >
-                            {copiadoId === item.id
-                              ? <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Copiado</>
-                              : <><Copy className="h-3.5 w-3.5" /> Copiar PIX</>
-                            }
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            className="h-8 text-xs gap-1.5 flex-1 bg-green-600 hover:bg-green-700 text-white"
-                            onClick={() => enviarLink(item)}
-                          >
-                            <Link2 className="h-3.5 w-3.5" /> Enviar link
-                          </Button>
-
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs gap-1.5 flex-1"
-                            onClick={() => enviarMensagem(item)}
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" /> Mensagem
-                          </Button>
-
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs gap-1.5 flex-1"
-                            onClick={() => window.open(getLinkPublico(item.token), "_blank")}
-                          >
-                            <Unlink className="h-3.5 w-3.5" /> Vincular
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* ── Dialogs ─────────────────────────────────────────────────────── */}
+      {mensagemItem && (
+        <MensagemPixDialog
+          open={!!mensagemItem}
+          onOpenChange={(v) => { if (!v) setMensagemItem(null); }}
+          item={mensagemItem}
+          linkPublico={getLinkPublico(mensagemItem.token)}
+          telefone={mensagemItem.sugestaoClienteTelefone}
+        />
+      )}
+      {vincularItem && (
+        <VincularClientePixModal
+          open={!!vincularItem}
+          onOpenChange={(v) => { if (!v) setVincularItem(null); }}
+          item={vincularItem}
+          onVinculado={() => setVincularItem(null)}
+        />
+      )}
     </div>
   );
 }
