@@ -9,6 +9,7 @@ const router = Router();
 interface PixSalvarBody {
   pixCode: string;
   clienteNome?: string;
+  cedente?: string;
   referente?: string;
   valor?: number;
   vencimento?: string;
@@ -88,7 +89,7 @@ router.post("/pix/salvar", async (req, res): Promise<void> => {
   const body = req.body as PixSalvarBody;
   if (!body?.pixCode) { res.status(400).json({ error: "pixCode é obrigatório" }); return; }
 
-  const { pixCode, clienteNome, referente, valor, vencimento, parcela, parcelaTotal } = body;
+  const { pixCode, clienteNome, cedente, referente, valor, vencimento, parcela, parcelaTotal } = body;
   const token = randomBytes(24).toString("hex");
 
   try {
@@ -96,6 +97,7 @@ router.post("/pix/salvar", async (req, res): Promise<void> => {
       token,
       pixCode,
       clienteNome: clienteNome ?? null,
+      cedente: cedente ?? null,
       referente: referente ?? null,
       valor: valor != null ? String(valor) : null,
       vencimento: vencimento ?? null,

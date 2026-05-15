@@ -16,6 +16,8 @@ export interface PixExtracao {
   /** @nullable */
   clienteNome?: string | null;
   /** @nullable */
+  cedente?: string | null;
+  /** @nullable */
   referente?: string | null;
   /** @nullable */
   valor?: number | null;

@@ -8,6 +8,7 @@ export const pixExtracoesTable = pgTable("pix_extracoes", {
   clienteId: integer("cliente_id").references(() => clientesTable.id, { onDelete: "set null" }),
   faturaId: integer("fatura_id").references(() => faturasTable.id, { onDelete: "set null" }),
   clienteNome: text("cliente_nome"),
+  cedente: text("cedente"),
   referente: text("referente"),
   valor: numeric("valor", { precision: 12, scale: 2 }),
   vencimento: date("vencimento"),

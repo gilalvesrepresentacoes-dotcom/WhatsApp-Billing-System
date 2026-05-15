@@ -1115,6 +1115,7 @@ export const ListarPixExtracoesResponseItem = zod.object({
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),
+  cedente: zod.string().nullish(),
   referente: zod.string().nullish(),
   valor: zod.number().nullish(),
   vencimento: zod.string().nullish(),
@@ -1134,6 +1135,7 @@ export const ListarPixExtracoesResponse = zod.array(
  */
 export const SalvarPixExtracaoBody = zod.object({
   clienteNome: zod.string().optional(),
+  cedente: zod.string().optional(),
   referente: zod.string().optional(),
   valor: zod.number().optional(),
   vencimento: zod.string().optional(),
@@ -1155,6 +1157,7 @@ export const GetPixLinkResponse = zod.object({
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),
+  cedente: zod.string().nullish(),
   referente: zod.string().nullish(),
   valor: zod.number().nullish(),
   vencimento: zod.string().nullish(),
@@ -1191,6 +1194,7 @@ export const VincularPixExtracaoResponse = zod.object({
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
   clienteNome: zod.string().nullish(),
+  cedente: zod.string().nullish(),
   referente: zod.string().nullish(),
   valor: zod.number().nullish(),
   vencimento: zod.string().nullish(),

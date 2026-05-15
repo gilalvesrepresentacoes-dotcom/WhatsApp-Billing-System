@@ -108,11 +108,13 @@ function extrairVencimentoEParcela(texto: string) {
   let parcela: number | undefined;
   let parcelaTotal: number | undefined;
   let cedente: string | undefined;
+  let referenteTexto: string | undefined;
   let pagador: string | undefined;
 
+  // Vencimento
   const vencPatterns = [
+    /data\s+de\s+vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
     /vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
-    /data.*vencimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i,
     /(\d{2}\/\d{2}\/\d{4})/,
   ];
   for (const pat of vencPatterns) {
@@ -120,6 +122,7 @@ function extrairVencimentoEParcela(texto: string) {
     if (m) { const [d, mo, y] = m[1].split("/"); vencimento = `${y}-${mo}-${d}`; break; }
   }
 
+  // Parcela
   const parcPatterns = [
     /parcela\s+(\d+)\s*\/\s*(\d+)/i,
     /(\d+)\s*[ªa°]\s*de\s*(\d+)/i,
@@ -129,24 +132,57 @@ function extrairVencimentoEParcela(texto: string) {
     if (m) { parcela = parseInt(m[1], 10); parcelaTotal = parseInt(m[2], 10); break; }
   }
 
-  const cedenteMatch = texto.match(/cedente[:\s]+([^\n\r]+)/i);
-  if (cedenteMatch) cedente = cedenteMatch[1].trim().slice(0, 80);
+  // Cedente — captura "cedente: texto" OU "CNPJ/CPF número NomeDaCedente"
+  const cedenteNomeMatch = texto.match(/cedente[:\s]+([^\n\r]{4,80})/i);
+  if (cedenteNomeMatch) {
+    cedente = cedenteNomeMatch[1].trim().replace(/\s{2,}/g, " ").slice(0, 120);
+  } else {
+    // Padrão: número de CNPJ/CPF seguido de nome
+    const cnpjNomeMatch = texto.match(
+      /(\d{2,3}[\.\s]\d{3}[\.\s]\d{3}[\/\s]?\d{0,4}[-\s]?\d{0,2})\s+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{5,80})/,
+    );
+    if (cnpjNomeMatch) {
+      cedente = `${cnpjNomeMatch[1].trim()} ${cnpjNomeMatch[2].trim()}`.slice(0, 120);
+    }
+  }
 
-  const pagadorPatterns = [
-    /pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
-    /sacado[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
-    /nome do pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
-    /benefici[áa]rio[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,60})/i,
+  // Referente — "Referente Ao Pedido X", "Referente: X", etc.
+  const refPatterns = [
+    /referente\s+ao\s+pedido\s+[\w\-\/]+/i,
+    /referente[:\s]+([^\n\r]{4,80})/i,
+    /descri[çc][ãa]o[:\s]+([^\n\r]{4,80})/i,
+    /pedido[:\s]+([^\n\r]{4,60})/i,
   ];
-  for (const pat of pagadorPatterns) {
+  for (const pat of refPatterns) {
     const m = texto.match(pat);
     if (m) {
-      pagador = m[1].trim().replace(/\s*\d[\d.\-\/]+\s*$/, "").trim().slice(0, 80);
+      referenteTexto = (m[1] ?? m[0]).trim().replace(/\s{2,}/g, " ").slice(0, 120);
       break;
     }
   }
 
-  return { vencimento, parcela, parcelaTotal, cedente, pagador };
+  // Pagador
+  const pagadorPatterns = [
+    /pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,80})/i,
+    /sacado[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,80})/i,
+    /nome\s+do\s+pagador[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,80})/i,
+    /devedor[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,80})/i,
+    /nome[:\s]+([A-ZÀ-Ú][A-Za-zÀ-ú\s]{3,80})/i,
+  ];
+  for (const pat of pagadorPatterns) {
+    const m = texto.match(pat);
+    if (m) {
+      pagador = m[1].trim()
+        .replace(/\s*[\d.,]{5,}\s*$/, "")   // remove CPF/CNPJ no final
+        .replace(/\s{2,}/g, " ")
+        .trim()
+        .slice(0, 100);
+      if (pagador.split(" ").length >= 2) break; // precisa ter ao menos 2 palavras
+      pagador = undefined;
+    }
+  }
+
+  return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador };
 }
 
 // ── Tipo local ────────────────────────────────────────────────────────────────
@@ -192,6 +228,11 @@ function PixCard({
                 <p className="font-semibold text-sm leading-tight truncate">
                   {item.clienteNome ?? "Cliente não identificado"}
                 </p>
+                {item.cedente && (
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                    <span className="font-medium text-foreground/60">Cedente:</span> {item.cedente}
+                  </p>
+                )}
                 {item.referente && (
                   <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.referente}</p>
                 )}
@@ -325,12 +366,15 @@ export default function ExtratorPix() {
       const dadosPix = extrairDadosPix(qrCode);
       const dadosTexto = extrairVencimentoEParcela(texto);
       const clienteNome = dadosTexto.pagador ?? dadosPix.nome;
+      // Referente: prioridade → texto do PDF → campo EMV → cedente como fallback
+      const referente = dadosTexto.referenteTexto ?? dadosPix.referente;
 
       salvar.mutate({
         data: {
           pixCode: qrCode,
           clienteNome,
-          referente: dadosPix.referente ?? dadosTexto.cedente,
+          cedente: dadosTexto.cedente,
+          referente,
           valor: dadosPix.valor,
           vencimento: dadosTexto.vencimento,
           parcela: dadosTexto.parcela,

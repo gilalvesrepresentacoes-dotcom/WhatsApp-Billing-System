@@ -1864,6 +1864,8 @@ components:
           type: ["integer", "null"]
         clienteNome:
           type: ["string", "null"]
+        cedente:
+          type: ["string", "null"]
         referente:
           type: ["string", "null"]
         valor:
@@ -1888,6 +1890,8 @@ components:
       required: [pixCode]
       properties:
         clienteNome:
+          type: string
+        cedente:
           type: string
         referente:
           type: string

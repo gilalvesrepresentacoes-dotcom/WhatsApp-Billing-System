@@ -8,6 +8,7 @@
 
 export interface PixExtracaoInput {
   clienteNome?: string;
+  cedente?: string;
   referente?: string;
   valor?: number;
   vencimento?: string;
