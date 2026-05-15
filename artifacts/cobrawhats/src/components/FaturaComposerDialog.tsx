@@ -82,7 +82,7 @@ const TIPO_LABELS: Record<ExtendedTipo, string> = {
   atraso_curto: "Atraso Curto",
   negociacao: "Negociação",
   formal: "Formal",
-  pix: "Mensagem PIX",
+  pix: "Boleto/CNAB",
 };
 
 const TIPO_COLORS: Record<ExtendedTipo, string> = {
