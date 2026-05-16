@@ -20,8 +20,13 @@ export function isCoraConfigured(): boolean {
   );
 }
 
+export function getAmbiente(): "producao" | "stage" {
+  const v = process.env["CORA_AMBIENTE"];
+  return v === "stage" ? "stage" : "producao";
+}
+
 function getHost(): string {
-  return process.env["CORA_AMBIENTE"] === "stage" ? BASE_STAGE : BASE_PROD;
+  return getAmbiente() === "stage" ? BASE_STAGE : BASE_PROD;
 }
 
 function createAgent(): https.Agent {
