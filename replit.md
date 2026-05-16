@@ -73,6 +73,15 @@ Endpoints:
 - `pnpm run typecheck` deve ser o árbitro final sobre erros de tipo (não o editor LSP)
 - O PEM do certificado/chave Cora armazenado em env var com `\n` literais é convertido automaticamente em quebras de linha reais pelo serviço Cora
 
+## Próximo passo (pendente)
+
+Configurar o **webhook de baixa automática** no portal da Cora:
+
+1. Acesse o portal CoraPro → Configurações → API / Webhooks
+2. Adicione a URL: `https://SEU-DOMINIO.replit.app/api/cora/webhook`
+3. Selecione o evento: `invoice.paid` (e `invoice.compensated` se disponível)
+4. Salve — a partir daí, quando um boleto for pago, a fatura no CobraWhats é marcada como **pago** automaticamente
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
