@@ -89,6 +89,18 @@ Endpoints:
 **Atenção**: `/v2/endpoints` retorna 404 nesse host — o path correto é `/endpoints/` (sem prefixo de versão).
 O host `api.cora.com.br` (sem `matls-clients.`) rejeita tokens obtidos via mTLS com `access_denied`.
 
+## PedidoOk Integration
+
+Sistema de gestão de pedidos integrado ao CobraWhats.
+
+Secret required:
+- `PEDIDOOK_API_TOKEN` — Token de API do pedidoOk (UUID)
+
+Escopo da integração (a definir com o usuário):
+- Importação de clientes do pedidoOk → CobraWhats
+- Importação de pedidos/cobranças do pedidoOk → faturas CobraWhats
+- Modalidade: manual (botão), periódica ou tempo real
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
