@@ -37,4 +37,9 @@ export interface FaturaUpdate {
   parcelaTotal?: number;
   caixaConta?: string;
   detalhePagamento?: string;
+  carteiraCnab?: string;
+  nossoNumero?: string;
+  numeroRemessa?: string;
+  dataRemessaCnab?: string;
+  descontoPagoAte?: string;
 }

@@ -148,6 +148,14 @@ export interface Fatura {
   /** @nullable */
   carteiraCnab?: string | null;
   /** @nullable */
+  nossoNumero?: string | null;
+  /** @nullable */
+  numeroRemessa?: string | null;
+  /** @nullable */
+  dataRemessaCnab?: string | null;
+  /** @nullable */
+  descontoPagoAte?: string | null;
+  /** @nullable */
   parcelaAtual?: number | null;
   /** @nullable */
   parcelaTotal?: number | null;
@@ -223,6 +231,11 @@ export interface FaturaUpdate {
   parcelaTotal?: number;
   caixaConta?: string;
   detalhePagamento?: string;
+  carteiraCnab?: string;
+  nossoNumero?: string;
+  numeroRemessa?: string;
+  dataRemessaCnab?: string;
+  descontoPagoAte?: string;
 }
 
 export type EnvioTipoMensagem =

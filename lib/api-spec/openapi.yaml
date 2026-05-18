@@ -1334,6 +1334,14 @@ components:
           type: ["string", "null"]
         carteiraCnab:
           type: ["string", "null"]
+        nossoNumero:
+          type: ["string", "null"]
+        numeroRemessa:
+          type: ["string", "null"]
+        dataRemessaCnab:
+          type: ["string", "null"]
+        descontoPagoAte:
+          type: ["string", "null"]
         parcelaAtual:
           type: ["integer", "null"]
         parcelaTotal:
@@ -1439,6 +1447,16 @@ components:
         caixaConta:
           type: string
         detalhePagamento:
+          type: string
+        carteiraCnab:
+          type: string
+        nossoNumero:
+          type: string
+        numeroRemessa:
+          type: string
+        dataRemessaCnab:
+          type: string
+        descontoPagoAte:
           type: string
 
     Envio:

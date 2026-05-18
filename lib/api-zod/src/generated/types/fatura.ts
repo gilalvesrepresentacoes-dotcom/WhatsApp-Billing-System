@@ -65,6 +65,14 @@ export interface Fatura {
   /** @nullable */
   carteiraCnab?: string | null;
   /** @nullable */
+  nossoNumero?: string | null;
+  /** @nullable */
+  numeroRemessa?: string | null;
+  /** @nullable */
+  dataRemessaCnab?: string | null;
+  /** @nullable */
+  descontoPagoAte?: string | null;
+  /** @nullable */
   parcelaAtual?: number | null;
   /** @nullable */
   parcelaTotal?: number | null;

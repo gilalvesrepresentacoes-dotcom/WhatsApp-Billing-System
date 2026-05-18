@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X, RotateCcw, CircleCheck } from "lucide-react";
+import { Save, X, RotateCcw, CircleCheck, Lock, Unlock } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -127,10 +128,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     parcelaTotal: "",
     caixaConta: "",
     detalhePagamento: "",
+    carteiraCnab: "",
+    nossoNumero: "",
+    numeroRemessa: "",
+    dataRemessaCnab: "",
+    descontoPagoAte: "",
     status: "pendente" as "pendente" | "atrasado" | "pago" | "parcial",
   });
 
   const [pagoRManual, setPagoRManual] = useState(false);
+  const [alterarCarteira, setAlterarCarteira] = useState(false);
 
   const calcTotal = useCallback((f: typeof form): string => {
     const val = pNum(f.valor);
@@ -173,10 +180,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       })(),
       caixaConta: fatura.caixaConta ?? fatura.carteiraCnab ?? "",
       detalhePagamento: fatura.detalhePagamento ?? "",
+      carteiraCnab: fatura.carteiraCnab ?? "",
+      nossoNumero: fatura.nossoNumero ?? "",
+      numeroRemessa: fatura.numeroRemessa ?? "",
+      dataRemessaCnab: fatura.dataRemessaCnab ?? "",
+      descontoPagoAte: fatura.descontoPagoAte ?? "",
       status: fatura.status,
     };
     setForm(baseForm);
     setPagoRManual(false);
+    setAlterarCarteira(false);
   }, [fatura]);
 
   const set = (key: keyof typeof form) => (val: string) =>
@@ -278,6 +291,11 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           parcelaTotal: parseInt2(form.parcelaTotal),
           caixaConta: form.caixaConta || undefined,
           detalhePagamento: form.detalhePagamento || undefined,
+          carteiraCnab: form.carteiraCnab || undefined,
+          nossoNumero: form.nossoNumero || undefined,
+          numeroRemessa: form.numeroRemessa || undefined,
+          dataRemessaCnab: form.dataRemessaCnab || undefined,
+          descontoPagoAte: form.descontoPagoAte || undefined,
           status: form.status,
         },
       },
@@ -599,8 +617,109 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
             </div>
           </TabsContent>
 
-          <TabsContent value="cnab" className="p-4">
-            <p className="text-xs text-muted-foreground">Configurações de carteira CNAB não disponíveis nesta versão.</p>
+          <TabsContent value="cnab" className="p-4 space-y-4">
+            {/* Carteira de Cobrança CNAB */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                Carteira de Cobrança CNAB
+              </Label>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 relative">
+                  <Input
+                    value={form.carteiraCnab}
+                    onChange={(e) => set("carteiraCnab")(e.target.value)}
+                    disabled={!alterarCarteira}
+                    className="text-xs pr-8"
+                    placeholder="Ex: 403 - BANCO CORA | CNAB: API | 64.829.793/0001-39"
+                  />
+                  {form.carteiraCnab && alterarCarteira && (
+                    <button
+                      type="button"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => set("carteiraCnab")("")}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Checkbox
+                    id="alterar-carteira"
+                    checked={alterarCarteira}
+                    onCheckedChange={(v) => setAlterarCarteira(!!v)}
+                  />
+                  <Label htmlFor="alterar-carteira" className="text-xs cursor-pointer whitespace-nowrap">
+                    Alterar a Carteira de Cobrança CNAB
+                  </Label>
+                </div>
+              </div>
+            </div>
+
+            {/* Número do Documento + Desconto se pago até */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Número do Documento</Label>
+                <div className="relative">
+                  <Input
+                    value={form.numeroPedido}
+                    onChange={(e) => set("numeroPedido")(e.target.value)}
+                    className="text-xs pr-8"
+                    placeholder="Ex: 2071"
+                  />
+                  {form.numeroPedido && (
+                    <button
+                      type="button"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => set("numeroPedido")("")}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Conceder desconto se pago até</Label>
+                <Input
+                  type="date"
+                  value={form.descontoPagoAte}
+                  onChange={(e) => set("descontoPagoAte")(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Nosso Número + Número da Remessa + Data Remessa */}
+            <div className="rounded-md border bg-muted/30 p-3 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Nosso Número</Label>
+                  <Input
+                    value={form.nossoNumero}
+                    onChange={(e) => set("nossoNumero")(e.target.value)}
+                    className="text-xs"
+                    placeholder="Ex: 48297930182572444"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Número da Remessa</Label>
+                  <Input
+                    value={form.numeroRemessa}
+                    onChange={(e) => set("numeroRemessa")(e.target.value)}
+                    className="text-xs"
+                    placeholder="—"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Data da geração da Remessa CNAB</Label>
+                <Input
+                  value={form.dataRemessaCnab}
+                  onChange={(e) => set("dataRemessaCnab")(e.target.value)}
+                  className="text-xs"
+                  placeholder="Ex: 28/04/2026 08:44:04"
+                />
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </DialogContent>
