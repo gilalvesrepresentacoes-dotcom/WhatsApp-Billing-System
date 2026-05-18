@@ -1208,25 +1208,21 @@ export default function Faturas() {
                                 Gerar link para pagamento
                               </DropdownMenuItem>
 
-                              {coraStatus?.configurado && !fatura.coraInvoiceId && fatura.status !== "pago" && (
-                                <DropdownMenuItem
-                                  onClick={() => handleEmitirBoleto(fatura)}
-                                  disabled={emitirBoleto.isPending}
-                                >
-                                  <Receipt className="h-3.5 w-3.5 mr-2" />
-                                  Registrar boleto banco Cora
-                                </DropdownMenuItem>
-                              )}
+                              <DropdownMenuItem
+                                onClick={() => handleEmitirBoleto(fatura)}
+                                disabled={!coraStatus?.configurado || !!fatura.coraInvoiceId || fatura.status === "pago" || emitirBoleto.isPending}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                                Registrar boleto banco Cora
+                              </DropdownMenuItem>
 
-                              {coraStatus?.configurado && fatura.coraInvoiceId && (
-                                <DropdownMenuItem
-                                  onClick={() => handleConsultarBoleto(fatura)}
-                                  disabled={consultarBoleto.isPending}
-                                >
-                                  <RefreshCw className="h-3.5 w-3.5 mr-2" />
-                                  Consultar status do boleto
-                                </DropdownMenuItem>
-                              )}
+                              <DropdownMenuItem
+                                onClick={() => handleConsultarBoleto(fatura)}
+                                disabled={!coraStatus?.configurado || !fatura.coraInvoiceId || consultarBoleto.isPending}
+                              >
+                                <Search className="h-3.5 w-3.5 mr-2" />
+                                Consultar status do boleto
+                              </DropdownMenuItem>
 
                               {fatura.coraBoletoUrl && (
                                 <DropdownMenuSub>
