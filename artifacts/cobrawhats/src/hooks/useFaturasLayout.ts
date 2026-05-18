@@ -20,6 +20,7 @@ export const DEFAULT_LAYOUT: ColLayout[] = [
   { id: "formaPag",          width: 90,  visible: true  },
   { id: "referente",         width: 180, visible: true  },
   { id: "carteira",          width: 80,  visible: true  },
+  { id: "nossoNumero",       width: 160, visible: true  },
   { id: "representada",      width: 140, visible: true  },
   // — ocultas por padrão (disponíveis no seletor) —
   { id: "nFatura",           width: 70,  visible: false },

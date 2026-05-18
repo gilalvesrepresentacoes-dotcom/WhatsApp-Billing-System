@@ -228,6 +228,12 @@ const COL_DEFS: Record<string, {
       <span className="whitespace-nowrap">{f.carteiraCnab ?? "—"}</span>
     ),
   },
+  nossoNumero: {
+    label: "Nosso Número",
+    renderContent: (f) => (
+      <span className="whitespace-nowrap tabular-nums">{f.nossoNumero ?? "—"}</span>
+    ),
+  },
   representada: {
     label: "Representada",
     renderContent: (f) => (
@@ -642,13 +648,14 @@ export default function Faturas() {
       "Forma Pag.": f.formaPagamento ?? "",
       Referente: f.descricao ?? "",
       Carteira: f.carteiraCnab ?? "",
+      "Nosso Número": f.nossoNumero ?? "",
       Representada: f.representada ?? "",
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const colWidths = [
       { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 12 },
       { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 10 },
-      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 20 },
+      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 20 }, { wch: 20 },
     ];
     ws["!cols"] = colWidths;
     const wb = XLSX.utils.book_new();
