@@ -8,9 +8,9 @@ const AUTH_STAGE = "matls-clients.api.stage.cora.com.br";
 // Host da API de negócio (invoices via mTLS)
 const API_PROD = "matls-clients.api.cora.com.br";
 const API_STAGE = "matls-clients.api.stage.cora.com.br";
-// Host para gerenciamento de webhooks/endpoints (sem mTLS no path, mas com Bearer)
-const WEBHOOK_MGMT_HOST_PROD = "api.cora.com.br";
-const WEBHOOK_MGMT_HOST_STAGE = "api.stage.cora.com.br";
+// Host para gerenciamento de webhooks/endpoints — mesmo host mTLS, sem prefixo /v2/
+const WEBHOOK_MGMT_HOST_PROD = "matls-clients.api.cora.com.br";
+const WEBHOOK_MGMT_HOST_STAGE = "matls-clients.api.stage.cora.com.br";
 
 interface CoraToken {
   access_token: string;
