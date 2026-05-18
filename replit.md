@@ -73,14 +73,21 @@ Endpoints:
 - `pnpm run typecheck` deve ser o árbitro final sobre erros de tipo (não o editor LSP)
 - O PEM do certificado/chave Cora armazenado em env var com `\n` literais é convertido automaticamente em quebras de linha reais pelo serviço Cora
 
-## Próximo passo (pendente)
+## Cora API — Paths descobertos por tentativa (Integração Direta)
 
-Configurar o **webhook de baixa automática** no portal da Cora:
+**Host mTLS** (todas as chamadas): `matls-clients.api.cora.com.br` (prod) / `matls-clients.api.stage.cora.com.br` (stage)
 
-1. Acesse o portal CoraPro → Configurações → API / Webhooks
-2. Adicione a URL: `https://SEU-DOMINIO.replit.app/api/cora/webhook`
-3. Selecione o evento: `invoice.paid` (e `invoice.compensated` se disponível)
-4. Salve — a partir daí, quando um boleto for pago, a fatura no CobraWhats é marcada como **pago** automaticamente
+| Operação | Método | Path |
+|---|---|---|
+| Obter token | POST | `/token` |
+| Emitir boleto | POST | `/v2/invoices` |
+| Cancelar boleto | POST | `/v2/invoices/{id}/cancel` |
+| Consultar boleto | GET | `/v2/invoices/{id}` |
+| Registrar webhook | POST | `/endpoints/` ← sem `/v2/`! |
+| Listar webhooks | GET | `/endpoints/` ← sem `/v2/`! |
+
+**Atenção**: `/v2/endpoints` retorna 404 nesse host — o path correto é `/endpoints/` (sem prefixo de versão).
+O host `api.cora.com.br` (sem `matls-clients.`) rejeita tokens obtidos via mTLS com `access_denied`.
 
 ## Pointers
 
