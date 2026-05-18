@@ -310,13 +310,21 @@ function formatExtracao(
   };
 }
 
-/** Short link: /api/px/:code → serve HTML page directly (no SPA dependency) */
+/** Short link: /api/px/:code → serve HTML (browser) or JSON (SPA fetch) */
 router.get("/px/:code", async (req, res): Promise<void> => {
   try {
     const [row] = await db.select()
       .from(pixExtracoesTable)
       .where(eq(pixExtracoesTable.shortCode, req.params.code));
-    if (!row) { res.status(404).send("Link não encontrado"); return; }
+    if (!row) { res.status(404).json({ error: "Link não encontrado" }); return; }
+
+    const accept = req.headers.accept ?? "";
+    const wantJson = accept.includes("application/json") || accept === "*/*";
+
+    if (wantJson) {
+      res.json(formatExtracao(row));
+      return;
+    }
 
     const [config] = await db.select({
       nomeEmpresa: configuracoesTable.nomeEmpresa,

@@ -20,6 +20,7 @@ import Usuarios from "@/pages/usuarios";
 import CobrancaAtiva from "@/pages/cobranca-ativa";
 import ExtratorPix from "@/pages/extrator-pix";
 import PixLinkPublico from "@/pages/pix-link-publico";
+import PixShortCodePage from "@/pages/pix-short-code";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -66,8 +67,10 @@ function App() {
         <TooltipProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <Switch>
-              {/* Rota pública — sem autenticação */}
+              {/* Rotas públicas — sem autenticação */}
               <Route path="/pix/:token" component={PixLinkPublico} />
+              <Route path="/api/px/:code" component={PixShortCodePage} />
+              <Route path="/api/pix/link/:token" component={PixLinkPublico} />
               {/* Rotas autenticadas */}
               <Route>
                 <AuthGuard>
