@@ -2,8 +2,11 @@ import https from "node:https";
 import crypto from "node:crypto";
 import { logger } from "../lib/logger";
 
-const BASE_PROD = "matls-clients.api.cora.com.br";
-const BASE_STAGE = "matls-clients.api.stage.cora.com.br";
+// Host mTLS para Integração Direta (token + todas as APIs)
+const AUTH_PROD = "matls-clients.api.cora.com.br";
+const AUTH_STAGE = "matls-clients.api.stage.cora.com.br";
+const API_PROD = "matls-clients.api.cora.com.br";
+const API_STAGE = "matls-clients.api.stage.cora.com.br";
 
 interface CoraToken {
   access_token: string;
@@ -63,8 +66,17 @@ export function getAmbiente(): "producao" | "stage" {
   return v === "stage" ? "stage" : "producao";
 }
 
+function getAuthHost(): string {
+  return getAmbiente() === "stage" ? AUTH_STAGE : AUTH_PROD;
+}
+
+function getApiHost(): string {
+  return getAmbiente() === "stage" ? API_STAGE : API_PROD;
+}
+
+/** @deprecated use getAuthHost() ou getApiHost() */
 function getHost(): string {
-  return getAmbiente() === "stage" ? BASE_STAGE : BASE_PROD;
+  return getAuthHost();
 }
 
 function normalizePem(raw: string | undefined): string | undefined {
@@ -286,7 +298,7 @@ export async function listarWebhooks(): Promise<CoraEndpoint[]> {
 
   const token = await getToken();
   const agent = createAgent();
-  const host = getHost();
+  const host = getApiHost();
 
   const res = await httpsRequest(host, "/v2/endpoints", "GET", null, {
     Authorization: `Bearer ${token}`,
@@ -306,32 +318,23 @@ export async function registrarWebhook(webhookUrl: string): Promise<{ endpointId
 
   const token = await getToken();
   const agent = createAgent();
-  const host = getHost();
+  const host = getApiHost();
 
-  // Step 1 — create the endpoint
-  const epRes = await httpsRequest(host, "/v2/endpoints", "POST", JSON.stringify({ url: webhookUrl }), {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-    "Idempotency-Key": crypto.randomUUID(),
-  }, agent);
+  // Cora API: POST /v2/endpoints com { url, resource, trigger } por chamada
+  // Docs: https://developers.cora.com.br/reference/criação-de-endpoints
+  const triggers: Array<{ resource: string; trigger: string }> = [
+    { resource: "invoice", trigger: "paid" },
+    { resource: "invoice", trigger: "compensated" },
+  ];
 
-  if (epRes.status !== 201 && epRes.status !== 200) {
-    throw new Error(`Cora criar endpoint falhou (${epRes.status}): ${JSON.stringify(epRes.data)}`);
-  }
+  const endpointIds: string[] = [];
 
-  const epData = epRes.data as Record<string, unknown>;
-  const endpointId = epData["id"] as string;
-
-  // Step 2 — register triggers: invoice paid + invoice compensated
-  const triggers = ["paid", "compensated"];
-  const notificationIds: string[] = [];
-
-  for (const trigger of triggers) {
-    const nRes = await httpsRequest(
+  for (const { resource, trigger } of triggers) {
+    const res = await httpsRequest(
       host,
-      "/v2/notifications",
+      "/v2/endpoints",
       "POST",
-      JSON.stringify({ endpoint_id: endpointId, resource: "invoice", trigger }),
+      JSON.stringify({ url: webhookUrl, resource, trigger }),
       {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
@@ -340,13 +343,15 @@ export async function registrarWebhook(webhookUrl: string): Promise<{ endpointId
       agent
     );
 
-    if (nRes.status !== 201 && nRes.status !== 200) {
-      logger.warn({ trigger, status: nRes.status, data: nRes.data }, "Cora registrar notificação: resposta inesperada");
-    } else {
-      const nData = nRes.data as Record<string, unknown>;
-      notificationIds.push(nData["id"] as string);
+    if (res.status !== 201 && res.status !== 200) {
+      throw new Error(
+        `Cora registrar webhook (${resource}/${trigger}) falhou (${res.status}): ${JSON.stringify(res.data)}`
+      );
     }
+
+    const d = res.data as Record<string, unknown>;
+    endpointIds.push((d["id"] as string) ?? "");
   }
 
-  return { endpointId, notifications: notificationIds };
+  return { endpointId: endpointIds[0] ?? "", notifications: endpointIds };
 }
