@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
-import { db, pixExtracoesTable, clientesTable } from "@workspace/db";
-import { eq, desc, ilike, isNull } from "drizzle-orm";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { db, pixExtracoesTable, clientesTable, configuracoesTable } from "@workspace/db";
+import { eq, desc, ilike } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -24,6 +26,256 @@ interface PixVincularBody {
 
 function gerarShortCode(): string {
   return randomBytes(4).toString("hex");
+}
+
+function getLogo(): string {
+  const candidates = [
+    join(process.cwd(), "attached_assets", "LOGO_GA_1778850205166.jpeg"),
+    join(process.cwd(), "..", "..", "attached_assets", "LOGO_GA_1778850205166.jpeg"),
+    join(process.cwd(), "..", "attached_assets", "LOGO_GA_1778850205166.jpeg"),
+  ];
+  for (const logoPath of candidates) {
+    try {
+      const buffer = readFileSync(logoPath);
+      return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+    } catch {
+      continue;
+    }
+  }
+  return "";
+}
+
+const LOGO_DATA_URL = getLogo();
+
+function fmtMoeda(v: string | null | undefined): string {
+  if (v == null) return "";
+  const n = parseFloat(v);
+  return isNaN(n) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
+}
+
+function fmtData(d: string | null | undefined): string {
+  if (!d) return "";
+  const parts = d.split("-");
+  if (parts.length !== 3) return d;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function fmtTelefone(tel: string): string {
+  const t = tel.replace(/\D/g, "");
+  if (t.length >= 12) return `(${t.slice(2, 4)}) ${t.slice(4, 9)}-${t.slice(9)}`;
+  if (t.length >= 10) return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
+  return t;
+}
+
+function gerarPixHtml(
+  row: typeof pixExtracoesTable.$inferSelect,
+  config: { nomeEmpresa: string; numeroWhatsapp: string | null } | null
+): string {
+  const nomeEmpresa = config?.nomeEmpresa ?? "Sabbath Profissional Moc";
+  const wppNum = (config?.numeroWhatsapp ?? "5538999338918").replace(/\D/g, "");
+  const wppFmt = fmtTelefone(wppNum);
+  const logoTag = LOGO_DATA_URL
+    ? `<img src="${LOGO_DATA_URL}" alt="Logo" class="logo" />`
+    : `<div class="logo-placeholder">${nomeEmpresa.charAt(0)}</div>`;
+
+  const valorFmt = fmtMoeda(row.valor);
+  const dataFmt = fmtData(row.vencimento);
+  const parcelaFmt = row.parcela != null
+    ? `${row.parcela}${row.parcelaTotal ? `/${row.parcelaTotal}` : ""}`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pagamento PIX — ${nomeEmpresa}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+           background: linear-gradient(to bottom, #f0fdf4, #f9fafb); min-height: 100vh;
+           display: flex; flex-direction: column; }
+    header { background: #fff; border-bottom: 1px solid #f3f4f6; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .header-inner { max-width: 512px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .logo { height: 112px; width: 112px; object-fit: contain; border-radius: 12px; flex-shrink: 0; }
+    .logo-placeholder { height: 112px; width: 112px; border-radius: 12px; background: #16a34a;
+                        display: flex; align-items: center; justify-content: center;
+                        color: #fff; font-size: 40px; font-weight: 700; flex-shrink: 0; }
+    .company-info { flex: 1; overflow: hidden; }
+    .company-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; color: #9ca3af; text-transform: uppercase; margin-bottom: 2px; }
+    .company-name { font-size: 18px; font-weight: 700; color: #1f2937; line-height: 1.3; margin-bottom: 6px; }
+    .contacts { display: flex; flex-direction: column; gap: 4px; }
+    .contact-link { display: flex; align-items: center; gap: 6px; text-decoration: none; font-size: 12px; font-weight: 500; color: #4b5563; }
+    .contact-link.wpp { color: #16a34a; }
+    .contact-link svg { flex-shrink: 0; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 24px 16px 40px; }
+    h2 { font-size: 20px; font-weight: 700; color: #1f2937; text-align: center; margin-bottom: 4px; }
+    .subtitle { font-size: 13px; color: #9ca3af; text-align: center; margin-bottom: 16px; }
+    .card { width: 100%; max-width: 448px; background: #fff; border-radius: 16px;
+             box-shadow: 0 4px 12px rgba(0,0,0,.08); border: 1px solid #f3f4f6; overflow: hidden; }
+    .card-header { background: #16a34a; padding: 16px 20px; }
+    .card-header-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; color: #bbf7d0; text-transform: uppercase; margin-bottom: 2px; }
+    .card-header-name { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.4; }
+    .card-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .referente-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; color: #9ca3af; text-transform: uppercase; margin-bottom: 2px; }
+    .referente-value { font-size: 15px; font-weight: 500; color: #374151; }
+    .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .info-box { border-radius: 12px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .info-box.green { background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .info-box.blue { background: #eff6ff; border: 1px solid #bfdbfe; }
+    .info-box.gray { background: #f9fafb; border: 1px solid #e5e7eb; }
+    .info-box svg { margin-bottom: 4px; }
+    .info-box-label { font-size: 9px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+    .info-box.green .info-box-label { color: #16a34a; }
+    .info-box.blue .info-box-label { color: #3b82f6; }
+    .info-box.gray .info-box-label { color: #9ca3af; }
+    .info-box-value { font-size: 14px; font-weight: 700; line-height: 1.2; }
+    .info-box.green .info-box-value { color: #14532d; }
+    .info-box.blue .info-box-value { color: #1e3a8a; }
+    .info-box.gray .info-box-value { color: #374151; }
+    .code-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; color: #9ca3af; text-transform: uppercase; margin-bottom: 6px; }
+    .code-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px;
+                cursor: pointer; transition: background .15s; -webkit-tap-highlight-color: transparent; }
+    .code-box:active { background: #f3f4f6; }
+    .code-text { font-size: 11px; color: #6b7280; font-family: "Courier New", monospace; word-break: break-all; line-height: 1.6; user-select: all; }
+    .code-hint { font-size: 11px; color: #9ca3af; text-align: center; margin-top: 4px; }
+    .btn-copy { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+                border: none; border-radius: 12px; font-weight: 700; font-size: 16px; padding: 16px;
+                cursor: pointer; transition: all .15s; background: #16a34a; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+    .btn-copy:hover { background: #15803d; }
+    .btn-copy:active { transform: scale(.97); background: #166534; }
+    .btn-copy.copied { background: #f0fdf4; color: #16a34a; border: 2px solid #bbf7d0; }
+    .instructions { font-size: 12px; color: #9ca3af; text-align: center; line-height: 1.6; }
+    .instructions strong { color: #6b7280; }
+    footer { margin-top: 24px; font-size: 11px; color: #d1d5db; letter-spacing: .05em; }
+    @media (max-width: 360px) {
+      .company-name { font-size: 15px; }
+      .info-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      ${logoTag}
+      <div class="company-info">
+        <p class="company-label">Distribuidor</p>
+        <p class="company-name">${nomeEmpresa}</p>
+        <div class="contacts">
+          <a href="https://wa.me/${wppNum}" class="contact-link wpp" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
+            </svg>
+            ${wppFmt}
+          </a>
+          <a href="https://instagram.com/sabbathprofissionalmoc" class="contact-link" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24">
+              <defs>
+                <linearGradient id="igG" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#f09433"/>
+                  <stop offset="50%" stop-color="#dc2743"/>
+                  <stop offset="100%" stop-color="#bc1888"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#igG)" d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
+            </svg>
+            @sabbathprofissionalmoc
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <h2>Pagamento via PIX</h2>
+    <p class="subtitle">Copie o código e pague no app do seu banco</p>
+
+    <div class="card">
+      ${row.clienteNome ? `<div class="card-header">
+        <p class="card-header-label">Pagador</p>
+        <p class="card-header-name">${row.clienteNome}</p>
+      </div>` : ""}
+
+      <div class="card-body">
+        ${row.referente ? `<div>
+          <p class="referente-label">Referente</p>
+          <p class="referente-value">${row.referente}</p>
+        </div>` : ""}
+
+        ${(valorFmt || dataFmt || parcelaFmt) ? `<div class="info-grid">
+          ${valorFmt ? `<div class="info-box green">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
+            <span class="info-box-label">Valor</span>
+            <span class="info-box-value">${valorFmt}</span>
+          </div>` : ""}
+          ${dataFmt ? `<div class="info-box blue">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            <span class="info-box-label">Vencimento</span>
+            <span class="info-box-value">${dataFmt}</span>
+          </div>` : ""}
+          ${parcelaFmt ? `<div class="info-box gray">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+            </svg>
+            <span class="info-box-label">Parcela</span>
+            <span class="info-box-value">${parcelaFmt}</span>
+          </div>` : ""}
+        </div>` : ""}
+
+        <div>
+          <p class="code-label">Código Copia e Cola</p>
+          <div class="code-box" onclick="copiar()" id="codebox">
+            <p class="code-text" id="pixcode">${row.pixCode}</p>
+          </div>
+          <p class="code-hint">Toque no código para selecioná-lo</p>
+        </div>
+
+        <button class="btn-copy" onclick="copiar()" id="btnCopy">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          Copiar código PIX
+        </button>
+
+        <p class="instructions">Abra seu banco → <strong>PIX</strong> → <strong>Pix Copia e Cola</strong> → cole o código</p>
+      </div>
+    </div>
+
+    <p class="footer">Gerado com CobraWhats</p>
+  </main>
+
+  <script>
+    function copiar() {
+      var code = document.getElementById('pixcode').textContent;
+      var btn = document.getElementById('btnCopy');
+      function onCopiado() {
+        btn.classList.add('copied');
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Código copiado!';
+        setTimeout(function() {
+          btn.classList.remove('copied');
+          btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copiar código PIX';
+        }, 3000);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(onCopiado).catch(fallback);
+      } else { fallback(); }
+      function fallback() {
+        var el = document.createElement('textarea');
+        el.value = code;
+        el.style.cssText = 'position:fixed;top:-9999px;opacity:0';
+        document.body.appendChild(el);
+        el.focus(); el.select();
+        try { document.execCommand('copy'); onCopiado(); } catch(e) {}
+        document.body.removeChild(el);
+      }
+    }
+  </script>
+</body>
+</html>`;
 }
 
 async function sugerirCliente(clienteNome: string | null | undefined) {
@@ -58,17 +310,24 @@ function formatExtracao(
   };
 }
 
-/** Redirect short link: /api/px/:code → /pix/:token (frontend page) */
+/** Short link: /api/px/:code → serve HTML page directly (no SPA dependency) */
 router.get("/px/:code", async (req, res): Promise<void> => {
   try {
-    const [row] = await db.select({ token: pixExtracoesTable.token })
+    const [row] = await db.select()
       .from(pixExtracoesTable)
       .where(eq(pixExtracoesTable.shortCode, req.params.code));
     if (!row) { res.status(404).send("Link não encontrado"); return; }
-    const base = process.env.BASE_PATH?.replace(/\/$/, "") ?? "";
-    res.redirect(`${base}/pix/${row.token}`);
+
+    const [config] = await db.select({
+      nomeEmpresa: configuracoesTable.nomeEmpresa,
+      numeroWhatsapp: configuracoesTable.numeroWhatsapp,
+    }).from(configuracoesTable).limit(1).catch(() => [null]);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(gerarPixHtml(row, config ?? null));
   } catch (e) {
-    logger.error({ err: e }, "Erro ao redirecionar link curto PIX");
+    logger.error({ err: e }, "Erro ao servir página PIX pública");
     res.status(500).send("Erro interno");
   }
 });
@@ -78,6 +337,19 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
     const [row] = await db.select().from(pixExtracoesTable)
       .where(eq(pixExtracoesTable.token, req.params.token));
     if (!row) { res.status(404).json({ error: "Código PIX não encontrado" }); return; }
+
+    const accept = req.headers.accept ?? "";
+    if (accept.includes("text/html") && !accept.includes("application/json")) {
+      const [config] = await db.select({
+        nomeEmpresa: configuracoesTable.nomeEmpresa,
+        numeroWhatsapp: configuracoesTable.numeroWhatsapp,
+      }).from(configuracoesTable).limit(1).catch(() => [null]);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.send(gerarPixHtml(row, config ?? null));
+      return;
+    }
+
     res.json(formatExtracao(row));
   } catch (e) {
     logger.error({ err: e }, "Erro ao buscar link PIX");
@@ -91,7 +363,6 @@ router.get("/pix", async (req, res): Promise<void> => {
       .orderBy(desc(pixExtracoesTable.createdAt))
       .limit(100);
 
-    // Lazy backfill: generate shortCode for rows that don't have one yet
     const semCodigo = rows.filter(r => !r.shortCode);
     if (semCodigo.length > 0) {
       await Promise.all(semCodigo.map(async (r) => {
