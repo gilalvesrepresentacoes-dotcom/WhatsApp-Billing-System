@@ -1066,6 +1066,7 @@ export default function Faturas() {
                         data-testid="checkbox-select-all"
                       />
                     </TableHead>
+                    <TableHead className="w-7 px-1 shrink-0" />
                     <SortableContext items={visibleLayout.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                       {visibleLayout.map((col) => (
                         <SortableColHeader key={col.id} id={col.id} width={col.width} onResize={resizeCol}>
@@ -1082,7 +1083,7 @@ export default function Faturas() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      {Array.from({ length: 2 + visibleLayout.length }).map((_, j) => (
+                      {Array.from({ length: 3 + visibleLayout.length }).map((_, j) => (
                         <TableCell key={j} className="px-2 py-1.5"><Skeleton className="h-3 w-full" /></TableCell>
                       ))}
                     </TableRow>
@@ -1135,6 +1136,41 @@ export default function Faturas() {
                           ) : <div className="w-4" />}
                         </TableCell>
 
+                        {/* Três pontinhos — logo após checkbox */}
+                        <TableCell className="px-1 py-1 w-7">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                data-testid={`button-acoes-${fatura.id}`}
+                                title="Mais ações"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-52">
+                              <DropdownMenuItem onClick={() => setEditFatura(fatura)}>
+                                <Pencil className="h-3.5 w-3.5 mr-2" />
+                                Editar fatura
+                              </DropdownMenuItem>
+                              {coraStatus?.configurado && fatura.coraInvoiceId && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleConsultarBoleto(fatura)}
+                                    disabled={consultarBoleto.isPending}
+                                  >
+                                    <RefreshCw className="h-3.5 w-3.5 mr-2" />
+                                    Consultar status do boleto
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+
                         {/* Dynamic columns */}
                         {visibleLayout.map((col) => (
                           <TableCell key={col.id} className="px-2 py-1 overflow-hidden">
@@ -1158,37 +1194,6 @@ export default function Faturas() {
                                 Mensagem
                               </Button>
                             )}
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                                  data-testid={`button-acoes-${fatura.id}`}
-                                  title="Mais ações"
-                                >
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-52">
-                                <DropdownMenuItem onClick={() => setEditFatura(fatura)}>
-                                  <Pencil className="h-3.5 w-3.5 mr-2" />
-                                  Editar fatura
-                                </DropdownMenuItem>
-                                {coraStatus?.configurado && fatura.coraInvoiceId && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      onClick={() => handleConsultarBoleto(fatura)}
-                                      disabled={consultarBoleto.isPending}
-                                    >
-                                      <RefreshCw className="h-3.5 w-3.5 mr-2" />
-                                      Consultar status do boleto
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1196,7 +1201,7 @@ export default function Faturas() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={2 + visibleLayout.length} className="h-24 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={3 + visibleLayout.length} className="h-24 text-center text-sm text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <AlertTriangle className="h-7 w-7 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>
