@@ -49,7 +49,9 @@ export function SortableColHeader({ id, width, children, onResize }: SortableCol
     width,
     minWidth: width,
     maxWidth: width,
-    position: "relative",
+    position: "sticky",
+    top: 0,
+    zIndex: 20,
     // Quando arrastando: célula vira placeholder invisível (sem transform)
     // O DragOverlay cuida do elemento flutuante
     opacity: isDragging ? 0 : 1,
@@ -62,7 +64,7 @@ export function SortableColHeader({ id, width, children, onResize }: SortableCol
     <TableHead
       ref={setNodeRef}
       style={style}
-      className="px-1.5 text-xs font-semibold select-none overflow-hidden"
+      className="px-1.5 text-xs font-semibold select-none overflow-hidden bg-muted/90 border-b border-border"
     >
       <div className="flex items-center gap-0.5 group pr-2">
         <span

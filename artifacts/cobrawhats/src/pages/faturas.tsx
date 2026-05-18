@@ -1109,8 +1109,8 @@ export default function Faturas() {
 
                 <TableHeader>
                   {/* Column names row */}
-                  <TableRow className="bg-muted/90 hover:bg-muted/90 sticky top-0 z-20 shadow-sm">
-                    <TableHead className="w-8 px-2 shrink-0">
+                  <TableRow className="hover:bg-muted/90">
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 w-8 px-2 shrink-0 border-b border-border">
                       <Checkbox
                         checked={allUnpaidSelected}
                         onCheckedChange={toggleSelectAll}
@@ -1118,7 +1118,7 @@ export default function Faturas() {
                         data-testid="checkbox-select-all"
                       />
                     </TableHead>
-                    <TableHead className="w-7 px-1 shrink-0" />
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 w-7 px-1 shrink-0 border-b border-border" />
                     <SortableContext items={visibleLayout.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                       {visibleLayout.map((col) => (
                         <SortableColHeader key={col.id} id={col.id} width={col.width} onResize={resizeCol}>
@@ -1126,7 +1126,7 @@ export default function Faturas() {
                         </SortableColHeader>
                       ))}
                     </SortableContext>
-                    <TableHead className="px-2 text-right text-xs font-semibold">Ações</TableHead>
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-right text-xs font-semibold border-b border-border">Ações</TableHead>
                   </TableRow>
 
                 </TableHeader>
