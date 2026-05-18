@@ -12,7 +12,19 @@ const Table = React.forwardRef<
     {...props}
   />
 ))
+
+const TableScrollWrapper = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div
+    ref={ref}
+    className={cn("relative w-full h-full overflow-auto", className)}
+    {...props}
+  />
+))
 Table.displayName = "Table"
+TableScrollWrapper.displayName = "TableScrollWrapper"
 
 const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
@@ -108,6 +120,7 @@ TableCaption.displayName = "TableCaption"
 
 export {
   Table,
+  TableScrollWrapper,
   TableHeader,
   TableBody,
   TableFooter,

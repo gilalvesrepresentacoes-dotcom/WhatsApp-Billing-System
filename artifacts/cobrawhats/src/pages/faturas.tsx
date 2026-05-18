@@ -24,7 +24,7 @@ import { DatePickerButton } from "@/components/DatePickerButton";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableScrollWrapper, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1094,7 +1094,7 @@ export default function Faturas() {
         )}
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <div className="overflow-auto flex-1 min-h-0 outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
+          <TableScrollWrapper className="flex-1 min-h-0 outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
             <Table
               className="text-xs border-separate border-spacing-0"
               style={{ width: totalTableWidth, minWidth: totalTableWidth, tableLayout: "fixed" }}
@@ -1321,7 +1321,7 @@ export default function Faturas() {
                 )}
               </TableBody>
             </Table>
-          </div>
+          </TableScrollWrapper>
 
           {/* Pagination bar */}
           <div className="flex items-center justify-between px-3 border-t text-[11px] text-muted-foreground bg-muted/30 h-6">
