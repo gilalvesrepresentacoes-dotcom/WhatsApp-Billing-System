@@ -339,7 +339,8 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
     if (!row) { res.status(404).json({ error: "Código PIX não encontrado" }); return; }
 
     const accept = req.headers.accept ?? "";
-    if (accept.includes("text/html") && !accept.includes("application/json")) {
+    const wantJson = accept.includes("application/json") || accept === "*/*";
+    if (!wantJson) {
       const [config] = await db.select({
         nomeEmpresa: configuracoesTable.nomeEmpresa,
         numeroWhatsapp: configuracoesTable.numeroWhatsapp,

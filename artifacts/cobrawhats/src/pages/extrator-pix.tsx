@@ -398,7 +398,7 @@ export default function ExtratorPix() {
     if (shortCode) {
       return `${window.location.origin}${base}/api/px/${shortCode}`;
     }
-    return `${window.location.origin}${base}/pix/${token}`;
+    return `${window.location.origin}${base}/api/pix/link/${token}`;
   }
 
   // ── Processar PDF ────────────────────────────────────────────────────────
