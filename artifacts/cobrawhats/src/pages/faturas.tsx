@@ -432,6 +432,7 @@ export default function Faturas() {
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [previewFatura, setPreviewFatura] = useState<Fatura | null>(null);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submittingNovaRef = useRef(false);
   const [dataInicio, setDataInicio] = useState(pageState.get<string>("faturas.dataInicio") ?? "");
   const [dataFim, setDataFim] = useState(pageState.get<string>("faturas.dataFim") ?? "");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
@@ -776,6 +777,8 @@ export default function Faturas() {
   };
 
   const onSubmitNova = (values: NovaFaturaValues) => {
+    if (submittingNovaRef.current) return;
+    submittingNovaRef.current = true;
     createFatura.mutate(
       {
         data: {
@@ -796,6 +799,9 @@ export default function Faturas() {
         },
         onError: () => {
           toast({ title: "Erro", description: "Não foi possível criar a fatura.", variant: "destructive" });
+        },
+        onSettled: () => {
+          submittingNovaRef.current = false;
         },
       }
     );
