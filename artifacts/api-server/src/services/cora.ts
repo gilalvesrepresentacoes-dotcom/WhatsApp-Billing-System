@@ -38,14 +38,21 @@ export function getCoraDiagnostico(): {
   let parValido = false;
   let parErro: string | null = null;
   try {
-    const cert = normalizePem(process.env["CORA_CERTIFICATE"]);
-    const key = normalizePem(process.env["CORA_PRIVATE_KEY"]);
-    new https.Agent({ cert, key });
+    const certPem = normalizePem(process.env["CORA_CERTIFICATE"]);
+    const keyPem = normalizePem(process.env["CORA_PRIVATE_KEY"]);
+    if (!certPem || !keyPem) throw new Error("cert ou key ausente");
+
+    // Validate via crypto: compare public key of cert vs public key derived from private key
+    const x509 = new crypto.X509Certificate(certPem);
+    const pubFromCert = x509.publicKey.export({ type: "pkcs1", format: "pem" });
+
+    const privKey = crypto.createPrivateKey(keyPem);
+    const pubFromKey = crypto.createPublicKey(privKey).export({ type: "pkcs1", format: "pem" });
+
+    if (pubFromCert !== pubFromKey) throw new Error("chave_publica_do_certificado_nao_bate_com_a_chave_privada");
     parValido = true;
   } catch (e: unknown) {
-    parErro = (e as { reason?: string; code?: string })?.reason
-      ?? (e as { code?: string })?.code
-      ?? String(e);
+    parErro = (e as { message?: string })?.message ?? String(e);
   }
 
   return { certTipo, keyTipo, parValido, parErro };
