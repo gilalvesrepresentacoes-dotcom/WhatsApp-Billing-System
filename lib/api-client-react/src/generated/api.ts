@@ -33,7 +33,10 @@ import type {
   ConfiguracoesUpdate,
   CoraConsultarBoleto200,
   CoraEmitirResult,
+  CoraRegistrarWebhookInput,
+  CoraRegistrarWebhookResult,
   CoraStatus,
+  CoraWebhookEndpoint,
   CoraWebhookInput,
   CriarUsuarioInput,
   DashboardStats,
@@ -2439,6 +2442,168 @@ export const useCoraWebhook = <
   TContext
 > => {
   return useMutation(getCoraWebhookMutationOptions(options));
+};
+
+/**
+ * @summary Lista webhooks registrados na Cora
+ */
+export const getGetCoraWebhooksUrl = () => {
+  return `/api/cora/webhooks`;
+};
+
+export const getCoraWebhooks = async (
+  options?: RequestInit,
+): Promise<CoraWebhookEndpoint[]> => {
+  return customFetch<CoraWebhookEndpoint[]>(getGetCoraWebhooksUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCoraWebhooksQueryKey = () => {
+  return [`/api/cora/webhooks`] as const;
+};
+
+export const getGetCoraWebhooksQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCoraWebhooks>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraWebhooks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCoraWebhooksQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoraWebhooks>>> = ({
+    signal,
+  }) => getCoraWebhooks({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraWebhooks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCoraWebhooksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCoraWebhooks>>
+>;
+export type GetCoraWebhooksQueryError = ErrorType<void>;
+
+/**
+ * @summary Lista webhooks registrados na Cora
+ */
+
+export function useGetCoraWebhooks<
+  TData = Awaited<ReturnType<typeof getCoraWebhooks>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoraWebhooks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCoraWebhooksQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Registra webhook de baixa automática na Cora
+ */
+export const getCoraRegistrarWebhookUrl = () => {
+  return `/api/cora/registrar-webhook`;
+};
+
+export const coraRegistrarWebhook = async (
+  coraRegistrarWebhookInput?: CoraRegistrarWebhookInput,
+  options?: RequestInit,
+): Promise<CoraRegistrarWebhookResult> => {
+  return customFetch<CoraRegistrarWebhookResult>(getCoraRegistrarWebhookUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(coraRegistrarWebhookInput),
+  });
+};
+
+export const getCoraRegistrarWebhookMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraRegistrarWebhook>>,
+    TError,
+    { data: BodyType<CoraRegistrarWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraRegistrarWebhook>>,
+  TError,
+  { data: BodyType<CoraRegistrarWebhookInput> },
+  TContext
+> => {
+  const mutationKey = ["coraRegistrarWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraRegistrarWebhook>>,
+    { data: BodyType<CoraRegistrarWebhookInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return coraRegistrarWebhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraRegistrarWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraRegistrarWebhook>>
+>;
+export type CoraRegistrarWebhookMutationBody =
+  BodyType<CoraRegistrarWebhookInput>;
+export type CoraRegistrarWebhookMutationError = ErrorType<void>;
+
+/**
+ * @summary Registra webhook de baixa automática na Cora
+ */
+export const useCoraRegistrarWebhook = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraRegistrarWebhook>>,
+    TError,
+    { data: BodyType<CoraRegistrarWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraRegistrarWebhook>>,
+  TError,
+  { data: BodyType<CoraRegistrarWebhookInput> },
+  TContext
+> => {
+  return useMutation(getCoraRegistrarWebhookMutationOptions(options));
 };
 
 /**

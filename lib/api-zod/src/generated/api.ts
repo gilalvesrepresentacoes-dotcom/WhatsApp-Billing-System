@@ -611,6 +611,35 @@ export const CoraWebhookResponse = zod.object({
 });
 
 /**
+ * @summary Lista webhooks registrados na Cora
+ */
+export const GetCoraWebhooksResponseItem = zod.object({
+  id: zod.string(),
+  url: zod.string(),
+  active: zod.boolean(),
+});
+export const GetCoraWebhooksResponse = zod.array(GetCoraWebhooksResponseItem);
+
+/**
+ * @summary Registra webhook de baixa automática na Cora
+ */
+export const CoraRegistrarWebhookBody = zod.object({
+  url: zod
+    .string()
+    .nullish()
+    .describe(
+      "URL do webhook (opcional, usa domínio público do app por padrão)",
+    ),
+});
+
+export const CoraRegistrarWebhookResponse = zod.object({
+  ok: zod.boolean(),
+  endpointId: zod.string(),
+  webhookUrl: zod.string().optional(),
+  notifications: zod.array(zod.string()).optional(),
+});
+
+/**
  * @summary Emite boleto Cora para uma fatura
  */
 export const CoraEmitirBoletoParams = zod.object({

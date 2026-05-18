@@ -203,3 +203,79 @@ export async function consultarBoleto(coraInvoiceId: string): Promise<{ status: 
   const d = res.data as Record<string, unknown>;
   return { status: d["status"] as string };
 }
+
+export interface CoraEndpoint {
+  id: string;
+  url: string;
+  active: boolean;
+}
+
+export async function listarWebhooks(): Promise<CoraEndpoint[]> {
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
+
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getHost();
+
+  const res = await httpsRequest(host, "/v2/endpoints", "GET", null, {
+    Authorization: `Bearer ${token}`,
+  }, agent);
+
+  if (res.status !== 200) {
+    throw new Error(`Cora listar webhooks falhou (${res.status}): ${JSON.stringify(res.data)}`);
+  }
+
+  const d = res.data as { items?: CoraEndpoint[] } | CoraEndpoint[];
+  const items = Array.isArray(d) ? d : (d.items ?? []);
+  return items;
+}
+
+export async function registrarWebhook(webhookUrl: string): Promise<{ endpointId: string; notifications: string[] }> {
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
+
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getHost();
+
+  // Step 1 — create the endpoint
+  const epRes = await httpsRequest(host, "/v2/endpoints", "POST", JSON.stringify({ url: webhookUrl }), {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    "Idempotency-Key": crypto.randomUUID(),
+  }, agent);
+
+  if (epRes.status !== 201 && epRes.status !== 200) {
+    throw new Error(`Cora criar endpoint falhou (${epRes.status}): ${JSON.stringify(epRes.data)}`);
+  }
+
+  const epData = epRes.data as Record<string, unknown>;
+  const endpointId = epData["id"] as string;
+
+  // Step 2 — register triggers: invoice paid + invoice compensated
+  const triggers = ["paid", "compensated"];
+  const notificationIds: string[] = [];
+
+  for (const trigger of triggers) {
+    const nRes = await httpsRequest(
+      host,
+      "/v2/notifications",
+      "POST",
+      JSON.stringify({ endpoint_id: endpointId, resource: "invoice", trigger }),
+      {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      agent
+    );
+
+    if (nRes.status !== 201 && nRes.status !== 200) {
+      logger.warn({ trigger, status: nRes.status, data: nRes.data }, "Cora registrar notificação: resposta inesperada");
+    } else {
+      const nData = nRes.data as Record<string, unknown>;
+      notificationIds.push(nData["id"] as string);
+    }
+  }
+
+  return { endpointId, notifications: notificationIds };
+}

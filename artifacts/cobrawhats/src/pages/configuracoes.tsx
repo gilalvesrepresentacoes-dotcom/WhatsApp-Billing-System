@@ -11,6 +11,9 @@ import {
   getListClientesQueryKey,
   getListFaturasQueryKey,
   useGetCoraStatus,
+  useCoraRegistrarWebhook,
+  useGetCoraWebhooks,
+  getGetCoraWebhooksQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1039,7 +1042,9 @@ export default function Configuracoes() {
 function CoraCard() {
   const { data: coraStatus, isLoading: loadingStatus } = useGetCoraStatus();
   const { data: config } = useGetConfiguracoes();
+  const { data: webhooks, refetch: refetchWebhooks } = useGetCoraWebhooks();
   const updateConfig = useUpdateConfiguracoes();
+  const registrarWebhook = useCoraRegistrarWebhook();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -1054,6 +1059,12 @@ function CoraCard() {
       setAmbiente((config.coraAmbiente ?? "producao") as "producao" | "stage");
     }
   }, [config]);
+
+  useEffect(() => {
+    if (coraStatus?.configurado) {
+      refetchWebhooks();
+    }
+  }, [coraStatus?.configurado, refetchWebhooks]);
 
   function handleSave() {
     updateConfig.mutate(
@@ -1070,7 +1081,25 @@ function CoraCard() {
     );
   }
 
+  function handleRegistrarWebhook() {
+    registrarWebhook.mutate(
+      { data: {} },
+      {
+        onSuccess: (result) => {
+          toast({ title: "Webhook registrado com sucesso!", description: `URL: ${result.webhookUrl}` });
+          queryClient.invalidateQueries({ queryKey: getGetCoraWebhooksQueryKey() });
+          refetchWebhooks();
+        },
+        onError: (err: unknown) => {
+          const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Erro ao registrar webhook";
+          toast({ title: "Falha ao registrar webhook", description: msg, variant: "destructive" });
+        },
+      }
+    );
+  }
+
   const configurado = coraStatus?.configurado ?? false;
+  const webhookAtivo = Array.isArray(webhooks) && webhooks.length > 0;
 
   return (
     <Card>
@@ -1165,6 +1194,53 @@ function CoraCard() {
           </p>
         </div>
 
+        {/* Seção Webhook */}
+        {configurado && (
+          <div className="rounded-lg border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium flex items-center gap-2">
+                  {webhookAtivo ? (
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <ShieldOff className="h-4 w-4 text-amber-500" />
+                  )}
+                  Webhook de Baixa Automática
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {webhookAtivo
+                    ? `${(webhooks as {id:string;url:string;active:boolean}[]).length} endpoint(s) registrado(s) na Cora`
+                    : "Nenhum webhook registrado. Clique para registrar automaticamente."}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant={webhookAtivo ? "outline" : "default"}
+                onClick={handleRegistrarWebhook}
+                disabled={registrarWebhook.isPending}
+                className="gap-2 shrink-0"
+              >
+                {registrarWebhook.isPending ? (
+                  <div className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                ) : (
+                  <Save className="h-3 w-3" />
+                )}
+                {registrarWebhook.isPending ? "Registrando..." : webhookAtivo ? "Re-registrar" : "Registrar Webhook"}
+              </Button>
+            </div>
+            {webhookAtivo && (
+              <div className="space-y-1">
+                {(webhooks as {id:string;url:string;active:boolean}[]).map((ep) => (
+                  <div key={ep.id} className="flex items-center gap-2 text-xs bg-muted/50 rounded px-3 py-1.5">
+                    <div className={cn("h-1.5 w-1.5 rounded-full shrink-0", ep.active ? "bg-emerald-500" : "bg-gray-400")} />
+                    <code className="flex-1 truncate">{ep.url}</code>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-1">
           <p className="font-medium text-foreground">Como configurar:</p>
           <ol className="list-decimal list-inside space-y-1 text-xs">
@@ -1172,7 +1248,7 @@ function CoraCard() {
             <li>Configure <code className="bg-background px-1 rounded">CORA_CLIENT_ID</code> com o Client ID da sua conta</li>
             <li>Configure <code className="bg-background px-1 rounded">CORA_CERTIFICATE</code> com o conteúdo do certificado (.pem)</li>
             <li>Configure <code className="bg-background px-1 rounded">CORA_PRIVATE_KEY</code> com a chave privada (.pem)</li>
-            <li>O webhook de baixa automática fica disponível em <code className="bg-background px-1 rounded">/api/cora/webhook</code></li>
+            <li>Use o botão <strong>Registrar Webhook</strong> acima para ativar a baixa automática</li>
           </ol>
         </div>
       </CardContent>

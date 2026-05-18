@@ -464,6 +464,27 @@ export interface CoraWebhookInput {
   data?: CoraWebhookInputData;
 }
 
+export interface CoraRegistrarWebhookInput {
+  /**
+   * URL do webhook (opcional, usa domínio público do app por padrão)
+   * @nullable
+   */
+  url?: string | null;
+}
+
+export interface CoraWebhookEndpoint {
+  id: string;
+  url: string;
+  active: boolean;
+}
+
+export interface CoraRegistrarWebhookResult {
+  ok: boolean;
+  endpointId: string;
+  webhookUrl?: string;
+  notifications?: string[];
+}
+
 export type CoraEmitirResultCora = {
   id?: string;
   status?: string;

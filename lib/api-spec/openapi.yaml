@@ -573,6 +573,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthOkResult"
 
+  /cora/webhooks:
+    get:
+      operationId: getCoraWebhooks
+      tags: [configuracoes]
+      summary: Lista webhooks registrados na Cora
+      responses:
+        "200":
+          description: Lista de endpoints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoraWebhookEndpoint"
+        "400":
+          description: Cora não configurado
+
+  /cora/registrar-webhook:
+    post:
+      operationId: coraRegistrarWebhook
+      tags: [configuracoes]
+      summary: Registra webhook de baixa automática na Cora
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoraRegistrarWebhookInput"
+      responses:
+        "200":
+          description: Webhook registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoraRegistrarWebhookResult"
+        "400":
+          description: Cora não configurado
+        "502":
+          description: Erro na API Cora
+
   /cora/faturas/{id}/emitir:
     post:
       operationId: coraEmitirBoleto
@@ -1668,6 +1708,39 @@ components:
         data:
           type: object
           additionalProperties: true
+
+    CoraRegistrarWebhookInput:
+      type: object
+      properties:
+        url:
+          type: ["string", "null"]
+          description: URL do webhook (opcional, usa domínio público do app por padrão)
+
+    CoraWebhookEndpoint:
+      type: object
+      required: [id, url, active]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        active:
+          type: boolean
+
+    CoraRegistrarWebhookResult:
+      type: object
+      required: [ok, endpointId]
+      properties:
+        ok:
+          type: boolean
+        endpointId:
+          type: string
+        webhookUrl:
+          type: string
+        notifications:
+          type: array
+          items:
+            type: string
 
     CoraEmitirResult:
       type: object

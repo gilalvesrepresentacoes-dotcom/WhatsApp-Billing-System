@@ -8,6 +8,8 @@ import {
   consultarBoleto,
   isCoraConfigured,
   getAmbiente,
+  registrarWebhook,
+  listarWebhooks,
 } from "../services/cora";
 import { logger } from "../lib/logger";
 
@@ -176,6 +178,51 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
   } catch (err) {
     logger.error({ err }, "Erro ao processar webhook Cora");
     res.status(500).json({ error: "Erro interno" });
+  }
+});
+
+router.get("/cora/webhooks", requireAdmin, async (req, res): Promise<void> => {
+  if (!isCoraConfigured()) {
+    res.status(400).json({ error: "Integração Cora não configurada." });
+    return;
+  }
+
+  try {
+    const endpoints = await listarWebhooks();
+    res.json(endpoints);
+  } catch (err) {
+    logger.error({ err }, "Erro ao listar webhooks Cora");
+    res.status(502).json({ error: "Erro ao consultar webhooks na Cora" });
+  }
+});
+
+router.post("/cora/registrar-webhook", requireAdmin, async (req, res): Promise<void> => {
+  if (!isCoraConfigured()) {
+    res.status(400).json({ error: "Integração Cora não configurada." });
+    return;
+  }
+
+  try {
+    const domains = process.env["REPLIT_DOMAINS"] ?? "";
+    const primaryDomain = domains.split(",")[0]?.trim();
+    const defaultUrl = primaryDomain
+      ? `https://${primaryDomain}/api/cora/webhook`
+      : null;
+
+    const webhookUrl = (req.body as { url?: string })?.url || defaultUrl;
+
+    if (!webhookUrl) {
+      res.status(400).json({ error: "URL do webhook não determinada. Passe o campo 'url' no body." });
+      return;
+    }
+
+    const result = await registrarWebhook(webhookUrl);
+
+    logger.info({ endpointId: result.endpointId, webhookUrl }, "Webhook Cora registrado");
+    res.json({ ok: true, endpointId: result.endpointId, webhookUrl, notifications: result.notifications });
+  } catch (err) {
+    logger.error({ err }, "Erro ao registrar webhook Cora");
+    res.status(502).json({ error: `Erro ao registrar webhook na Cora: ${(err as Error).message}` });
   }
 });
 
