@@ -1,14 +1,25 @@
-import { pgTable, text, serial, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const clientesTable = pgTable("clientes", {
   id: serial("id").primaryKey(),
+
   codigoExterno: text("codigo_externo"),
   pedidookClienteId: text("pedidook_cliente_id"),
+  pedidookExcluido: boolean("pedidook_excluido").default(false),
+  pedidookUltimaAlteracao: timestamp("pedidook_ultima_alteracao", { withTimezone: true }),
+
   nome: text("nome").notNull(),
+  fantasia: text("fantasia"),
   cnpj: text("cnpj"),
+  documento: text("documento"),
+  ieRg: text("ie_rg"),
+
   telefone: text("telefone").notNull(),
+  email: text("email"),
+  emailXmlNfe: text("email_xml_nfe"),
+
   logradouro: text("logradouro"),
   numero: text("numero"),
   complemento: text("complemento"),
@@ -16,11 +27,35 @@ export const clientesTable = pgTable("clientes", {
   cidade: text("cidade"),
   estado: text("estado"),
   cep: text("cep"),
+
+  logradouroCobranca: text("logradouro_cobranca"),
+  numeroCobranca: text("numero_cobranca"),
+  complementoCobranca: text("complemento_cobranca"),
+  bairroCobranca: text("bairro_cobranca"),
+  cidadeCobranca: text("cidade_cobranca"),
+  estadoCobranca: text("estado_cobranca"),
+  cepCobranca: text("cep_cobranca"),
+
+  logradouroEntrega: text("logradouro_entrega"),
+  numeroEntrega: text("numero_entrega"),
+  complementoEntrega: text("complemento_entrega"),
+  bairroEntrega: text("bairro_entrega"),
+  cidadeEntrega: text("cidade_entrega"),
+  estadoEntrega: text("estado_entrega"),
+  cepEntrega: text("cep_entrega"),
+
   pontoReferencia: text("ponto_referencia"),
   latitude: text("latitude"),
   longitude: text("longitude"),
-  email: text("email"),
-  documento: text("documento"),
+  segmento: text("segmento"),
+  atendimento: text("atendimento"),
+  observacao: text("observacao"),
+  limiteCredito: numeric("limite_credito", { precision: 14, scale: 2 }),
+
+  contatosJson: text("contatos_json"),
+  referenciasBancariasJson: text("referencias_bancarias_json"),
+  referenciasComerciais: text("referencias_comerciais"),
+
   consentimento: boolean("consentimento").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

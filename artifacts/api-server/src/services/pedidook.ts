@@ -1,5 +1,4 @@
 import https from "node:https";
-import { logger } from "../lib/logger";
 
 const PEDIDOOK_BASE = "https://api.pedidook.com.br/v1";
 
@@ -44,85 +43,163 @@ function httpsGet(url: string, headers: Record<string, string>): Promise<unknown
   });
 }
 
+export interface PedidookEndereco {
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+  cep?: string;
+}
+
+export interface PedidookContato {
+  nome?: string;
+  cargo?: string;
+  telefone?: string;
+  celular?: string;
+  email?: string;
+  skype?: string;
+  observacao?: string;
+}
+
+export interface PedidookItem {
+  id_produto?: number;
+  quantidade?: number;
+  qtd_embalagem?: number;
+  embalagem?: string;
+  preco_bruto?: number;
+  preco_liquido?: number;
+  preco_custo?: number;
+  percentual_desconto_acrescimo?: number;
+  observacao?: string;
+  excluido?: boolean;
+  ultima_alteracao?: string;
+  grades?: unknown[];
+}
+
 export interface PedidookCliente {
-  id: string;
+  id: number;
   id_parceiro?: string | null;
-  nome_fantasia?: string | null;
-  razao_social?: string | null;
-  cpf_cnpj?: string | null;
-  telefone?: string | null;
-  celular?: string | null;
-  email?: string | null;
-  logradouro?: string | null;
-  numero?: string | null;
-  complemento?: string | null;
-  bairro?: string | null;
-  cidade?: string | null;
-  estado?: string | null;
-  cep?: string | null;
-  ativo?: boolean | null;
+  codigo?: string;
+  razao_social?: string;
+  fantasia?: string;
+  cnpj_cpf?: string;
+  ie_rg?: string;
+  email_copia_pedido?: string;
+  email_xml_nfe?: string;
+  telefone?: string;
+  observacao?: string;
+  atendimento?: string;
+  segmento?: string;
+  limite_credito?: number;
+  latitude?: number;
+  longitude?: number;
+  excluido?: boolean;
+  ponto_de_referencia?: string;
+  ultima_alteracao?: string;
+  endereco?: PedidookEndereco;
+  endereco_cobranca?: PedidookEndereco;
+  endereco_entrega?: PedidookEndereco;
+  contatos?: PedidookContato[];
+  referencias_bancarias?: unknown[];
+  referencias_comerciais?: unknown[];
 }
 
 export interface PedidookPedido {
-  id: string;
+  id: number;
   id_parceiro?: string | null;
-  numero?: string | null;
-  data?: string | null;
-  data_faturamento?: string | null;
-  previsao_entrega?: string | null;
-  valor_total?: number | string | null;
-  valor_liquido?: number | string | null;
-  situacao?: string | null;
-  cliente?: { id: string; nome?: string | null } | null;
-  observacoes?: string | null;
-  vendedor?: string | null;
-  representada?: string | null;
-  forma_pagamento?: string | null;
-  parcelas?: number | null;
+  id_cliente?: number;
+  numero?: number;
+  situacao?: string;
+  status?: string;
+  emissao?: string;
+  faturamento?: string;
+  previsao_entrega?: string;
+  ultima_alteracao?: string;
+  excluido?: boolean;
+  forma_pagamento?: string;
+  observacao_cliente?: string;
+  observacao_representada?: string;
+  id_vendedor?: number;
+  ordem_compra?: string;
+  valor_desconto_acrescimo?: number;
+  tipo_desconto_acrescimo?: string;
+  valor_frete?: number;
+  condicao_pagamento?: number[];
+  base_vencimento?: string;
+  id_cond_pagto?: number;
+  id_tabela_preco?: number | null;
+  transportadora?: string;
+  transportadora_contato?: string;
+  tipo_frete?: string;
+  itens?: PedidookItem[];
 }
 
-interface PedidookListResponse<T> {
-  registros?: T[];
+interface PedidookClienteListResponse {
+  clientes?: PedidookCliente[];
   href_proxima_pagina?: string | null;
   erros?: Array<{ codigo: number; mensagem: string }>;
 }
 
-async function fetchAll<T>(path: string): Promise<T[]> {
+interface PedidookPedidoListResponse {
+  pedidos?: PedidookPedido[];
+  href_proxima_pagina?: string | null;
+  erros?: Array<{ codigo: number; mensagem: string }>;
+}
+
+function checkErros(data: { erros?: Array<{ codigo: number; mensagem: string }> }): void {
+  if (data.erros && data.erros.length > 0) {
+    const msgs = data.erros.map((e) => `[${e.codigo}] ${e.mensagem}`).join("; ");
+    throw new Error(`PedidoOk API erro: ${msgs}`);
+  }
+}
+
+export async function fetchClientes(alteradoApos?: string): Promise<PedidookCliente[]> {
   const headers = getHeaders();
-  const results: T[] = [];
-  let url: string | null = `${PEDIDOOK_BASE}${path}`;
+  const results: PedidookCliente[] = [];
+  const base = alteradoApos
+    ? `${PEDIDOOK_BASE}/clientes/?alterado_apos=${encodeURIComponent(alteradoApos)}`
+    : `${PEDIDOOK_BASE}/clientes/`;
+  let url: string | null = base;
 
   while (url) {
-    const data = await httpsGet(url, headers) as PedidookListResponse<T>;
-
-    if (data.erros && data.erros.length > 0) {
-      const msgs = data.erros.map((e) => `[${e.codigo}] ${e.mensagem}`).join("; ");
-      throw new Error(`PedidoOk API erro: ${msgs}`);
-    }
-
-    const registros = data.registros ?? [];
-    results.push(...registros);
-
+    const data = await httpsGet(url, headers) as PedidookClienteListResponse;
+    checkErros(data);
+    results.push(...(data.clientes ?? []));
     url = data.href_proxima_pagina ?? null;
   }
 
   return results;
 }
 
-export async function fetchClientes(alteradoApos?: string): Promise<PedidookCliente[]> {
-  const qs = alteradoApos ? `?alterado_apos=${encodeURIComponent(alteradoApos)}` : "/";
-  return fetchAll<PedidookCliente>(`/clientes${qs}`);
+export async function fetchPedidos(alteradoApos?: string): Promise<PedidookPedido[]> {
+  const headers = getHeaders();
+  const results: PedidookPedido[] = [];
+  const base = alteradoApos
+    ? `${PEDIDOOK_BASE}/pedidos/?alterado_apos=${encodeURIComponent(alteradoApos)}`
+    : `${PEDIDOOK_BASE}/pedidos/`;
+  let url: string | null = base;
+
+  while (url) {
+    const data = await httpsGet(url, headers) as PedidookPedidoListResponse;
+    checkErros(data);
+    results.push(...(data.pedidos ?? []));
+    url = data.href_proxima_pagina ?? null;
+  }
+
+  return results;
 }
 
-export async function fetchPedidos(alteradoApos?: string): Promise<PedidookPedido[]> {
-  const qs = alteradoApos ? `?alterado_apos=${encodeURIComponent(alteradoApos)}` : "/";
-  return fetchAll<PedidookPedido>(`/pedidos${qs}`);
+export async function fetchRaw(path: string): Promise<unknown> {
+  const headers = getHeaders();
+  return httpsGet(`${PEDIDOOK_BASE}${path}`, headers);
 }
 
 export async function testarConexao(): Promise<{ ok: boolean; codigo?: number; mensagem?: string }> {
   const headers = getHeaders();
   try {
-    const data = await httpsGet(`${PEDIDOOK_BASE}/clientes/?pagina=1`, headers) as PedidookListResponse<unknown>;
+    const data = await httpsGet(`${PEDIDOOK_BASE}/clientes/`, headers) as PedidookClienteListResponse;
     if (data.erros && data.erros.length > 0) {
       return { ok: false, codigo: data.erros[0]!.codigo, mensagem: data.erros[0]!.mensagem };
     }
@@ -130,4 +207,29 @@ export async function testarConexao(): Promise<{ ok: boolean; codigo?: number; m
   } catch (e: unknown) {
     return { ok: false, mensagem: (e as Error).message };
   }
+}
+
+export function calcularValorPedido(itens?: PedidookItem[]): number {
+  if (!itens || itens.length === 0) return 0;
+  return itens.reduce((soma, item) => {
+    const preco = item.preco_liquido ?? item.preco_bruto ?? 0;
+    const qtd = item.quantidade ?? 1;
+    return soma + preco * qtd;
+  }, 0);
+}
+
+export function mapPedidookStatus(situacao?: string | null): "pendente" | "atrasado" | "pago" {
+  if (!situacao) return "pendente";
+  const s = situacao.toLowerCase();
+  if (s.includes("pago") || s.includes("faturado") || s.includes("entregue") || s.includes("concluíd") || s.includes("concluido")) return "pago";
+  if (s.includes("cancelado") || s.includes("vencido")) return "atrasado";
+  return "pendente";
+}
+
+export function normalizarCnpjCpf(raw?: string): { cnpj: string | null; documento: string | null } {
+  if (!raw) return { cnpj: null, documento: null };
+  const limpo = raw.replace(/\D/g, "");
+  if (limpo.length === 14) return { cnpj: limpo, documento: null };
+  if (limpo.length === 11) return { cnpj: null, documento: limpo };
+  return { cnpj: null, documento: raw };
 }

@@ -2,7 +2,18 @@ import { Router } from "express";
 import { eq, isNotNull, count } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
-import { isPedidookConfigured, fetchClientes, fetchPedidos, testarConexao, type PedidookCliente, type PedidookPedido } from "../services/pedidook";
+import {
+  isPedidookConfigured,
+  fetchClientes,
+  fetchPedidos,
+  fetchRaw,
+  testarConexao,
+  calcularValorPedido,
+  mapPedidookStatus,
+  normalizarCnpjCpf,
+  type PedidookCliente,
+  type PedidookPedido,
+} from "../services/pedidook";
 
 const router = Router();
 
@@ -51,59 +62,74 @@ router.post("/pedidook/sync", requireAdmin, async (req, res): Promise<void> => {
       fetchPedidos().catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
     ]);
 
-    const pedidookIdParaClienteId = new Map<string, number>();
+    const pedidookIdParaClienteId = new Map<number, number>();
 
     for (const c of clientes) {
       try {
-        const nome = c.nome_fantasia || c.razao_social || "Sem nome";
-        const telefone = c.celular || c.telefone || "00000000000";
-        const documento = c.cpf_cnpj ?? null;
+        const nome = c.razao_social || c.fantasia || "Sem nome";
+        const telefone = c.telefone?.replace(/\D/g, "") || "00000000000";
+        const { cnpj, documento } = normalizarCnpjCpf(c.cnpj_cpf);
+        const pedidookId = String(c.id);
+
+        const dadosCliente = {
+          codigoExterno: c.codigo ?? null,
+          nome,
+          fantasia: c.fantasia ?? null,
+          cnpj,
+          documento,
+          ieRg: c.ie_rg ?? null,
+          telefone,
+          email: c.email_copia_pedido ?? null,
+          emailXmlNfe: c.email_xml_nfe ?? null,
+          observacao: c.observacao ?? null,
+          atendimento: c.atendimento ?? null,
+          segmento: c.segmento ?? null,
+          limiteCredito: c.limite_credito != null ? String(c.limite_credito) : null,
+          latitude: c.latitude != null && c.latitude !== 0 ? String(c.latitude) : null,
+          longitude: c.longitude != null && c.longitude !== 0 ? String(c.longitude) : null,
+          pontoReferencia: c.ponto_de_referencia ?? null,
+          pedidookExcluido: c.excluido ?? false,
+          pedidookUltimaAlteracao: c.ultima_alteracao ? new Date(c.ultima_alteracao) : null,
+          contatosJson: c.contatos && c.contatos.length > 0 ? JSON.stringify(c.contatos) : null,
+          referenciasBancariasJson: c.referencias_bancarias && c.referencias_bancarias.length > 0 ? JSON.stringify(c.referencias_bancarias) : null,
+          referenciasComerciais: c.referencias_comerciais && c.referencias_comerciais.length > 0 ? JSON.stringify(c.referencias_comerciais) : null,
+          logradouro: c.endereco?.logradouro ?? null,
+          numero: c.endereco?.numero ?? null,
+          complemento: c.endereco?.complemento ?? null,
+          bairro: c.endereco?.bairro ?? null,
+          cidade: c.endereco?.cidade ?? null,
+          estado: c.endereco?.uf ?? null,
+          cep: c.endereco?.cep ?? null,
+          logradouroCobranca: c.endereco_cobranca?.logradouro ?? null,
+          numeroCobranca: c.endereco_cobranca?.numero ?? null,
+          complementoCobranca: c.endereco_cobranca?.complemento ?? null,
+          bairroCobranca: c.endereco_cobranca?.bairro ?? null,
+          cidadeCobranca: c.endereco_cobranca?.cidade ?? null,
+          estadoCobranca: c.endereco_cobranca?.uf ?? null,
+          cepCobranca: c.endereco_cobranca?.cep ?? null,
+          logradouroEntrega: c.endereco_entrega?.logradouro ?? null,
+          numeroEntrega: c.endereco_entrega?.numero ?? null,
+          complementoEntrega: c.endereco_entrega?.complemento ?? null,
+          bairroEntrega: c.endereco_entrega?.bairro ?? null,
+          cidadeEntrega: c.endereco_entrega?.cidade ?? null,
+          estadoEntrega: c.endereco_entrega?.uf ?? null,
+          cepEntrega: c.endereco_entrega?.cep ?? null,
+        };
 
         const existing = await db
           .select({ id: clientesTable.id })
           .from(clientesTable)
-          .where(eq(clientesTable.pedidookClienteId, c.id))
+          .where(eq(clientesTable.pedidookClienteId, pedidookId))
           .limit(1);
 
         if (existing.length > 0) {
-          await db
-            .update(clientesTable)
-            .set({
-              nome,
-              telefone,
-              cnpj: documento?.length === 18 ? documento : null,
-              documento: documento?.length !== 18 ? documento : null,
-              email: c.email ?? null,
-              logradouro: c.logradouro ?? null,
-              numero: c.numero ?? null,
-              complemento: c.complemento ?? null,
-              bairro: c.bairro ?? null,
-              cidade: c.cidade ?? null,
-              estado: c.estado ?? null,
-              cep: c.cep ?? null,
-            })
-            .where(eq(clientesTable.id, existing[0]!.id));
+          await db.update(clientesTable).set(dadosCliente).where(eq(clientesTable.id, existing[0]!.id));
           pedidookIdParaClienteId.set(c.id, existing[0]!.id);
           clientesAtualizados++;
         } else {
           const [inserted] = await db
             .insert(clientesTable)
-            .values({
-              pedidookClienteId: c.id,
-              nome,
-              telefone,
-              cnpj: documento?.length === 18 ? documento : null,
-              documento: documento?.length !== 18 ? documento : null,
-              email: c.email ?? null,
-              logradouro: c.logradouro ?? null,
-              numero: c.numero ?? null,
-              complemento: c.complemento ?? null,
-              bairro: c.bairro ?? null,
-              cidade: c.cidade ?? null,
-              estado: c.estado ?? null,
-              cep: c.cep ?? null,
-              consentimento: true,
-            })
+            .values({ ...dadosCliente, pedidookClienteId: pedidookId, consentimento: true })
             .returning({ id: clientesTable.id });
           if (inserted) {
             pedidookIdParaClienteId.set(c.id, inserted.id);
@@ -117,64 +143,66 @@ router.post("/pedidook/sync", requireAdmin, async (req, res): Promise<void> => {
 
     for (const p of pedidos) {
       try {
-        const clientePedidookId = p.cliente?.id;
-        if (!clientePedidookId) continue;
+        if (!p.id_cliente) continue;
 
-        let clienteId = pedidookIdParaClienteId.get(clientePedidookId);
+        let clienteId = pedidookIdParaClienteId.get(p.id_cliente);
         if (!clienteId) {
           const [found] = await db
             .select({ id: clientesTable.id })
             .from(clientesTable)
-            .where(eq(clientesTable.pedidookClienteId, clientePedidookId))
+            .where(eq(clientesTable.pedidookClienteId, String(p.id_cliente)))
             .limit(1);
           if (!found) continue;
           clienteId = found.id;
         }
 
-        const valor = String(p.valor_liquido ?? p.valor_total ?? "0");
-        const vencimento = p.data_faturamento ?? p.previsao_entrega ?? p.data ?? new Date().toISOString().slice(0, 10);
-        const emissaoPedido = p.data ? p.data.slice(0, 10) : null;
+        const valorCalculado = calcularValorPedido(p.itens);
+        const valor = String(valorCalculado.toFixed(2));
+        const vencimento = p.faturamento ?? p.previsao_entrega ?? p.emissao ?? new Date().toISOString().slice(0, 10);
         const status = mapPedidookStatus(p.situacao);
+        const pedidookId = String(p.id);
+
+        const dadosFatura = {
+          valor,
+          vencimento: vencimento.slice(0, 10),
+          status,
+          emissao: p.emissao ? p.emissao.slice(0, 10) : null,
+          numeroPedido: p.numero != null ? String(p.numero) : null,
+          pedidookPedidoNumero: p.numero != null ? String(p.numero) : null,
+          descricao: p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk",
+          formaPagamento: p.forma_pagamento ?? null,
+          observacao: p.observacao_cliente ?? null,
+          pedidookSituacao: p.situacao ?? null,
+          pedidookStatus: p.status ?? null,
+          pedidookOrdemCompra: p.ordem_compra ?? null,
+          pedidookFaturamento: p.faturamento ? p.faturamento.slice(0, 10) : null,
+          pedidookPrevisaoEntrega: p.previsao_entrega ? p.previsao_entrega.slice(0, 10) : null,
+          pedidookIdVendedor: p.id_vendedor != null ? String(p.id_vendedor) : null,
+          pedidookValorFrete: p.valor_frete != null ? String(p.valor_frete) : null,
+          pedidookTipoDesconto: p.tipo_desconto_acrescimo ?? null,
+          descontoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo !== "acrescimo" ? String(p.valor_desconto_acrescimo) : null,
+          acrescimoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo === "acrescimo" ? String(p.valor_desconto_acrescimo) : null,
+          pedidookCondicaoPagamento: p.condicao_pagamento ? JSON.stringify(p.condicao_pagamento) : null,
+          pedidookBaseVencimento: p.base_vencimento ?? null,
+          pedidookTransportadora: p.transportadora ?? null,
+          pedidookTransportadoraContato: p.transportadora_contato ?? null,
+          pedidookTipoFrete: p.tipo_frete ?? null,
+          pedidookObservacaoRepresentada: p.observacao_representada ?? null,
+          pedidookItensJson: p.itens && p.itens.length > 0 ? JSON.stringify(p.itens) : null,
+          pedidookUltimaAlteracao: p.ultima_alteracao ? new Date(p.ultima_alteracao) : null,
+        };
 
         const existing = await db
           .select({ id: faturasTable.id })
           .from(faturasTable)
-          .where(eq(faturasTable.pedidookPedidoId, p.id))
+          .where(eq(faturasTable.pedidookPedidoId, pedidookId))
           .limit(1);
 
         if (existing.length > 0) {
-          await db
-            .update(faturasTable)
-            .set({
-              valor,
-              vencimento: vencimento.slice(0, 10),
-              status,
-              emissaoPedido: emissaoPedido ?? undefined,
-              numeroPedido: p.numero ?? null,
-              pedidookPedidoNumero: p.numero ?? null,
-              observacao: p.observacoes ?? null,
-              vendedor: p.vendedor ?? null,
-              representada: p.representada ?? null,
-              formaPagamento: p.forma_pagamento ?? null,
-            })
-            .where(eq(faturasTable.id, existing[0]!.id));
+          await db.update(faturasTable).set(dadosFatura).where(eq(faturasTable.id, existing[0]!.id));
           faturasAtualizadas++;
         } else {
-          await db.insert(faturasTable).values({
-            pedidookPedidoId: p.id,
-            pedidookPedidoNumero: p.numero ?? null,
-            clienteId,
-            valor,
-            vencimento: vencimento.slice(0, 10),
-            status,
-            emissaoPedido: emissaoPedido ?? undefined,
-            numeroPedido: p.numero ?? null,
-            descricao: p.numero ? `Pedido #${p.numero}` : "Pedido PedidoOk",
-            observacao: p.observacoes ?? null,
-            vendedor: p.vendedor ?? null,
-            representada: p.representada ?? null,
-            formaPagamento: p.forma_pagamento ?? null,
-          });
+          await db.insert(faturasTable).values({ ...dadosFatura, pedidookPedidoId: pedidookId, clienteId });
           faturasImportadas++;
         }
       } catch (e: unknown) {
@@ -183,10 +211,7 @@ router.post("/pedidook/sync", requireAdmin, async (req, res): Promise<void> => {
     }
 
     const agora = new Date();
-    await db
-      .update(configuracoesTable)
-      .set({ pedidookUltimaSincronizacao: agora })
-      .catch(() => {});
+    await db.update(configuracoesTable).set({ pedidookUltimaSincronizacao: agora }).catch(() => {});
 
     req.log.info({ clientesImportados, clientesAtualizados, faturasImportadas, faturasAtualizadas, erros: erros.length }, "pedidook sync concluído");
 
@@ -204,12 +229,13 @@ router.post("/pedidook/sync", requireAdmin, async (req, res): Promise<void> => {
   }
 });
 
-function mapPedidookStatus(situacao?: string | null): "pendente" | "atrasado" | "pago" {
-  if (!situacao) return "pendente";
-  const s = situacao.toLowerCase();
-  if (s.includes("pago") || s.includes("faturado") || s.includes("entregue")) return "pago";
-  if (s.includes("cancelado") || s.includes("vencido")) return "atrasado";
-  return "pendente";
-}
+router.get("/pedidook/debug-sample", requireAdmin, async (req, res): Promise<void> => {
+  if (!isPedidookConfigured()) { res.status(400).json({ error: "não configurado" }); return; }
+  const [clientes, pedidos] = await Promise.all([
+    fetchRaw("/clientes/").catch((e: Error) => ({ error: e.message })),
+    fetchRaw("/pedidos/").catch((e: Error) => ({ error: e.message })),
+  ]);
+  res.json({ clientes, pedidos });
+});
 
 export default router;
