@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
-import { useSearch } from "wouter";
+import { useSearch, useLocation } from "wouter";
 import * as XLSX from "xlsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
@@ -12,6 +12,8 @@ import {
   useListClientes,
   useGetConfiguracoes,
   useCoraConsultarBoleto,
+  useCoraEmitirBoleto,
+  useDeleteFatura,
   useGetCoraStatus,
   ListFaturasStatus,
   Fatura,
@@ -29,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreHorizontal, RefreshCw, Pencil } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
@@ -69,6 +71,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -472,8 +477,12 @@ export default function Faturas() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const consultarBoleto = useCoraConsultarBoleto();
+  const emitirBoleto = useCoraEmitirBoleto();
+  const deleteFatura = useDeleteFatura();
   const { data: coraStatus } = useGetCoraStatus();
+  const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
     try {
@@ -487,6 +496,42 @@ export default function Faturas() {
       const msg = err instanceof Error ? err.message : "Erro ao consultar boleto";
       toast({ title: "Erro ao consultar boleto", description: msg, variant: "destructive" });
     }
+  }
+
+  async function handleEmitirBoleto(fatura: Fatura) {
+    try {
+      await emitirBoleto.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Boleto Cora emitido com sucesso!" });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao emitir boleto";
+      toast({ title: "Erro ao emitir boleto", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleExcluirFatura(fatura: Fatura) {
+    try {
+      await deleteFatura.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      setExcluirFatura(null);
+      toast({ title: "Fatura excluída." });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao excluir fatura";
+      toast({ title: "Erro ao excluir fatura", description: msg, variant: "destructive" });
+    }
+  }
+
+  function handleCopiarLink(fatura: Fatura) {
+    const link = fatura.coraBoletoUrl ?? fatura.linkPagamento;
+    if (!link) {
+      toast({ title: "Sem link disponível", description: "Esta fatura não possui link de pagamento.", variant: "destructive" });
+      return;
+    }
+    navigator.clipboard.writeText(link).then(() => {
+      toast({ title: "Link copiado!", description: "Link de pagamento copiado para a área de transferência." });
+    }).catch(() => {
+      toast({ title: "Erro ao copiar", description: link, variant: "destructive" });
+    });
   }
 
   const apiStatus: ListFaturasStatus | undefined = (() => {
@@ -1147,26 +1192,88 @@ export default function Faturas() {
                                 data-testid={`button-acoes-${fatura.id}`}
                                 title="Mais ações"
                               >
-                                <MoreHorizontal className="h-4 w-4" />
+                                <MoreVertical className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" className="w-52">
+                            <DropdownMenuContent align="start" className="w-56">
                               <DropdownMenuItem onClick={() => setEditFatura(fatura)}>
                                 <Pencil className="h-3.5 w-3.5 mr-2" />
-                                Editar fatura
+                                Editar
                               </DropdownMenuItem>
-                              {coraStatus?.configurado && fatura.coraInvoiceId && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    onClick={() => handleConsultarBoleto(fatura)}
-                                    disabled={consultarBoleto.isPending}
-                                  >
-                                    <RefreshCw className="h-3.5 w-3.5 mr-2" />
-                                    Consultar status do boleto
-                                  </DropdownMenuItem>
-                                </>
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem onClick={() => handleCopiarLink(fatura)}>
+                                <Link2 className="h-3.5 w-3.5 mr-2" />
+                                Gerar link para pagamento
+                              </DropdownMenuItem>
+
+                              {coraStatus?.configurado && !fatura.coraInvoiceId && fatura.status !== "pago" && (
+                                <DropdownMenuItem
+                                  onClick={() => handleEmitirBoleto(fatura)}
+                                  disabled={emitirBoleto.isPending}
+                                >
+                                  <Receipt className="h-3.5 w-3.5 mr-2" />
+                                  Registrar boleto banco Cora
+                                </DropdownMenuItem>
                               )}
+
+                              {coraStatus?.configurado && fatura.coraInvoiceId && (
+                                <DropdownMenuItem
+                                  onClick={() => handleConsultarBoleto(fatura)}
+                                  disabled={consultarBoleto.isPending}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5 mr-2" />
+                                  Consultar status do boleto
+                                </DropdownMenuItem>
+                              )}
+
+                              {fatura.coraBoletoUrl && (
+                                <DropdownMenuSub>
+                                  <DropdownMenuSubTrigger>
+                                    <FileText className="h-3.5 w-3.5 mr-2" />
+                                    Boleto
+                                  </DropdownMenuSubTrigger>
+                                  <DropdownMenuSubContent className="w-44">
+                                    <DropdownMenuItem asChild>
+                                      <a href={fatura.coraBoletoUrl} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                                        Visualizar
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a href={fatura.coraBoletoUrl} download>
+                                        <Download className="h-3.5 w-3.5 mr-2" />
+                                        Download
+                                      </a>
+                                    </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                              )}
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem onClick={() => navigate(`/clientes?id=${fatura.clienteId}`)}>
+                                <User className="h-3.5 w-3.5 mr-2" />
+                                Cadastro do cliente
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                onClick={() => { setSearch(fatura.clienteNome ?? ""); setStatus(ListFaturasStatus.todos); }}
+                              >
+                                <FileText className="h-3.5 w-3.5 mr-2" />
+                                Faturas do cliente
+                              </DropdownMenuItem>
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => setExcluirFatura(fatura)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 mr-2" />
+                                Excluir
+                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -1438,6 +1545,32 @@ export default function Faturas() {
         fatura={previewFatura}
         onClose={() => setPreviewFatura(null)}
       />
+
+      {/* Confirmação de exclusão */}
+      <AlertDialog open={!!excluirFatura} onOpenChange={(open) => { if (!open) setExcluirFatura(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir fatura?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. A fatura
+              {excluirFatura?.clienteNome ? ` de ${excluirFatura.clienteNome}` : ""} 
+              {excluirFatura?.valor != null ? ` no valor de ${formatCurrency(excluirFatura.valor)}` : ""} 
+              será excluída permanentemente.
+              {excluirFatura?.coraInvoiceId ? " O boleto Cora também será cancelado automaticamente." : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => excluirFatura && handleExcluirFatura(excluirFatura)}
+              disabled={deleteFatura.isPending}
+            >
+              {deleteFatura.isPending ? "Excluindo..." : "Sim, excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </DndContext>
   );
