@@ -1,6 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { db, configuracoesTable, backupsTable, usuariosTable, enviosTable, historicoMensagensTable } from "@workspace/db";
+import { db, configuracoesTable, backupsTable, usuariosTable, enviosTable, historicoMensagensTable, pixExtracoesTable } from "@workspace/db";
 import { desc, count } from "drizzle-orm";
 import { criarBackupInterno } from "./routes/backups";
 import { executarSync } from "./routes/pedidook";
@@ -82,6 +82,22 @@ app.listen(port, async (err) => {
     }
   } catch (e) {
     logger.warn({ err: e }, "Erro na migração de historico_mensagens");
+  }
+
+  // Migração de dados: pix extraídos em dev → produção
+  try {
+    const pixSeed = [
+      { token: "75035fa84e1b8c7a418c47dad506cf519f15ba2ecd273e2b", shortCode: "6af0816a", clienteId: 78, clienteNome: "Iolanda Denes Cassia Barbosa Xavier", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2087", valor: "39.36", vencimento: "2026-05-14", parcela: 1, parcelaTotal: 4, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/907388e886884da3a3ae22c2f51dd6705204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***63048DBC", createdAt: new Date("2026-05-15T17:44:09.060615+00:00") },
+      { token: "870181fd198c09a176e7fba2c514ab79bbcbd8299652eb5f", shortCode: "957c6372", clienteId: 63, clienteNome: "Antonia Jaqueline Veloso De Araujo", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2030", valor: "646.94", vencimento: "2026-05-18", parcela: 1, parcelaTotal: 1, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/876858f1d77a40d382047a43a982b8c45204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***63044324", createdAt: new Date("2026-05-18T13:16:58.814234+00:00") },
+      { token: "0c2725dfcdc3c69bc45ba82cbcc00510c1afd24a550beb1f", shortCode: "f8667639", clienteId: 78, clienteNome: "Iolanda Denes Cassia Barbosa Xavier", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2087", valor: "39.36", vencimento: "2026-05-18", parcela: 1, parcelaTotal: 4, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/39ab8e9d5a34469abeda3b19c443f59d5204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***6304E6F8", createdAt: new Date("2026-05-18T19:49:32.064561+00:00") },
+      { token: "48b295b87c0b0487fc46dcf0ffab2c82f37e1c8ee9d57255", shortCode: "00001e13", clienteId: 78, clienteNome: "Iolanda Denes Cassia Barbosa Xavier", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2087", valor: "39.37", vencimento: "2026-05-25", parcela: 2, parcelaTotal: 4, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/bc217eb3e6ce48f9b247f008e35383365204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***63043610", createdAt: new Date("2026-05-18T20:02:30.58004+00:00") },
+      { token: "c9789747cda88737166bba7e6acf0f127cbce3564fe8ffc0", shortCode: "40e6c7da", clienteId: 78, clienteNome: "Iolanda Denes Cassia Barbosa Xavier", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2087", valor: "39.37", vencimento: "2026-06-01", parcela: 3, parcelaTotal: 4, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/d7d9ca02b23543dea98601d02c0479cb5204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***630482D6", createdAt: new Date("2026-05-18T20:02:52.290386+00:00") },
+      { token: "102bc628321e6d800c61007b349331f74941454318c98356", shortCode: "998bf397", clienteId: 78, clienteNome: "Iolanda Denes Cassia Barbosa Xavier", cedente: "Jackson Adriano Rodrigues Novais", referente: "Referente Ao Pedido 2087", valor: "39.37", vencimento: "2026-06-08", parcela: 4, parcelaTotal: 4, pixCode: "00020101021226810014br.gov.bcb.pix2559qrcode.cora.com.br/v1/cobv/f68adea2d3c54fab9d7475681b4c90365204000053039865802BR592564.829.793 JACKSON ADRIAN6013MONTES CLAROS62070503***63043828", createdAt: new Date("2026-05-18T20:03:13.197321+00:00") },
+    ];
+    await db.insert(pixExtracoesTable).values(pixSeed).onConflictDoNothing();
+    logger.info({ count: pixSeed.length }, "Migração: pix_extracoes inseridos (ignorando duplicatas)");
+  } catch (e) {
+    logger.warn({ err: e }, "Erro na migração de pix_extracoes");
   }
 });
 
