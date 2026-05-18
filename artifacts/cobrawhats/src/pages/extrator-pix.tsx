@@ -394,11 +394,11 @@ export default function ExtratorPix() {
 
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-  function getLinkPublico(token: string, shortCode?: string | null) {
-    if (shortCode) {
-      return `${window.location.origin}${base}/api/px/${shortCode}`;
-    }
-    return `${window.location.origin}${base}/api/pix/link/${token}`;
+  function getLinkPublico(token: string, _shortCode?: string | null) {
+    // Usa /pix/{token} — rota que existe em todos os bundles React (antigos e novos).
+    // Caminhos /api/px/* e /api/pix/link/* são interceptados pelo SW antigo instalado
+    // como PWA nos celulares dos clientes, que não possui essas rotas no bundle cacheado.
+    return `${window.location.origin}${base}/pix/${token}`;
   }
 
   // ── Processar PDF ────────────────────────────────────────────────────────
