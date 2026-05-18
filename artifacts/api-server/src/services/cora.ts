@@ -2,11 +2,15 @@ import https from "node:https";
 import crypto from "node:crypto";
 import { logger } from "../lib/logger";
 
-// Host mTLS para Integração Direta (token + todas as APIs)
+// Host mTLS: token + invoices (Integração Direta)
 const AUTH_PROD = "matls-clients.api.cora.com.br";
 const AUTH_STAGE = "matls-clients.api.stage.cora.com.br";
+// Host da API de negócio (invoices via mTLS)
 const API_PROD = "matls-clients.api.cora.com.br";
 const API_STAGE = "matls-clients.api.stage.cora.com.br";
+// Host para gerenciamento de webhooks/endpoints (sem mTLS no path, mas com Bearer)
+const WEBHOOK_MGMT_HOST_PROD = "api.cora.com.br";
+const WEBHOOK_MGMT_HOST_STAGE = "api.stage.cora.com.br";
 
 interface CoraToken {
   access_token: string;
@@ -72,6 +76,10 @@ function getAuthHost(): string {
 
 function getApiHost(): string {
   return getAmbiente() === "stage" ? API_STAGE : API_PROD;
+}
+
+function getWebhookMgmtHost(): string {
+  return getAmbiente() === "stage" ? WEBHOOK_MGMT_HOST_STAGE : WEBHOOK_MGMT_HOST_PROD;
 }
 
 /** @deprecated use getAuthHost() ou getApiHost() */
@@ -298,10 +306,12 @@ export async function listarWebhooks(): Promise<CoraEndpoint[]> {
 
   const token = await getToken();
   const agent = createAgent();
-  const host = getApiHost();
+  const host = getWebhookMgmtHost();
 
-  const res = await httpsRequest(host, "/v2/endpoints", "GET", null, {
+  // Cora: GET /endpoints/ (host: api.cora.com.br, sem prefixo /v2/)
+  const res = await httpsRequest(host, "/endpoints/", "GET", null, {
     Authorization: `Bearer ${token}`,
+    Accept: "application/json",
   }, agent);
 
   if (res.status !== 200) {
@@ -318,9 +328,10 @@ export async function registrarWebhook(webhookUrl: string): Promise<{ endpointId
 
   const token = await getToken();
   const agent = createAgent();
-  const host = getApiHost();
+  const host = getWebhookMgmtHost();
 
-  // Cora API: POST /v2/endpoints com { url, resource, trigger } por chamada
+  // Cora API: POST /endpoints/ com { url, resource, trigger } por chamada
+  // Host: api.cora.com.br (não matls-clients)
   // Docs: https://developers.cora.com.br/reference/criação-de-endpoints
   const triggers: Array<{ resource: string; trigger: string }> = [
     { resource: "invoice", trigger: "paid" },
@@ -332,7 +343,7 @@ export async function registrarWebhook(webhookUrl: string): Promise<{ endpointId
   for (const { resource, trigger } of triggers) {
     const res = await httpsRequest(
       host,
-      "/v2/endpoints",
+      "/endpoints/",
       "POST",
       JSON.stringify({ url: webhookUrl, resource, trigger }),
       {
