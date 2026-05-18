@@ -140,16 +140,16 @@ router.post("/cora/faturas/:id/consultar", requireAdmin, async (req, res): Promi
 
 router.post("/cora/webhook", async (req, res): Promise<void> => {
   try {
-    const event = req.body as Record<string, unknown>;
-    const eventType = event["type"] as string | undefined;
-    const data = event["data"] as Record<string, unknown> | undefined;
+    // Cora envia dados nos headers HTTP (body tem content-length: 0)
+    // Headers: webhook-event-type, webhook-resource-id, webhook-event-id
+    const eventType = (req.headers["webhook-event-type"] as string | undefined)?.toLowerCase();
+    const invoiceId = req.headers["webhook-resource-id"] as string | undefined;
 
-    logger.info({ eventType, data }, "Cora webhook recebido");
+    logger.info({ eventType, invoiceId, headers: req.headers }, "Cora webhook recebido");
 
     if (eventType === "invoice.paid" || eventType === "invoice.compensated") {
-      const invoiceId = (data?.["id"] ?? data?.["invoice_id"]) as string | undefined;
       if (!invoiceId) {
-        res.status(400).json({ error: "invoice id ausente no webhook" });
+        res.status(400).json({ error: "webhook-resource-id ausente no webhook" });
         return;
       }
 
@@ -159,17 +159,42 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
         .where(eq(faturasTable.coraInvoiceId, invoiceId));
 
       if (fatura && fatura.status !== "pago") {
+        // Buscar detalhes do pagamento na Cora: multa, juros, valor pago real
+        let detalhes: { pagoR?: number; multaR?: number; jurosR?: number; dataPagamento?: Date; formaPagamento?: string } = {};
+        try {
+          const d = await consultarBoleto(invoiceId);
+          detalhes = {
+            pagoR: d.pagoR,
+            multaR: d.multaR,
+            jurosR: d.jurosR,
+            dataPagamento: d.dataPagamento,
+            formaPagamento: d.formaPagamento,
+          };
+        } catch (e) {
+          logger.warn({ err: e, coraInvoiceId: invoiceId }, "Webhook: não foi possível consultar detalhes do pagamento na Cora");
+        }
+
         await db
           .update(faturasTable)
-          .set({ status: "pago", dataPagamento: new Date(), coraStatus: "PAID" })
+          .set({
+            status: "pago",
+            coraStatus: "PAID",
+            dataPagamento: detalhes.dataPagamento ?? new Date(),
+            pagoR: detalhes.pagoR != null ? String(detalhes.pagoR) : undefined,
+            multaR: detalhes.multaR != null ? String(detalhes.multaR) : undefined,
+            jurosR: detalhes.jurosR != null ? String(detalhes.jurosR) : undefined,
+            formaPagamento: detalhes.formaPagamento,
+          })
           .where(eq(faturasTable.id, fatura.id));
 
-        logger.info({ faturaId: fatura.id, coraId: invoiceId }, "Fatura baixada automaticamente via webhook Cora");
+        logger.info(
+          { faturaId: fatura.id, coraId: invoiceId, detalhes },
+          "Fatura baixada automaticamente via webhook Cora"
+        );
       }
     }
 
     if (eventType === "invoice.cancelled") {
-      const invoiceId = (data?.["id"] ?? data?.["invoice_id"]) as string | undefined;
       if (invoiceId) {
         await db
           .update(faturasTable)

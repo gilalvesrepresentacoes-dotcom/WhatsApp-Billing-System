@@ -276,7 +276,16 @@ export async function cancelarBoleto(coraInvoiceId: string): Promise<void> {
   }
 }
 
-export async function consultarBoleto(coraInvoiceId: string): Promise<{ status: string }> {
+export interface CoraInvoiceDetalhes {
+  status: string;
+  pagoR?: number;
+  multaR?: number;
+  jurosR?: number;
+  dataPagamento?: Date;
+  formaPagamento?: string;
+}
+
+export async function consultarBoleto(coraInvoiceId: string): Promise<CoraInvoiceDetalhes> {
   if (!isCoraConfigured()) throw new Error("Cora não configurado");
 
   const token = await getToken();
@@ -292,7 +301,24 @@ export async function consultarBoleto(coraInvoiceId: string): Promise<{ status: 
   }
 
   const d = res.data as Record<string, unknown>;
-  return { status: d["status"] as string };
+  const payment = d["payment"] as Record<string, unknown> | undefined;
+
+  // Cora representa valores em centavos (inteiros)
+  const centavosParaReais = (v: unknown): number | undefined => {
+    const n = typeof v === "number" ? v : (typeof v === "string" ? parseInt(v, 10) : undefined);
+    return n != null && !isNaN(n) ? n / 100 : undefined;
+  };
+
+  const paidAt = payment?.["paid_at"] as string | undefined;
+
+  return {
+    status: d["status"] as string,
+    pagoR: centavosParaReais(payment?.["amount"] ?? d["paid_amount"]),
+    multaR: centavosParaReais(payment?.["fine"]),
+    jurosR: centavosParaReais(payment?.["interest"]),
+    dataPagamento: paidAt ? new Date(paidAt) : undefined,
+    formaPagamento: (payment?.["payment_method"] ?? d["payment_method"]) as string | undefined,
+  };
 }
 
 export interface CoraEndpoint {
