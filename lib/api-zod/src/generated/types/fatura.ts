@@ -90,5 +90,7 @@ export interface Fatura {
   coraPixQrCode?: string | null;
   /** @nullable */
   coraStatus?: string | null;
+  /** @nullable */
+  pedidookPedidoId?: string | null;
   createdAt: string;
 }

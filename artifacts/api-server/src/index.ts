@@ -3,6 +3,8 @@ import { logger } from "./lib/logger";
 import { db, configuracoesTable, backupsTable, usuariosTable, enviosTable, historicoMensagensTable } from "@workspace/db";
 import { desc, count } from "drizzle-orm";
 import { criarBackupInterno } from "./routes/backups";
+import { executarSync } from "./routes/pedidook";
+import { isPedidookConfigured } from "./services/pedidook";
 import bcrypt from "bcryptjs";
 
 const rawPort = process.env["PORT"];
@@ -82,6 +84,28 @@ app.listen(port, async (err) => {
     logger.warn({ err: e }, "Erro na migração de historico_mensagens");
   }
 });
+
+// Polling automático PedidoOk: sync incremental a cada 15 minutos
+const PEDIDOOK_POLL_INTERVAL = 15 * 60 * 1000;
+let pedidookPolling = false;
+
+setInterval(async () => {
+  if (!isPedidookConfigured()) return;
+  if (pedidookPolling) return;
+  pedidookPolling = true;
+  try {
+    const [config] = await db.select({ ultimaSync: configuracoesTable.pedidookUltimaSincronizacao }).from(configuracoesTable).limit(1);
+    const alteradoApos = config?.ultimaSync?.toISOString();
+    const resultado = await executarSync(alteradoApos);
+    if (resultado.clientesSincronizados > 0 || resultado.faturasSincronizadas > 0) {
+      logger.info(resultado, "pedidook polling incremental: alterações encontradas");
+    }
+  } catch (e) {
+    logger.warn({ err: e }, "pedidook polling incremental falhou");
+  } finally {
+    pedidookPolling = false;
+  }
+}, PEDIDOOK_POLL_INTERVAL);
 
 // Scheduled backup: check every minute if it's time to create a backup
 setInterval(async () => {

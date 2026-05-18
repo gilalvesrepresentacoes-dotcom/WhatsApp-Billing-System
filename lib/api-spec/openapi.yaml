@@ -1158,7 +1158,7 @@ paths:
     post:
       operationId: sincronizarPedidook
       tags: [pedidook]
-      summary: Dispara sincronização manual com PedidoOk
+      summary: Sincronização completa com PedidoOk (todos os registros)
       responses:
         "200":
           description: Resultado da sincronização
@@ -1168,6 +1168,54 @@ paths:
                 $ref: "#/components/schemas/PedidookSyncResult"
         "400":
           description: Integração não configurada
+        "503":
+          description: Erro na API do PedidoOk
+
+  /pedidook/sync-incremental:
+    post:
+      operationId: sincronizarPedidookIncremental
+      tags: [pedidook]
+      summary: Sincronização incremental (apenas alterações desde a última sync)
+      responses:
+        "200":
+          description: Resultado da sincronização incremental
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidookSyncResult"
+        "400":
+          description: Integração não configurada
+        "503":
+          description: Erro na API do PedidoOk
+
+  /pedidook/faturas/{id}/sync:
+    post:
+      operationId: sincronizarFaturaPedidook
+      tags: [pedidook]
+      summary: Sincroniza uma fatura individual com o PedidoOk
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Fatura atualizada com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, mensagem]
+                properties:
+                  ok:
+                    type: boolean
+                  mensagem:
+                    type: string
+        "400":
+          description: Fatura não vinculada ao PedidoOk
+        "404":
+          description: Fatura não encontrada
         "503":
           description: Erro na API do PedidoOk
 
@@ -1391,6 +1439,8 @@ components:
         coraPixQrCode:
           type: ["string", "null"]
         coraStatus:
+          type: ["string", "null"]
+        pedidookPedidoId:
           type: ["string", "null"]
         createdAt:
           type: string

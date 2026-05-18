@@ -15,6 +15,7 @@ import {
   useCoraEmitirBoleto,
   useDeleteFatura,
   useGetCoraStatus,
+  useSincronizarFaturaPedidook,
   ListFaturasStatus,
   Fatura,
 } from "@workspace/api-client-react";
@@ -487,8 +488,10 @@ export default function Faturas() {
   const consultarBoleto = useCoraConsultarBoleto();
   const emitirBoleto = useCoraEmitirBoleto();
   const deleteFatura = useDeleteFatura();
+  const sincronizarFatura = useSincronizarFaturaPedidook();
   const { data: coraStatus } = useGetCoraStatus();
   const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
+  const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
     try {
@@ -524,6 +527,21 @@ export default function Faturas() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao excluir fatura";
       toast({ title: "Erro ao excluir fatura", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleSincronizarFatura(fatura: Fatura) {
+    if (!fatura.pedidookPedidoId) return;
+    setSyncingFaturaId(fatura.id);
+    try {
+      const res = await sincronizarFatura.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Fatura sincronizada", description: res.mensagem });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao sincronizar fatura";
+      toast({ title: "Erro ao sincronizar", description: msg, variant: "destructive" });
+    } finally {
+      setSyncingFaturaId(null);
     }
   }
 
@@ -1267,6 +1285,19 @@ export default function Faturas() {
                                 <FileText className="h-3.5 w-3.5 mr-2" />
                                 Faturas do cliente
                               </DropdownMenuItem>
+
+                              {fatura.pedidookPedidoId && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleSincronizarFatura(fatura)}
+                                    disabled={syncingFaturaId === fatura.id}
+                                  >
+                                    <RefreshCw className={`h-3.5 w-3.5 mr-2 ${syncingFaturaId === fatura.id ? "animate-spin" : ""}`} />
+                                    {syncingFaturaId === fatura.id ? "Sincronizando..." : "Sincronizar com PedidoOk"}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
 
                               <DropdownMenuSeparator />
 

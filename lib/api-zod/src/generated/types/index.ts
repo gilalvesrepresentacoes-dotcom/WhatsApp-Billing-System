@@ -78,6 +78,7 @@ export * from "./restaurarBackupInput";
 export * from "./restaurarBackupInputClientesItem";
 export * from "./restaurarBackupInputFaturasItem";
 export * from "./restaurarBackupResult";
+export * from "./sincronizarFaturaPedidook200";
 export * from "./statusCount";
 export * from "./topDevedor";
 export * from "./usuarioItem";

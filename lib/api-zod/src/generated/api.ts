@@ -419,6 +419,7 @@ export const ListFaturasResponseItem = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -494,6 +495,7 @@ export const GetFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -584,6 +586,7 @@ export const UpdateFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -753,6 +756,7 @@ export const PagarFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -1415,11 +1419,33 @@ export const GetPedidookStatusResponse = zod.object({
 });
 
 /**
- * @summary Dispara sincronização manual com PedidoOk
+ * @summary Sincronização completa com PedidoOk (todos os registros)
  */
 export const SincronizarPedidookResponse = zod.object({
   clientesSincronizados: zod.number(),
   faturasSincronizadas: zod.number(),
   erros: zod.array(zod.string()),
   duracaoMs: zod.number().optional(),
+});
+
+/**
+ * @summary Sincronização incremental (apenas alterações desde a última sync)
+ */
+export const SincronizarPedidookIncrementalResponse = zod.object({
+  clientesSincronizados: zod.number(),
+  faturasSincronizadas: zod.number(),
+  erros: zod.array(zod.string()),
+  duracaoMs: zod.number().optional(),
+});
+
+/**
+ * @summary Sincroniza uma fatura individual com o PedidoOk
+ */
+export const SincronizarFaturaPedidookParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SincronizarFaturaPedidookResponse = zod.object({
+  ok: zod.boolean(),
+  mensagem: zod.string(),
 });

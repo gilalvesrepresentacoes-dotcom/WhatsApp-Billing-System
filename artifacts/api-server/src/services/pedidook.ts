@@ -196,6 +196,37 @@ export async function fetchRaw(path: string): Promise<unknown> {
   return httpsGet(`${PEDIDOOK_BASE}${path}`, headers);
 }
 
+export async function fetchPedidoById(id: number): Promise<PedidookPedido | null> {
+  const headers = getHeaders();
+  try {
+    // PedidoOk retorna {"pedido": {...}} (singular) para GET /pedidos/{id}/
+    const data = await httpsGet(`${PEDIDOOK_BASE}/pedidos/${id}/`, headers) as { pedido?: PedidookPedido; pedidos?: PedidookPedido[]; erros?: unknown[]; };
+    if (data.erros) return null;
+    if (data.pedido) return data.pedido;
+    if (data.pedidos && Array.isArray(data.pedidos)) return data.pedidos[0] ?? null;
+    // Fallback: objeto direto
+    if ("id" in (data as object)) return data as unknown as PedidookPedido;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchClienteById(id: number): Promise<PedidookCliente | null> {
+  const headers = getHeaders();
+  try {
+    const data = await httpsGet(`${PEDIDOOK_BASE}/clientes/${id}/`, headers) as PedidookClienteListResponse & PedidookCliente;
+    if ((data as { erros?: unknown[] }).erros) return null;
+    if ("id" in data) return data as unknown as PedidookCliente;
+    if ("clientes" in data && Array.isArray((data as { clientes: unknown[] }).clientes)) {
+      return ((data as { clientes: PedidookCliente[] }).clientes)[0] ?? null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function testarConexao(): Promise<{ ok: boolean; codigo?: number; mensagem?: string }> {
   const headers = getHeaders();
   try {

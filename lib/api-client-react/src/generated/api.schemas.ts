@@ -173,6 +173,8 @@ export interface Fatura {
   coraPixQrCode?: string | null;
   /** @nullable */
   coraStatus?: string | null;
+  /** @nullable */
+  pedidookPedidoId?: string | null;
   createdAt: string;
 }
 
@@ -892,3 +894,8 @@ export const ListEnviosStatus = {
 } as const;
 
 export type DownloadBackup200 = { [key: string]: unknown };
+
+export type SincronizarFaturaPedidook200 = {
+  ok: boolean;
+  mensagem: string;
+};

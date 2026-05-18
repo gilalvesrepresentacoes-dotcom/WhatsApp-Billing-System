@@ -68,6 +68,7 @@ import type {
   RelatorioStats,
   RestaurarBackupInput,
   RestaurarBackupResult,
+  SincronizarFaturaPedidook200,
   StatusCount,
   UsuarioItem,
   VerificarEmailInput,
@@ -4990,7 +4991,7 @@ export function useGetPedidookStatus<
 }
 
 /**
- * @summary Dispara sincronização manual com PedidoOk
+ * @summary Sincronização completa com PedidoOk (todos os registros)
  */
 export const getSincronizarPedidookUrl = () => {
   return `/api/pedidook/sync`;
@@ -5048,7 +5049,7 @@ export type SincronizarPedidookMutationResult = NonNullable<
 export type SincronizarPedidookMutationError = ErrorType<void>;
 
 /**
- * @summary Dispara sincronização manual com PedidoOk
+ * @summary Sincronização completa com PedidoOk (todos os registros)
  */
 export const useSincronizarPedidook = <
   TError = ErrorType<void>,
@@ -5068,4 +5069,175 @@ export const useSincronizarPedidook = <
   TContext
 > => {
   return useMutation(getSincronizarPedidookMutationOptions(options));
+};
+
+/**
+ * @summary Sincronização incremental (apenas alterações desde a última sync)
+ */
+export const getSincronizarPedidookIncrementalUrl = () => {
+  return `/api/pedidook/sync-incremental`;
+};
+
+export const sincronizarPedidookIncremental = async (
+  options?: RequestInit,
+): Promise<PedidookSyncResult> => {
+  return customFetch<PedidookSyncResult>(
+    getSincronizarPedidookIncrementalUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getSincronizarPedidookIncrementalMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarPedidookIncremental>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sincronizarPedidookIncremental>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["sincronizarPedidookIncremental"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sincronizarPedidookIncremental>>,
+    void
+  > = () => {
+    return sincronizarPedidookIncremental(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SincronizarPedidookIncrementalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sincronizarPedidookIncremental>>
+>;
+
+export type SincronizarPedidookIncrementalMutationError = ErrorType<void>;
+
+/**
+ * @summary Sincronização incremental (apenas alterações desde a última sync)
+ */
+export const useSincronizarPedidookIncremental = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarPedidookIncremental>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sincronizarPedidookIncremental>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSincronizarPedidookIncrementalMutationOptions(options));
+};
+
+/**
+ * @summary Sincroniza uma fatura individual com o PedidoOk
+ */
+export const getSincronizarFaturaPedidookUrl = (id: number) => {
+  return `/api/pedidook/faturas/${id}/sync`;
+};
+
+export const sincronizarFaturaPedidook = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SincronizarFaturaPedidook200> => {
+  return customFetch<SincronizarFaturaPedidook200>(
+    getSincronizarFaturaPedidookUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getSincronizarFaturaPedidookMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarFaturaPedidook>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sincronizarFaturaPedidook>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["sincronizarFaturaPedidook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sincronizarFaturaPedidook>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return sincronizarFaturaPedidook(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SincronizarFaturaPedidookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sincronizarFaturaPedidook>>
+>;
+
+export type SincronizarFaturaPedidookMutationError = ErrorType<void>;
+
+/**
+ * @summary Sincroniza uma fatura individual com o PedidoOk
+ */
+export const useSincronizarFaturaPedidook = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarFaturaPedidook>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sincronizarFaturaPedidook>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getSincronizarFaturaPedidookMutationOptions(options));
 };
