@@ -2,7 +2,7 @@ import { Router } from "express";
 import { eq, isNotNull, count } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
-import { isPedidookConfigured, fetchClientes, fetchPedidos, type PedidookCliente, type PedidookPedido } from "../services/pedidook";
+import { isPedidookConfigured, fetchClientes, fetchPedidos, testarConexao, type PedidookCliente, type PedidookPedido } from "../services/pedidook";
 
 const router = Router();
 
@@ -14,28 +14,21 @@ router.get("/pedidook/status", async (req, res): Promise<void> => {
     return;
   }
 
-  const config = await db.select({ ultimaSync: configuracoesTable.pedidookUltimaSincronizacao })
-    .from(configuracoesTable)
-    .limit(1)
-    .catch(() => [{ ultimaSync: null }]);
+  const [config, diagnostico, totalClientesResult, totalFaturasResult] = await Promise.all([
+    db.select({ ultimaSync: configuracoesTable.pedidookUltimaSincronizacao }).from(configuracoesTable).limit(1).catch(() => [{ ultimaSync: null }]),
+    testarConexao(),
+    db.select({ total: count() }).from(clientesTable).where(isNotNull(clientesTable.pedidookClienteId)),
+    db.select({ total: count() }).from(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId)),
+  ]);
 
   const ultimaSincronizacao = config[0]?.ultimaSync?.toISOString() ?? null;
 
-  const [{ total: totalClientes }] = await db
-    .select({ total: count() })
-    .from(clientesTable)
-    .where(isNotNull(clientesTable.pedidookClienteId));
-
-  const [{ total: totalFaturas }] = await db
-    .select({ total: count() })
-    .from(faturasTable)
-    .where(isNotNull(faturasTable.pedidookPedidoId));
-
   res.json({
     configurado,
-    ultimaSincronizacao: ultimaSincronizacao ?? null,
-    totalClientesSincronizados: Number(totalClientes),
-    totalFaturasSincronizadas: Number(totalFaturas),
+    ultimaSincronizacao,
+    totalClientesSincronizados: Number(totalClientesResult[0]?.total ?? 0),
+    totalFaturasSincronizadas: Number(totalFaturasResult[0]?.total ?? 0),
+    diagnostico,
   });
 });
 

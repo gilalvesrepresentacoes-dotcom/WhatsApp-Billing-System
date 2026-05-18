@@ -13,8 +13,8 @@ export function isPedidookConfigured(): boolean {
 function getHeaders(): Record<string, string> {
   return {
     "Content-Type": "application/json",
-    "token_pedidook": process.env["PEDIDOOK_TOKEN_PARCEIRO"] ?? "",
-    "token_parceiro": process.env["PEDIDOOK_API_TOKEN"] ?? "",
+    "token_pedidook": process.env["PEDIDOOK_API_TOKEN"] ?? "",
+    "token_parceiro": process.env["PEDIDOOK_TOKEN_PARCEIRO"] ?? "",
   };
 }
 
@@ -117,4 +117,17 @@ export async function fetchClientes(alteradoApos?: string): Promise<PedidookClie
 export async function fetchPedidos(alteradoApos?: string): Promise<PedidookPedido[]> {
   const qs = alteradoApos ? `?alterado_apos=${encodeURIComponent(alteradoApos)}` : "/";
   return fetchAll<PedidookPedido>(`/pedidos${qs}`);
+}
+
+export async function testarConexao(): Promise<{ ok: boolean; codigo?: number; mensagem?: string }> {
+  const headers = getHeaders();
+  try {
+    const data = await httpsGet(`${PEDIDOOK_BASE}/clientes/?pagina=1`, headers) as PedidookListResponse<unknown>;
+    if (data.erros && data.erros.length > 0) {
+      return { ok: false, codigo: data.erros[0]!.codigo, mensagem: data.erros[0]!.mensagem };
+    }
+    return { ok: true };
+  } catch (e: unknown) {
+    return { ok: false, mensagem: (e as Error).message };
+  }
 }
