@@ -6,7 +6,7 @@ export const clientesTable = pgTable("clientes", {
   id: serial("id").primaryKey(),
 
   codigoExterno: text("codigo_externo"),
-  pedidookClienteId: text("pedidook_cliente_id"),
+  pedidookClienteId: text("pedidook_cliente_id").unique(),
   pedidookExcluido: boolean("pedidook_excluido").default(false),
   pedidookUltimaAlteracao: timestamp("pedidook_ultima_alteracao", { withTimezone: true }),
 

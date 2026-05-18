@@ -41,7 +41,7 @@ export const faturasTable = pgTable("faturas", {
   dataRemessaCnab: text("data_remessa_cnab"),
   descontoPagoAte: date("desconto_pago_ate"),
 
-  pedidookPedidoId: text("pedidook_pedido_id"),
+  pedidookPedidoId: text("pedidook_pedido_id").unique(),
   pedidookPedidoNumero: text("pedidook_pedido_numero"),
   pedidookSituacao: text("pedidook_situacao"),
   pedidookStatus: text("pedidook_status"),

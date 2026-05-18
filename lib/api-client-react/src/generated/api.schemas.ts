@@ -808,10 +808,8 @@ export interface PedidookStatus {
 }
 
 export interface PedidookSyncResult {
-  clientesImportados: number;
-  clientesAtualizados: number;
-  faturasImportadas: number;
-  faturasAtualizadas: number;
+  clientesSincronizados: number;
+  faturasSincronizadas: number;
   erros: string[];
   duracaoMs?: number;
 }

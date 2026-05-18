@@ -1281,10 +1281,8 @@ function PedidookCard() {
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: getGetPedidookStatusQueryKey() });
         const msgs = [
-          data.clientesImportados > 0 ? `${data.clientesImportados} clientes novos` : null,
-          data.clientesAtualizados > 0 ? `${data.clientesAtualizados} clientes atualizados` : null,
-          data.faturasImportadas > 0 ? `${data.faturasImportadas} faturas novas` : null,
-          data.faturasAtualizadas > 0 ? `${data.faturasAtualizadas} faturas atualizadas` : null,
+          data.clientesSincronizados > 0 ? `${data.clientesSincronizados} clientes sincronizados` : null,
+          data.faturasSincronizadas > 0 ? `${data.faturasSincronizadas} faturas sincronizadas` : null,
         ].filter(Boolean).join(", ");
         toast({
           title: "Sincronização concluída",

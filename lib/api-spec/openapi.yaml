@@ -2234,15 +2234,11 @@ components:
 
     PedidookSyncResult:
       type: object
-      required: [clientesImportados, clientesAtualizados, faturasImportadas, faturasAtualizadas, erros]
+      required: [clientesSincronizados, faturasSincronizadas, erros]
       properties:
-        clientesImportados:
+        clientesSincronizados:
           type: integer
-        clientesAtualizados:
-          type: integer
-        faturasImportadas:
-          type: integer
-        faturasAtualizadas:
+        faturasSincronizadas:
           type: integer
         erros:
           type: array

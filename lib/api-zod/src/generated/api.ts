@@ -1418,10 +1418,8 @@ export const GetPedidookStatusResponse = zod.object({
  * @summary Dispara sincronização manual com PedidoOk
  */
 export const SincronizarPedidookResponse = zod.object({
-  clientesImportados: zod.number(),
-  clientesAtualizados: zod.number(),
-  faturasImportadas: zod.number(),
-  faturasAtualizadas: zod.number(),
+  clientesSincronizados: zod.number(),
+  faturasSincronizadas: zod.number(),
   erros: zod.array(zod.string()),
   duracaoMs: zod.number().optional(),
 });
