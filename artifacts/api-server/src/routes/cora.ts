@@ -8,6 +8,7 @@ import {
   consultarBoleto,
   isCoraConfigured,
   getAmbiente,
+  getCoraDiagnostico,
   registrarWebhook,
   listarWebhooks,
 } from "../services/cora";
@@ -16,12 +17,15 @@ import { logger } from "../lib/logger";
 const router = Router();
 
 router.get("/cora/status", async (req, res): Promise<void> => {
+  const configurado = isCoraConfigured();
+  const diag = configurado ? getCoraDiagnostico() : null;
   res.json({
-    configurado: isCoraConfigured(),
+    configurado,
     ambiente: getAmbiente(),
     clienteId: process.env["CORA_CLIENT_ID"]
       ? process.env["CORA_CLIENT_ID"].slice(0, 8) + "..."
       : null,
+    diagnostico: diag,
   });
 });
 

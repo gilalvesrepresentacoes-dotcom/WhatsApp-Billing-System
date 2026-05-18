@@ -20,6 +20,37 @@ export function isCoraConfigured(): boolean {
   );
 }
 
+function extractPemType(raw: string | undefined): string {
+  if (!raw) return "ausente";
+  const m = raw.match(/-----BEGIN ([^-]+)-----/);
+  return m ? m[1].trim() : "tipo_desconhecido";
+}
+
+export function getCoraDiagnostico(): {
+  certTipo: string;
+  keyTipo: string;
+  parValido: boolean;
+  parErro: string | null;
+} {
+  const certTipo = extractPemType(process.env["CORA_CERTIFICATE"]);
+  const keyTipo = extractPemType(process.env["CORA_PRIVATE_KEY"]);
+
+  let parValido = false;
+  let parErro: string | null = null;
+  try {
+    const cert = normalizePem(process.env["CORA_CERTIFICATE"]);
+    const key = normalizePem(process.env["CORA_PRIVATE_KEY"]);
+    new https.Agent({ cert, key });
+    parValido = true;
+  } catch (e: unknown) {
+    parErro = (e as { reason?: string; code?: string })?.reason
+      ?? (e as { code?: string })?.code
+      ?? String(e);
+  }
+
+  return { certTipo, keyTipo, parValido, parErro };
+}
+
 export function getAmbiente(): "producao" | "stage" {
   const v = process.env["CORA_AMBIENTE"];
   return v === "stage" ? "stage" : "producao";
