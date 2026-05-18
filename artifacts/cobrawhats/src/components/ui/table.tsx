@@ -19,7 +19,7 @@ const TableScrollWrapper = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("relative w-full h-full overflow-x-auto overflow-y-scroll", className)}
+    className={cn("relative w-full h-full overflow-auto", className)}
     {...props}
   />
 ))
