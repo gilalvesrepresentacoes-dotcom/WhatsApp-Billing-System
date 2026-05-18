@@ -29,9 +29,42 @@ function getHost(): string {
   return getAmbiente() === "stage" ? BASE_STAGE : BASE_PROD;
 }
 
+function normalizePem(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+
+  // Convert literal escape sequences to real characters
+  let pem = raw
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .trim();
+
+  // Remove surrounding quotes that some secret managers add
+  if ((pem.startsWith('"') && pem.endsWith('"')) || (pem.startsWith("'") && pem.endsWith("'"))) {
+    pem = pem.slice(1, -1).trim();
+  }
+
+  // Reconstruct PEM: extract header, raw base64 body, footer
+  // This handles certs stored with spaces instead of newlines
+  const match = pem.match(/^(-----BEGIN [^-]+-----)([\s\S]*?)(-----END [^-]+-----)[\s]*$/);
+  if (match) {
+    const header = match[1];
+    const rawBody = match[2].replace(/[\s]/g, ""); // strip ALL whitespace from body
+    const footer = match[3];
+    // Re-wrap body in 64-char lines (standard PEM)
+    const lines: string[] = [];
+    for (let i = 0; i < rawBody.length; i += 64) {
+      lines.push(rawBody.slice(i, i + 64));
+    }
+    pem = `${header}\n${lines.join("\n")}\n${footer}\n`;
+  }
+
+  return pem;
+}
+
 function createAgent(): https.Agent {
-  const cert = process.env["CORA_CERTIFICATE"]?.replace(/\\n/g, "\n");
-  const key = process.env["CORA_PRIVATE_KEY"]?.replace(/\\n/g, "\n");
+  const cert = normalizePem(process.env["CORA_CERTIFICATE"]);
+  const key = normalizePem(process.env["CORA_PRIVATE_KEY"]);
   return new https.Agent({ cert, key });
 }
 
