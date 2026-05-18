@@ -111,6 +111,7 @@ export interface PedidookPedido {
   id_parceiro?: string | null;
   id_cliente?: number;
   numero?: number;
+  nosso_numero?: string | null;
   situacao?: string;
   status?: string;
   emissao?: string;

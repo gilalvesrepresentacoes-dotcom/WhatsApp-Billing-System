@@ -197,6 +197,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
       pedidookObservacaoRepresentada: p.observacao_representada ?? null,
       pedidookItensJson: p.itens && p.itens.length > 0 ? JSON.stringify(p.itens) : null,
       pedidookUltimaAlteracao: p.ultima_alteracao ? new Date(p.ultima_alteracao) : null,
+      nossoNumero: p.nosso_numero ?? null,
     });
   }
 
@@ -291,6 +292,7 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       pedidookObservacaoRepresentada: p.observacao_representada ?? null,
       pedidookItensJson: p.itens && p.itens.length > 0 ? JSON.stringify(p.itens) : null,
       pedidookUltimaAlteracao: p.ultima_alteracao ? new Date(p.ultima_alteracao) : null,
+      nossoNumero: p.nosso_numero ?? fatura.nossoNumero,
     }).where(eq(faturasTable.id, faturaId));
 
     req.log.info({ faturaId, pedidookPedidoId: fatura.pedidookPedidoId }, "fatura sincronizada individualmente");

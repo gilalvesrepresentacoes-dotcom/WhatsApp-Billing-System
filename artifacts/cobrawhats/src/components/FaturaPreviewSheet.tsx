@@ -314,10 +314,13 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                         <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
                       </div>
 
-                      {/* Pedido + Descrição */}
+                      {/* Pedido + Descrição + Nosso Número */}
                       <div className="min-w-0">
                         {f.numeroPedido && (
                           <p className="text-xs text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
+                        )}
+                        {f.nossoNumero && (
+                          <p className="text-xs text-muted-foreground truncate">Nosso Nº: {f.nossoNumero}</p>
                         )}
                         <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
                       </div>
