@@ -11,6 +11,8 @@ import {
   useCreateFatura,
   useListClientes,
   useGetConfiguracoes,
+  useCoraConsultarBoleto,
+  useGetCoraStatus,
   ListFaturasStatus,
   Fatura,
 } from "@workspace/api-client-react";
@@ -27,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3 } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreHorizontal, RefreshCw, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
@@ -62,6 +64,13 @@ import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import { usePageState } from "@/contexts/page-state";
 import { SortableColHeader, ColHeaderOverlay } from "@/components/FaturasColHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const A_VENCER_TAB = "a_vencer" as const;
 const EM_ABERTO_TAB = "em_aberto" as const;
@@ -463,6 +472,22 @@ export default function Faturas() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const consultarBoleto = useCoraConsultarBoleto();
+  const { data: coraStatus } = useGetCoraStatus();
+
+  async function handleConsultarBoleto(fatura: Fatura) {
+    try {
+      const res = await consultarBoleto.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({
+        title: "Status do boleto consultado",
+        description: `Status Cora: ${res.status}`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao consultar boleto";
+      toast({ title: "Erro ao consultar boleto", description: msg, variant: "destructive" });
+    }
+  }
 
   const apiStatus: ListFaturasStatus | undefined = (() => {
     if (status === A_VENCER_TAB) return ListFaturasStatus.pendente;
@@ -1133,6 +1158,37 @@ export default function Faturas() {
                                 Mensagem
                               </Button>
                             )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                  data-testid={`button-acoes-${fatura.id}`}
+                                  title="Mais ações"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-52">
+                                <DropdownMenuItem onClick={() => setEditFatura(fatura)}>
+                                  <Pencil className="h-3.5 w-3.5 mr-2" />
+                                  Editar fatura
+                                </DropdownMenuItem>
+                                {coraStatus?.configurado && fatura.coraInvoiceId && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      onClick={() => handleConsultarBoleto(fatura)}
+                                      disabled={consultarBoleto.isPending}
+                                    >
+                                      <RefreshCw className="h-3.5 w-3.5 mr-2" />
+                                      Consultar status do boleto
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </TableCell>
                       </TableRow>

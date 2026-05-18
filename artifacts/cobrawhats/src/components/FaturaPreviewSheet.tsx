@@ -6,6 +6,7 @@ import {
   useGetConfiguracoes,
   useCoraEmitirBoleto,
   useCoraAncancelarBoleto,
+  useCoraConsultarBoleto,
   useGetCoraStatus,
   getListEnviosQueryKey,
   getListFaturasQueryKey,
@@ -54,6 +55,7 @@ function CoraBoletoSection({ fatura }: { fatura: Fatura }) {
   const { data: coraStatus } = useGetCoraStatus();
   const emitir = useCoraEmitirBoleto();
   const cancelar = useCoraAncancelarBoleto();
+  const consultar = useCoraConsultarBoleto();
 
   const temBoleto = !!fatura.coraInvoiceId;
   const bolotoCancelado = fatura.coraStatus === "CANCELLED";
@@ -78,6 +80,17 @@ function CoraBoletoSection({ fatura }: { fatura: Fatura }) {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao cancelar boleto";
       toast({ title: "Erro ao cancelar boleto Cora", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleConsultar() {
+    try {
+      const res = await consultar.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Status consultado", description: `Status Cora: ${res.status}` });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao consultar boleto";
+      toast({ title: "Erro ao consultar boleto", description: msg, variant: "destructive" });
     }
   }
 
@@ -153,6 +166,19 @@ function CoraBoletoSection({ fatura }: { fatura: Fatura }) {
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {emitir.isPending ? "Emitindo..." : "Reemitir"}
+            </Button>
+          )}
+          {temBoleto && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+              onClick={handleConsultar}
+              disabled={consultar.isPending}
+              title="Consultar status atual do boleto na Cora"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", consultar.isPending && "animate-spin")} />
+              {consultar.isPending ? "Consultando..." : "Consultar status"}
             </Button>
           )}
         </div>
