@@ -28,6 +28,8 @@ tags:
     description: Backup operations
   - name: auth
     description: Authentication operations
+  - name: pedidook
+    description: PedidoOk integration operations
 
 paths:
   /auth/status:
@@ -1139,6 +1141,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/PixExtracao"
 
+  /pedidook/status:
+    get:
+      operationId: getPedidookStatus
+      tags: [pedidook]
+      summary: Status da integração PedidoOk
+      responses:
+        "200":
+          description: Status da integração
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidookStatus"
+
+  /pedidook/sync:
+    post:
+      operationId: sincronizarPedidook
+      tags: [pedidook]
+      summary: Dispara sincronização manual com PedidoOk
+      responses:
+        "200":
+          description: Resultado da sincronização
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidookSyncResult"
+        "400":
+          description: Integração não configurada
+        "503":
+          description: Erro na API do PedidoOk
+
 components:
   schemas:
     MarcarPagoLoteInput:
@@ -2186,3 +2218,35 @@ components:
           type: ["integer", "null"]
         faturaId:
           type: ["integer", "null"]
+
+    PedidookStatus:
+      type: object
+      required: [configurado]
+      properties:
+        configurado:
+          type: boolean
+        ultimaSincronizacao:
+          type: ["string", "null"]
+        totalClientesSincronizados:
+          type: integer
+        totalFaturasSincronizadas:
+          type: integer
+
+    PedidookSyncResult:
+      type: object
+      required: [clientesImportados, clientesAtualizados, faturasImportadas, faturasAtualizadas, erros]
+      properties:
+        clientesImportados:
+          type: integer
+        clientesAtualizados:
+          type: integer
+        faturasImportadas:
+          type: integer
+        faturasAtualizadas:
+          type: integer
+        erros:
+          type: array
+          items:
+            type: string
+        duracaoMs:
+          type: integer

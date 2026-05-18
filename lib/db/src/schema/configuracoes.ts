@@ -32,6 +32,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   critFormalMinimo: integer("crit_formal_minimo").notNull().default(15),
   coraAutoEmitir: boolean("cora_auto_emitir").notNull().default(false),
   coraAmbiente: text("cora_ambiente").notNull().default("producao"),
+  pedidookUltimaSincronizacao: timestamp("pedidook_ultima_sincronizacao", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

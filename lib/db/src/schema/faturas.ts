@@ -40,6 +40,8 @@ export const faturasTable = pgTable("faturas", {
   numeroRemessa: text("numero_remessa"),
   dataRemessaCnab: text("data_remessa_cnab"),
   descontoPagoAte: date("desconto_pago_ate"),
+  pedidookPedidoId: text("pedidook_pedido_id"),
+  pedidookPedidoNumero: text("pedidook_pedido_numero"),
   coraInvoiceId: text("cora_invoice_id"),
   coraBoletoUrl: text("cora_boleto_url"),
   coraBarcode: text("cora_barcode"),

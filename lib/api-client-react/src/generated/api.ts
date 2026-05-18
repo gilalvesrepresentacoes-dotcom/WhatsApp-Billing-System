@@ -59,6 +59,8 @@ import type {
   ListFaturasParams,
   MarcarPagoLote200,
   MarcarPagoLoteInput,
+  PedidookStatus,
+  PedidookSyncResult,
   PixExtracao,
   PixExtracaoInput,
   PixVincularInput,
@@ -4910,4 +4912,160 @@ export const useVincularPixExtracao = <
   TContext
 > => {
   return useMutation(getVincularPixExtracaoMutationOptions(options));
+};
+
+/**
+ * @summary Status da integração PedidoOk
+ */
+export const getGetPedidookStatusUrl = () => {
+  return `/api/pedidook/status`;
+};
+
+export const getPedidookStatus = async (
+  options?: RequestInit,
+): Promise<PedidookStatus> => {
+  return customFetch<PedidookStatus>(getGetPedidookStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPedidookStatusQueryKey = () => {
+  return [`/api/pedidook/status`] as const;
+};
+
+export const getGetPedidookStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPedidookStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPedidookStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPedidookStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPedidookStatus>>
+  > = ({ signal }) => getPedidookStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPedidookStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPedidookStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPedidookStatus>>
+>;
+export type GetPedidookStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Status da integração PedidoOk
+ */
+
+export function useGetPedidookStatus<
+  TData = Awaited<ReturnType<typeof getPedidookStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPedidookStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPedidookStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Dispara sincronização manual com PedidoOk
+ */
+export const getSincronizarPedidookUrl = () => {
+  return `/api/pedidook/sync`;
+};
+
+export const sincronizarPedidook = async (
+  options?: RequestInit,
+): Promise<PedidookSyncResult> => {
+  return customFetch<PedidookSyncResult>(getSincronizarPedidookUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSincronizarPedidookMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarPedidook>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sincronizarPedidook>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["sincronizarPedidook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sincronizarPedidook>>,
+    void
+  > = () => {
+    return sincronizarPedidook(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SincronizarPedidookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sincronizarPedidook>>
+>;
+
+export type SincronizarPedidookMutationError = ErrorType<void>;
+
+/**
+ * @summary Dispara sincronização manual com PedidoOk
+ */
+export const useSincronizarPedidook = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sincronizarPedidook>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sincronizarPedidook>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSincronizarPedidookMutationOptions(options));
 };

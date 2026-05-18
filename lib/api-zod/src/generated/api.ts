@@ -1403,3 +1403,25 @@ export const VincularPixExtracaoResponse = zod.object({
   sugestaoClienteNome: zod.string().nullish(),
   createdAt: zod.string(),
 });
+
+/**
+ * @summary Status da integração PedidoOk
+ */
+export const GetPedidookStatusResponse = zod.object({
+  configurado: zod.boolean(),
+  ultimaSincronizacao: zod.string().nullish(),
+  totalClientesSincronizados: zod.number().optional(),
+  totalFaturasSincronizadas: zod.number().optional(),
+});
+
+/**
+ * @summary Dispara sincronização manual com PedidoOk
+ */
+export const SincronizarPedidookResponse = zod.object({
+  clientesImportados: zod.number(),
+  clientesAtualizados: zod.number(),
+  faturasImportadas: zod.number(),
+  faturasAtualizadas: zod.number(),
+  erros: zod.array(zod.string()),
+  duracaoMs: zod.number().optional(),
+});

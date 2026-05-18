@@ -12,10 +12,12 @@ import authRouter from "./auth";
 import usuariosRouter from "./usuarios";
 import pixRouter from "./pix";
 import coraRouter from "./cora";
+import pedidookRouter from "./pedidook";
 
 const router: IRouter = Router();
 
 router.use(coraRouter);
+router.use(pedidookRouter);
 router.use(pixRouter);
 router.use(authRouter);
 router.use(usuariosRouter);

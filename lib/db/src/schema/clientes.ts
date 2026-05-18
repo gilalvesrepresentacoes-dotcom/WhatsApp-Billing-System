@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 export const clientesTable = pgTable("clientes", {
   id: serial("id").primaryKey(),
   codigoExterno: text("codigo_externo"),
+  pedidookClienteId: text("pedidook_cliente_id"),
   nome: text("nome").notNull(),
   cnpj: text("cnpj"),
   telefone: text("telefone").notNull(),

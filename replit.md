@@ -93,13 +93,21 @@ O host `api.cora.com.br` (sem `matls-clients.`) rejeita tokens obtidos via mTLS 
 
 Sistema de gestão de pedidos integrado ao CobraWhats.
 
-Secret required:
-- `PEDIDOOK_API_TOKEN` — Token de API do pedidoOk (UUID)
+Secrets required:
+- `PEDIDOOK_API_TOKEN` — `token_pedidook` da conta PedidoOk (obtido em Integrações → selecione o parceiro → Configurar integração)
+- `PEDIDOOK_TOKEN_PARCEIRO` — `token_parceiro` recebido por e-mail ao se registrar como parceiro em pedidook.com.br/api
 
-Escopo da integração (a definir com o usuário):
-- Importação de clientes do pedidoOk → CobraWhats
-- Importação de pedidos/cobranças do pedidoOk → faturas CobraWhats
-- Modalidade: manual (botão), periódica ou tempo real
+**Atenção**: Os dois tokens devem ser passados como HTTP headers (`token_pedidook` e `token_parceiro`). O `token_parceiro` é exclusivo para parceiros/desenvolvedores registrados. A integração precisa estar habilitada no painel PedidoOk (Integrações → selecionar parceiro → habilitar).
+
+Endpoints:
+- `GET /api/pedidook/status` — verifica configuração e retorna contadores de registros sincronizados
+- `POST /api/pedidook/sync` — dispara sincronização manual (importa clientes + pedidos com deduplicação)
+
+Funcionalidades:
+- Importação de clientes do PedidoOk → clientes CobraWhats (dedup por `pedidook_cliente_id`)
+- Importação de pedidos do PedidoOk → faturas CobraWhats (dedup por `pedidook_pedido_id`)
+- Botão "Sincronizar Agora" na página Configurações → card "Integração PedidoOk"
+- Mapeamento de status: pago/faturado/entregue → pago | cancelado/vencido → atrasado | resto → pendente
 
 ## Pointers
 

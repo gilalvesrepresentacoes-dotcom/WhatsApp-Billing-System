@@ -14,6 +14,9 @@ import {
   useCoraRegistrarWebhook,
   useGetCoraWebhooks,
   getGetCoraWebhooksQueryKey,
+  useGetPedidookStatus,
+  useSincronizarPedidook,
+  getGetPedidookStatusQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2 } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -988,6 +991,7 @@ export default function Configuracoes() {
       </Form>
 
       <CoraCard />
+      <PedidookCard />
       <SecurityCardLink />
       <ZonaDePerigo />
 
@@ -1260,6 +1264,108 @@ function CoraCard() {
         >
           <Save className="h-4 w-4" />
           {updateConfig.isPending ? "Salvando..." : "Salvar Configurações Cora"}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function PedidookCard() {
+  const { data: status, isLoading } = useGetPedidookStatus();
+  const sincronizar = useSincronizarPedidook();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const handleSync = () => {
+    sincronizar.mutate(undefined, {
+      onSuccess: (data) => {
+        queryClient.invalidateQueries({ queryKey: getGetPedidookStatusQueryKey() });
+        const msgs = [
+          data.clientesImportados > 0 ? `${data.clientesImportados} clientes novos` : null,
+          data.clientesAtualizados > 0 ? `${data.clientesAtualizados} clientes atualizados` : null,
+          data.faturasImportadas > 0 ? `${data.faturasImportadas} faturas novas` : null,
+          data.faturasAtualizadas > 0 ? `${data.faturasAtualizadas} faturas atualizadas` : null,
+        ].filter(Boolean).join(", ");
+        toast({
+          title: "Sincronização concluída",
+          description: msgs || "Nenhuma alteração encontrada.",
+        });
+        if (data.erros.length > 0) {
+          toast({ title: `${data.erros.length} erro(s) durante a sincronização`, description: data.erros[0], variant: "destructive" });
+        }
+      },
+      onError: (e: Error) => {
+        toast({ title: "Falha na sincronização", description: e.message, variant: "destructive" });
+      },
+    });
+  };
+
+  const configurado = status?.configurado ?? false;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <ShoppingCart className="h-5 w-5 text-primary" />
+          <CardTitle>Integração PedidoOk</CardTitle>
+        </div>
+        <CardDescription>
+          Importe clientes e pedidos do PedidoOk diretamente para o CobraWhats, com deduplicação automática.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center gap-3">
+          {isLoading ? (
+            <Badge variant="secondary">Verificando...</Badge>
+          ) : configurado ? (
+            <Badge className="gap-1 bg-emerald-100 text-emerald-800 border-emerald-200">
+              <CheckCircle2 className="h-3 w-3" /> Configurado
+            </Badge>
+          ) : (
+            <Badge variant="destructive" className="gap-1">
+              <X className="h-3 w-3" /> Não configurado
+            </Badge>
+          )}
+        </div>
+
+        {configurado && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-muted/50 rounded-lg p-3 text-center">
+              <p className="text-2xl font-bold">{status?.totalClientesSincronizados ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Clientes sincronizados</p>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-3 text-center">
+              <p className="text-2xl font-bold">{status?.totalFaturasSincronizadas ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Faturas sincronizadas</p>
+            </div>
+          </div>
+        )}
+
+        {configurado && status?.ultimaSincronizacao && (
+          <p className="text-xs text-muted-foreground">
+            Última sincronização: {new Date(status.ultimaSincronizacao).toLocaleString("pt-BR")}
+          </p>
+        )}
+
+        {!configurado && (
+          <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-1">
+            <p className="font-medium text-foreground">Como configurar:</p>
+            <ol className="list-decimal list-inside space-y-1 text-xs">
+              <li>Acesse o painel do PedidoOk → <strong>Integrações</strong> → selecione o parceiro → habilite a integração</li>
+              <li>Configure <code className="bg-background px-1 rounded">PEDIDOOK_API_TOKEN</code> com o <em>token_pedidook</em> obtido na integração</li>
+              <li>Configure <code className="bg-background px-1 rounded">PEDIDOOK_TOKEN_PARCEIRO</code> com o <em>token_parceiro</em> recebido por e-mail</li>
+            </ol>
+          </div>
+        )}
+      </CardContent>
+      <CardFooter className="border-t bg-muted/50 px-6 py-4">
+        <Button
+          onClick={handleSync}
+          disabled={!configurado || sincronizar.isPending}
+          className="ml-auto gap-2"
+        >
+          <RefreshCw className={cn("h-4 w-4", sincronizar.isPending && "animate-spin")} />
+          {sincronizar.isPending ? "Sincronizando..." : "Sincronizar Agora"}
         </Button>
       </CardFooter>
     </Card>

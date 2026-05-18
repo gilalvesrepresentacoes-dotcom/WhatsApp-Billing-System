@@ -799,6 +799,23 @@ export interface PixVincularInput {
   faturaId?: number | null;
 }
 
+export interface PedidookStatus {
+  configurado: boolean;
+  /** @nullable */
+  ultimaSincronizacao?: string | null;
+  totalClientesSincronizados?: number;
+  totalFaturasSincronizadas?: number;
+}
+
+export interface PedidookSyncResult {
+  clientesImportados: number;
+  clientesAtualizados: number;
+  faturasImportadas: number;
+  faturasAtualizadas: number;
+  erros: string[];
+  duracaoMs?: number;
+}
+
 export type ListClientesParams = {
   search?: string;
 };

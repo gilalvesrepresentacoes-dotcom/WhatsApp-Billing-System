@@ -66,6 +66,8 @@ export * from "./listFaturasParams";
 export * from "./listFaturasStatus";
 export * from "./marcarPagoLote200";
 export * from "./marcarPagoLoteInput";
+export * from "./pedidookStatus";
+export * from "./pedidookSyncResult";
 export * from "./pixExtracao";
 export * from "./pixExtracaoInput";
 export * from "./pixVincularInput";
