@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/browser";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useImportarExcel,
@@ -38,8 +38,6 @@ interface UploadAreaProps {
 function UploadArea({
   file, dragActive, isPending, onDrag, onDrop, onChange, onRemove, onUpload, inputId,
 }: UploadAreaProps) {
-  const isXls = file?.name.toLowerCase().endsWith(".xls") && !file?.name.toLowerCase().endsWith(".xlsx");
-
   return (
     <div
       className={cn(
@@ -57,7 +55,7 @@ function UploadArea({
         id={inputId}
         type="file"
         className="hidden"
-        accept=".xlsx, .xls, .csv"
+        accept=".xlsx,.csv"
         onChange={onChange}
       />
 
@@ -69,12 +67,6 @@ function UploadArea({
           <div className="text-center">
             <p className="font-medium text-lg">{file.name}</p>
             <p className="text-sm text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-            {isXls && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 dark:bg-amber-900/30 dark:text-amber-400">
-                <RefreshCw className="h-3 w-3" />
-                Será convertido para .xlsx
-              </div>
-            )}
           </div>
           <div className="flex gap-3 mt-4">
             <Button variant="outline" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
@@ -96,7 +88,7 @@ function UploadArea({
           </div>
           <p className="text-lg font-medium mb-1">Clique ou arraste um arquivo</p>
           <p className="text-sm text-muted-foreground max-w-sm">
-            Suporta <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong> com até 5MB. Arquivos .xls são convertidos automaticamente.
+            Suporta <strong>.xlsx</strong> e <strong>.csv</strong> com até 5MB.
           </p>
           <Button variant="outline" className="mt-6 pointer-events-none">
             Selecionar Arquivo
@@ -114,27 +106,22 @@ function prepareFile(
   onReady: (dados: string, nomeArquivo: string) => void,
   onError: () => void,
 ) {
+  if (/\.xls$/i.test(file.name) && !/\.xlsx$/i.test(file.name)) {
+    onError();
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     const arrayBuffer = e.target?.result as ArrayBuffer;
     if (!arrayBuffer) { onError(); return; }
-
-    const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array", cellDates: true });
-
-    for (const sheetName of workbook.SheetNames) {
-      const sheet = workbook.Sheets[sheetName];
-      for (const addr of Object.keys(sheet)) {
-        if (addr.startsWith("!")) continue;
-        const cell = sheet[addr] as XLSX.CellObject;
-        if (cell.t === "d" || (cell.t === "n" && cell.z && XLSX.SSF.is_date(String(cell.z)))) {
-          cell.z = "dd/mm/yyyy";
-        }
-      }
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = "";
+    const chunkSize = 8192;
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      binary += String.fromCharCode(...uint8Array.subarray(i, i + chunkSize));
     }
-
-    const xlsxBase64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" }) as string;
-    const nomeArquivo = file.name.replace(/\.xls$/i, ".xlsx");
-    onReady(xlsxBase64, nomeArquivo);
+    const base64 = btoa(binary);
+    onReady(base64, file.name);
   };
   reader.readAsArrayBuffer(file);
 }
@@ -161,8 +148,8 @@ function TabReceber() {
     setDragActive(false);
     if (e.dataTransfer.files?.[0]) {
       const f = e.dataTransfer.files[0];
-      if (/\.(xlsx|xls|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
-      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx, .xls ou .csv.", variant: "destructive" });
+      if (/\.(xlsx|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
+      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx ou .csv.", variant: "destructive" });
     }
   }, [toast]);
 
@@ -170,11 +157,8 @@ function TabReceber() {
     if (e.target.files?.[0]) { setFile(e.target.files[0]); setResult(null); }
   };
 
-  const isXls = file?.name.toLowerCase().endsWith(".xls") && !file?.name.toLowerCase().endsWith(".xlsx");
-
   const handleUpload = () => {
     if (!file) return;
-    if (isXls) toast({ title: "Arquivo convertido", description: "O formato .xls foi convertido para .xlsx automaticamente." });
 
     prepareFile(
       file,
@@ -198,7 +182,7 @@ function TabReceber() {
     );
   };
 
-  const handleDownloadModelo = () => {
+  const handleDownloadModelo = async () => {
     const sample = [{
       "Código cliente": "CLI-001", "Nome cliente": "Mercado Central Ltda",
       "CNPJ cliente": "12.345.678/0001-99", "Telefone": "11999990001",
@@ -214,11 +198,12 @@ function TabReceber() {
       "Número da NF-e": "NFe-00001", "Vendedor": "Ana Costa",
       "Representada": "Distribuidora XYZ", "Observação": "Texto livre opcional", "Carteira CNAB": "109",
     }];
-    const ws = XLSX.utils.json_to_sheet(sample);
-    ws["!cols"] = Object.keys(sample[0]).map((k) => ({ wch: Math.max(k.length + 2, 14) }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Modelo");
-    XLSX.writeFile(wb, "modelo_importacao.xlsx");
+    const schema = Object.keys(sample[0]).map((k) => ({
+      header: k,
+      cell: (row: typeof sample[0]) => row[k as keyof typeof sample[0]] != null ? String(row[k as keyof typeof sample[0]]) : "",
+      width: Math.max(k.length + 2, 14),
+    }));
+    await writeXlsxFile(sample, { columns: schema }).toFile("modelo_importacao.xlsx");
     toast({ title: "Modelo baixado", description: "Abra o arquivo e preencha com seus dados." });
   };
 
@@ -229,7 +214,7 @@ function TabReceber() {
           <div>
             <CardTitle>Upload de Planilha</CardTitle>
             <CardDescription>
-              Aceita <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong>. Cria ou atualiza clientes e faturas.
+              Aceita <strong>.xlsx</strong> e <strong>.csv</strong>. Cria ou atualiza clientes e faturas.
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={handleDownloadModelo} className="shrink-0 mt-0.5">
@@ -404,8 +389,8 @@ function TabLiquidadas() {
     setDragActive(false);
     if (e.dataTransfer.files?.[0]) {
       const f = e.dataTransfer.files[0];
-      if (/\.(xlsx|xls|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
-      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx, .xls ou .csv.", variant: "destructive" });
+      if (/\.(xlsx|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
+      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx ou .csv.", variant: "destructive" });
     }
   }, [toast]);
 
@@ -413,11 +398,8 @@ function TabLiquidadas() {
     if (e.target.files?.[0]) { setFile(e.target.files[0]); setResult(null); }
   };
 
-  const isXls = file?.name.toLowerCase().endsWith(".xls") && !file?.name.toLowerCase().endsWith(".xlsx");
-
   const handleUpload = () => {
     if (!file) return;
-    if (isXls) toast({ title: "Arquivo convertido", description: "O formato .xls foi convertido para .xlsx automaticamente." });
 
     prepareFile(
       file,
@@ -443,7 +425,7 @@ function TabLiquidadas() {
     );
   };
 
-  const handleDownloadModelo = () => {
+  const handleDownloadModelo = async () => {
     const sample = [{
       "Código cliente": "CLI-001",
       "Nome cliente": "Mercado Central Ltda",
@@ -469,11 +451,12 @@ function TabLiquidadas() {
       "Número do pedido": "PED-2025-001",
       "Emissão do pedido": "",
     }];
-    const ws = XLSX.utils.json_to_sheet(sample);
-    ws["!cols"] = Object.keys(sample[0]).map((k) => ({ wch: Math.max(k.length + 2, 14) }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Modelo");
-    XLSX.writeFile(wb, "modelo_liquidadas.xlsx");
+    const schema = Object.keys(sample[0]).map((k) => ({
+      header: k,
+      cell: (row: typeof sample[0]) => row[k as keyof typeof sample[0]] != null ? String(row[k as keyof typeof sample[0]]) : "",
+      width: Math.max(k.length + 2, 14),
+    }));
+    await writeXlsxFile(sample, { columns: schema }).toFile("modelo_liquidadas.xlsx");
     toast({ title: "Modelo baixado", description: "Preencha com as informações de pagamento." });
   };
 
@@ -502,7 +485,7 @@ function TabLiquidadas() {
           <div>
             <CardTitle>Upload de Planilha de Pagamentos</CardTitle>
             <CardDescription>
-              Aceita <strong>.xlsx</strong>, <strong>.xls</strong> e <strong>.csv</strong>. Localiza e baixa as faturas existentes.
+              Aceita <strong>.xlsx</strong> e <strong>.csv</strong>. Localiza e baixa as faturas existentes.
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={handleDownloadModelo} className="shrink-0 mt-0.5">

@@ -1,5 +1,6 @@
 import { Router } from "express";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { Readable } from "stream";
 import { db, clientesTable, faturasTable, importacoesTable } from "@workspace/db";
 import { ImportarExcelBody } from "@workspace/api-zod";
 import { desc, eq, sql } from "drizzle-orm";
@@ -107,6 +108,73 @@ function str(val: unknown): string | null {
   return s === "" || s === "null" || s === "undefined" ? null : s;
 }
 
+function extractCellValue(cell: ExcelJS.Cell): unknown {
+  const v = cell.value;
+  if (v == null) return null;
+  if (v instanceof Date) return v;
+  if (typeof v === "object") {
+    if ("formula" in v || "sharedFormula" in v) {
+      const fv = v as ExcelJS.CellFormulaValue;
+      const result = fv.result;
+      return result instanceof Date ? result : (result ?? null);
+    }
+    if ("richText" in v) {
+      return (v as ExcelJS.CellRichTextValue).richText.map((r: ExcelJS.RichText) => r.text).join("");
+    }
+    if ("text" in v) {
+      return (v as ExcelJS.CellHyperlinkValue).text;
+    }
+    return null;
+  }
+  return v;
+}
+
+async function workbookToRows(buffer: Buffer<ArrayBufferLike>, filename?: string | null): Promise<Record<string, unknown>[]> {
+  const workbook = new ExcelJS.Workbook();
+  const ext = filename?.toLowerCase().split(".").pop();
+
+  if (ext === "csv") {
+    const csvText = buffer.toString("utf8");
+    // exceljs csv.read accepts a ReadableStream; Readable.from([string]) satisfies that contract
+    const stream = Readable.from([csvText]);
+    type CsvReadFn = (stream: Readable) => Promise<ExcelJS.Worksheet>;
+    await (workbook.csv.read as CsvReadFn)(stream);
+  } else {
+    // exceljs xlsx.load types predate the Buffer<ArrayBufferLike> generic in @types/node;
+    // the runtime signature accepts any Buffer-compatible value — cast is safe
+    type XlsxLoadParam = Parameters<typeof workbook.xlsx.load>[0];
+    await workbook.xlsx.load(buffer as unknown as XlsxLoadParam);
+  }
+
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return [];
+
+  const rows: Record<string, unknown>[] = [];
+  const headers: string[] = [];
+  let maxCol = 0;
+
+  worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber === 1) {
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        const val = extractCellValue(cell);
+        headers[colNumber - 1] = val != null ? String(val) : `Col${colNumber}`;
+        if (colNumber > maxCol) maxCol = colNumber;
+      });
+    } else {
+      const obj: Record<string, unknown> = {};
+      const colCount = Math.max(headers.length, maxCol);
+      for (let i = 0; i < colCount; i++) {
+        const header = headers[i] ?? `Col${i + 1}`;
+        const cell = row.getCell(i + 1);
+        obj[header] = extractCellValue(cell) ?? null;
+      }
+      rows.push(obj);
+    }
+  });
+
+  return rows;
+}
+
 router.post("/excel/importar", async (req, res): Promise<void> => {
   const parsed = ImportarExcelBody.safeParse(req.body);
   if (!parsed.success) {
@@ -121,10 +189,7 @@ router.post("/excel/importar", async (req, res): Promise<void> => {
 
   try {
     const buffer = Buffer.from(dados, "base64");
-    const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
-    const sheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[sheetName];
-    const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: null });
+    const rows = await workbookToRows(buffer, nomeArquivo);
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -315,10 +380,7 @@ router.post("/excel/importar-liquidadas", async (req, res): Promise<void> => {
 
   try {
     const buffer = Buffer.from(dados, "base64");
-    const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
-    const sheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[sheetName];
-    const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: null });
+    const rows = await workbookToRows(buffer, nomeArquivo);
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];

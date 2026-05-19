@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/browser";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListClientes, 
@@ -784,24 +784,22 @@ function prepareFile(
   onReady: (dados: string, nomeArquivo: string) => void,
   onError: () => void,
 ) {
+  if (/\.xls$/i.test(file.name) && !/\.xlsx$/i.test(file.name)) {
+    onError();
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     const arrayBuffer = e.target?.result as ArrayBuffer;
     if (!arrayBuffer) { onError(); return; }
-    const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: "array", cellDates: true });
-    for (const sheetName of workbook.SheetNames) {
-      const sheet = workbook.Sheets[sheetName];
-      for (const addr of Object.keys(sheet)) {
-        if (addr.startsWith("!")) continue;
-        const cell = sheet[addr] as XLSX.CellObject;
-        if (cell.t === "d" || (cell.t === "n" && cell.z && XLSX.SSF.is_date(String(cell.z)))) {
-          cell.z = "dd/mm/yyyy";
-        }
-      }
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = "";
+    const chunkSize = 8192;
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      binary += String.fromCharCode(...uint8Array.subarray(i, i + chunkSize));
     }
-    const xlsxBase64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" }) as string;
-    const nomeArquivo = file.name.replace(/\.xls$/i, ".xlsx");
-    onReady(xlsxBase64, nomeArquivo);
+    const base64 = btoa(binary);
+    onReady(base64, file.name);
   };
   reader.readAsArrayBuffer(file);
 }
@@ -834,8 +832,8 @@ function ImportarClientesDialog({
     setDragActive(false);
     const f = e.dataTransfer.files?.[0];
     if (f) {
-      if (/\.(xlsx|xls|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
-      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx, .xls ou .csv.", variant: "destructive" });
+      if (/\.(xlsx|csv)$/i.test(f.name)) { setFile(f); setResult(null); }
+      else toast({ title: "Arquivo inválido", description: "Selecione .xlsx ou .csv.", variant: "destructive" });
     }
   }, [toast]);
 
@@ -868,7 +866,7 @@ function ImportarClientesDialog({
     );
   };
 
-  const handleDownloadModelo = () => {
+  const handleDownloadModelo = async () => {
     const sample = [{
       "Código cliente": "CLI-001", "Nome cliente": "Mercado Central Ltda",
       "CNPJ cliente": "12.345.678/0001-99", "Telefone": "11999990001",
@@ -884,11 +882,12 @@ function ImportarClientesDialog({
       "Número da NF-e": "NFe-00001", "Vendedor": "Ana Costa",
       "Representada": "Distribuidora XYZ", "Observação": "Texto livre opcional", "Carteira CNAB": "109",
     }];
-    const ws = XLSX.utils.json_to_sheet(sample);
-    ws["!cols"] = Object.keys(sample[0]).map((k) => ({ wch: Math.max(k.length + 2, 14) }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Modelo");
-    XLSX.writeFile(wb, "modelo_importacao.xlsx");
+    const schema = Object.keys(sample[0]).map((k) => ({
+      header: k,
+      cell: (row: typeof sample[0]) => row[k as keyof typeof sample[0]] != null ? String(row[k as keyof typeof sample[0]]) : "",
+      width: Math.max(k.length + 2, 14),
+    }));
+    await writeXlsxFile(sample, { columns: schema }).toFile("modelo_importacao.xlsx");
     toast({ title: "Modelo baixado", description: "Abra o arquivo e preencha com seus dados." });
   };
 

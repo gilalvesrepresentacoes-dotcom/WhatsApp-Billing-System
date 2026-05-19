@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { useSearch, useLocation } from "wouter";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/browser";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListFaturas, 
@@ -653,7 +653,7 @@ export default function Faturas() {
     return { count: list.length, total, pendente, atrasado, pago };
   }, [filteredFaturas]);
 
-  function handleExportExcel() {
+  async function handleExportExcel() {
     if (!displayFaturas || displayFaturas.length === 0) return;
     const rows = displayFaturas.map((f) => ({
       Emissão: f.emissao ?? "",
@@ -670,18 +670,14 @@ export default function Faturas() {
       "Nosso Número": f.nossoNumero ?? "",
       Representada: f.representada ?? "",
     }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const colWidths = [
-      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 12 },
-      { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 10 },
-      { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 20 }, { wch: 20 },
-    ];
-    ws["!cols"] = colWidths;
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Faturas");
     const now = new Date();
     const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-    XLSX.writeFile(wb, `faturas_${stamp}.xlsx`);
+    const headers = Object.keys(rows[0]) as (keyof (typeof rows)[0])[];
+    const schema = headers.map((key) => ({
+      header: key as string,
+      cell: (row: (typeof rows)[0]) => row[key] != null ? String(row[key]) : "",
+    }));
+    await writeXlsxFile(rows, { columns: schema }).toFile(`faturas_${stamp}.xlsx`);
     toast({ title: "Exportado com sucesso", description: `${displayFaturas.length} fatura(s) exportada(s).` });
   }
 
