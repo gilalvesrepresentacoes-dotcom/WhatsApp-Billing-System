@@ -464,12 +464,16 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
       novo_status: string;
       nosso_numero: string | null;
       valor_manual: string | null;
+      pago_r_manual: string | null;
+      nosso_numero_manual: string | null;
     }>(sql`
       SELECT
         f_manual.id                                                        AS manual_id,
         f_pk.status                                                        AS novo_status,
         f_pk.nosso_numero                                                  AS nosso_numero,
-        f_manual.valor                                                     AS valor_manual
+        f_manual.valor                                                     AS valor_manual,
+        f_manual.pago_r                                                    AS pago_r_manual,
+        f_manual.nosso_numero                                              AS nosso_numero_manual
       FROM faturas f_manual
       JOIN faturas f_pk
            ON f_pk.numero_pedido        = f_manual.numero_pedido
@@ -480,7 +484,8 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
       WHERE f_manual.pedidook_pedido_id IS NULL
         AND f_pk.numero_pedido          IS NOT NULL
         AND (
-          f_manual.status            != f_pk.status
+          f_manual.status != f_pk.status
+          OR (f_pk.status = 'pago' AND (f_manual.pago_r IS NULL OR f_manual.pago_r::numeric = 0))
           OR (f_pk.nosso_numero IS NOT NULL AND f_manual.nosso_numero IS NULL)
         )
     `);
@@ -494,6 +499,9 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
     let atualizadas = 0;
     for (const row of rows) {
       const virouPago = row.novo_status === "pago";
+      const pagoRVazio = !row.pago_r_manual || Number(row.pago_r_manual) === 0;
+      const nossoNumeroVazio = !row.nosso_numero_manual;
+
       await db
         .update(faturasTable)
         .set({
@@ -501,16 +509,21 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
           dataPagamento: virouPago
             ? sql`COALESCE(data_pagamento, NOW())`
             : sql`data_pagamento`,
-          pagoR: virouPago
-            ? sql`COALESCE(pago_r, ${row.valor_manual})`
+          // Preenche pago_r com o valor da fatura quando status é pago e campo está vazio/zero
+          pagoR: virouPago && pagoRVazio && row.valor_manual
+            ? row.valor_manual
             : sql`pago_r`,
-          nossoNumero: row.nosso_numero
-            ? sql`COALESCE(nosso_numero, ${row.nosso_numero})`
+          // Copia nosso_numero da fatura PedidoOk somente se a manual ainda não tem
+          nossoNumero: row.nosso_numero && nossoNumeroVazio
+            ? row.nosso_numero
             : sql`nosso_numero`,
           updatedAt: sql`NOW()`,
         })
         .where(eq(faturasTable.id, row.manual_id));
-      logger.info({ manual_id: row.manual_id, novo_status: row.novo_status, nosso_numero: row.nosso_numero }, "fatura manual propagada");
+      logger.info(
+        { manual_id: row.manual_id, novo_status: row.novo_status, pagoR: row.valor_manual, nossoNumero: row.nosso_numero },
+        "fatura manual propagada",
+      );
       atualizadas++;
     }
 
