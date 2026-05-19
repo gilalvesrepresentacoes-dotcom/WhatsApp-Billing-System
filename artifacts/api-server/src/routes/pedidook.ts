@@ -132,7 +132,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
   const BATCH = 50;
   const pedidookIdParaClienteId = new Map<number, number>();
 
-  // ── Passo 0: Vincular clientes existentes sem pedidook_cliente_id ─────────
+  // ── Passo 0a: Corrigir sequence de clientes (pode ficar atrás do max id) ───
+  await db.execute(sql`SELECT setval('clientes_id_seq', COALESCE((SELECT MAX(id) FROM clientes), 1))`).catch(() => {});
+
+  // ── Passo 0b: Vincular clientes existentes sem pedidook_cliente_id ─────────
   // Clientes criados manualmente antes da integração (ex: Iolanda) são identificados
   // por telefone, CNPJ ou documento e recebem o pedidook_cliente_id correspondente.
   // Assim o upsert seguinte atualiza o registro existente em vez de criar um duplicado.
@@ -282,6 +285,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
     });
   }
 
+  // Corrigir sequence de faturas antes de inserir (pode estar atrás do max id
+  // quando registros foram inseridos com IDs explícitos via seed/migração)
+  await db.execute(sql`SELECT setval('faturas_id_seq', COALESCE((SELECT MAX(id) FROM faturas), 1))`).catch(() => {});
+
   for (let i = 0; i < faturaRows.length; i += BATCH) {
     const lote = faturaRows.slice(i, i + BATCH);
     try {
@@ -321,7 +328,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
             nossoNumero: sql`excluded.nosso_numero`,
             // Registra data de pagamento automaticamente na baixa via PedidoOk
-            dataPagamento: sql`CASE WHEN excluded.status = 'pago' AND ${faturasTable.status} != 'pago' THEN NOW() ELSE ${faturasTable.dataPagamento} END`,
+            dataPagamento: sql`CASE WHEN excluded.status = 'pago' AND faturas.status != 'pago' THEN NOW() ELSE faturas.data_pagamento END`,
             updatedAt: sql`now()`,
           },
         });
