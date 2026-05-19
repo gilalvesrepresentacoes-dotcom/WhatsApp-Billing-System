@@ -5,6 +5,7 @@ import { join } from "path";
 import { db, pixExtracoesTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { eq, desc, ilike } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { requireAuth } from "../middleware";
 
 const router = Router();
 
@@ -26,6 +27,15 @@ interface PixVincularBody {
 
 function gerarShortCode(): string {
   return randomBytes(4).toString("hex");
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
 }
 
 function getLogo(): string {
@@ -71,18 +81,24 @@ function gerarPixHtml(
   row: typeof pixExtracoesTable.$inferSelect,
   config: { nomeEmpresa: string; numeroWhatsapp: string | null } | null
 ): string {
-  const nomeEmpresa = config?.nomeEmpresa ?? "Sabbath Profissional Moc";
+  const nomeEmpresaRaw = config?.nomeEmpresa ?? "Sabbath Profissional Moc";
+  const nomeEmpresa = escapeHtml(nomeEmpresaRaw);
   const wppNum = (config?.numeroWhatsapp ?? "5538999338918").replace(/\D/g, "");
-  const wppFmt = fmtTelefone(wppNum);
+  const wppFmt = escapeHtml(fmtTelefone(wppNum));
   const logoTag = LOGO_DATA_URL
     ? `<img src="${LOGO_DATA_URL}" alt="Logo" class="logo" />`
-    : `<div class="logo-placeholder">${nomeEmpresa.charAt(0)}</div>`;
+    : `<div class="logo-placeholder">${escapeHtml(nomeEmpresaRaw.charAt(0))}</div>`;
 
-  const valorFmt = fmtMoeda(row.valor);
-  const dataFmt = fmtData(row.vencimento);
-  const parcelaFmt = row.parcela != null
-    ? `${row.parcela}${row.parcelaTotal ? `/${row.parcelaTotal}` : ""}`
-    : "";
+  const clienteNome = escapeHtml(row.clienteNome ?? "");
+  const referente = escapeHtml(row.referente ?? "");
+  const pixCode = escapeHtml(row.pixCode);
+  const valorFmt = escapeHtml(fmtMoeda(row.valor));
+  const dataFmt = escapeHtml(fmtData(row.vencimento));
+  const parcelaFmt = escapeHtml(
+    row.parcela != null
+      ? `${row.parcela}${row.parcelaTotal ? `/${row.parcelaTotal}` : ""}`
+      : ""
+  );
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -191,15 +207,15 @@ function gerarPixHtml(
     <p class="subtitle">Copie o código e pague no app do seu banco</p>
 
     <div class="card">
-      ${row.clienteNome ? `<div class="card-header">
+      ${clienteNome ? `<div class="card-header">
         <p class="card-header-label">Pagador</p>
-        <p class="card-header-name">${row.clienteNome}</p>
+        <p class="card-header-name">${clienteNome}</p>
       </div>` : ""}
 
       <div class="card-body">
-        ${row.referente ? `<div>
+        ${referente ? `<div>
           <p class="referente-label">Referente</p>
-          <p class="referente-value">${row.referente}</p>
+          <p class="referente-value">${referente}</p>
         </div>` : ""}
 
         ${(valorFmt || dataFmt || parcelaFmt) ? `<div class="info-grid">
@@ -229,7 +245,7 @@ function gerarPixHtml(
         <div>
           <p class="code-label">Código Copia e Cola</p>
           <div class="code-box" onclick="copiar()" id="codebox">
-            <p class="code-text" id="pixcode">${row.pixCode}</p>
+            <p class="code-text" id="pixcode">${pixCode}</p>
           </div>
           <p class="code-hint">Toque no código para selecioná-lo</p>
         </div>
@@ -366,7 +382,7 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
   }
 });
 
-router.get("/pix", async (req, res): Promise<void> => {
+router.get("/pix", requireAuth, async (req, res): Promise<void> => {
   try {
     const rows = await db.select().from(pixExtracoesTable)
       .orderBy(desc(pixExtracoesTable.createdAt))
@@ -396,7 +412,7 @@ router.get("/pix", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/pix/salvar", async (req, res): Promise<void> => {
+router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
   const body = req.body as PixSalvarBody;
   if (!body?.pixCode) { res.status(400).json({ error: "pixCode é obrigatório" }); return; }
 
@@ -426,7 +442,7 @@ router.post("/pix/salvar", async (req, res): Promise<void> => {
   }
 });
 
-router.delete("/pix/:id", async (req, res): Promise<void> => {
+router.delete("/pix/:id", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
   try {
@@ -438,7 +454,7 @@ router.delete("/pix/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.patch("/pix/:id/vincular", async (req, res): Promise<void> => {
+router.patch("/pix/:id/vincular", requireAuth, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
 

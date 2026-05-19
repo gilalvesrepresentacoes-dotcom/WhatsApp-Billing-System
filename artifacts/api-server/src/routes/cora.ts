@@ -140,12 +140,26 @@ router.post("/cora/faturas/:id/consultar", requireAdmin, async (req, res): Promi
 
 router.post("/cora/webhook", async (req, res): Promise<void> => {
   try {
+    // Validação de segredo compartilhado — obrigatória; falha fechado quando não configurado
+    const webhookSecret = process.env["CORA_WEBHOOK_SECRET"];
+    if (!webhookSecret) {
+      logger.warn({ ip: req.ip }, "Webhook Cora rejeitado: CORA_WEBHOOK_SECRET não configurado");
+      res.status(401).json({ error: "Webhook não autorizado: segredo não configurado" });
+      return;
+    }
+    const providedSecret = req.headers["x-cora-webhook-secret"] as string | undefined;
+    if (!providedSecret || providedSecret !== webhookSecret) {
+      logger.warn({ ip: req.ip }, "Webhook Cora rejeitado: segredo ausente ou inválido");
+      res.status(401).json({ error: "Não autorizado" });
+      return;
+    }
+
     // Cora envia dados nos headers HTTP (body tem content-length: 0)
     // Headers: webhook-event-type, webhook-resource-id, webhook-event-id
     const eventType = (req.headers["webhook-event-type"] as string | undefined)?.toLowerCase();
     const invoiceId = req.headers["webhook-resource-id"] as string | undefined;
 
-    logger.info({ eventType, invoiceId, headers: req.headers }, "Cora webhook recebido");
+    logger.info({ eventType, invoiceId }, "Cora webhook recebido");
 
     if (eventType === "invoice.paid" || eventType === "invoice.compensated") {
       if (!invoiceId) {
@@ -159,11 +173,12 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
         .where(eq(faturasTable.coraInvoiceId, invoiceId));
 
       if (fatura && fatura.status !== "pago") {
-        // Buscar detalhes do pagamento na Cora: multa, juros, valor pago real
-        let detalhes: { pagoR?: number; multaR?: number; jurosR?: number; dataPagamento?: Date; formaPagamento?: string } = {};
+        // Consultar status real na Cora antes de qualquer atualização
+        let detalhes: { status?: string; pagoR?: number; multaR?: number; jurosR?: number; dataPagamento?: Date; formaPagamento?: string } = {};
         try {
           const d = await consultarBoleto(invoiceId);
           detalhes = {
+            status: d.status,
             pagoR: d.pagoR,
             multaR: d.multaR,
             jurosR: d.jurosR,
@@ -172,6 +187,21 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
           };
         } catch (e) {
           logger.warn({ err: e, coraInvoiceId: invoiceId }, "Webhook: não foi possível consultar detalhes do pagamento na Cora");
+          // Falha ao consultar a Cora — não marca como pago sem confirmação
+          res.json({ ok: true });
+          return;
+        }
+
+        // Verificar que a Cora confirma o status de pagamento antes de atualizar
+        const statusCora = (detalhes.status ?? "").toUpperCase();
+        const statusConfirmado = statusCora === "PAID" || statusCora === "COMPENSATED" || statusCora === "SETTLED";
+        if (!statusConfirmado) {
+          logger.warn(
+            { faturaId: fatura.id, coraId: invoiceId, statusCora },
+            "Webhook invoice.paid ignorado: status na Cora não confirma pagamento"
+          );
+          res.json({ ok: true });
+          return;
         }
 
         await db
@@ -188,7 +218,7 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
           .where(eq(faturasTable.id, fatura.id));
 
         logger.info(
-          { faturaId: fatura.id, coraId: invoiceId, detalhes },
+          { faturaId: fatura.id, coraId: invoiceId, statusCora },
           "Fatura baixada automaticamente via webhook Cora"
         );
       }
@@ -196,10 +226,22 @@ router.post("/cora/webhook", async (req, res): Promise<void> => {
 
     if (eventType === "invoice.cancelled") {
       if (invoiceId) {
-        await db
-          .update(faturasTable)
-          .set({ coraStatus: "CANCELLED" })
-          .where(eq(faturasTable.coraInvoiceId, invoiceId));
+        // Verificar cancelamento diretamente na Cora antes de atualizar
+        try {
+          const d = await consultarBoleto(invoiceId);
+          const statusCora = (d.status ?? "").toUpperCase();
+          if (statusCora === "CANCELLED" || statusCora === "CANCELED") {
+            await db
+              .update(faturasTable)
+              .set({ coraStatus: "CANCELLED" })
+              .where(eq(faturasTable.coraInvoiceId, invoiceId));
+            logger.info({ coraId: invoiceId, statusCora }, "Webhook: fatura marcada como CANCELLED após confirmação na Cora");
+          } else {
+            logger.warn({ coraId: invoiceId, statusCora }, "Webhook invoice.cancelled ignorado: status na Cora não confirma cancelamento");
+          }
+        } catch (e) {
+          logger.warn({ err: e, coraInvoiceId: invoiceId }, "Webhook: não foi possível confirmar cancelamento na Cora");
+        }
       }
     }
 
