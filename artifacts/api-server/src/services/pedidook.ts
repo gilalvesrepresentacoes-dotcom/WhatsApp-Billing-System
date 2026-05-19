@@ -252,9 +252,22 @@ export function calcularValorPedido(itens?: PedidookItem[]): number {
 
 export function mapPedidookStatus(situacao?: string | null): "pendente" | "atrasado" | "pago" {
   if (!situacao) return "pendente";
-  const s = situacao.toLowerCase();
-  if (s.includes("pago") || s.includes("faturado") || s.includes("entregue") || s.includes("concluíd") || s.includes("concluido")) return "pago";
-  if (s.includes("cancelado") || s.includes("vencido")) return "atrasado";
+  // Normaliza: minúsculas + remove acentos para comparação robusta
+  const s = situacao.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // Termos que indicam pagamento confirmado / baixa
+  if (
+    s.includes("pago") ||
+    s.includes("faturado") ||
+    s.includes("entregue") ||
+    s.includes("concluido") ||
+    s.includes("aprovado") ||
+    s.includes("baixado") ||
+    s.includes("liquidado") ||
+    s.includes("quitado") ||
+    s.includes("recebido")
+  ) return "pago";
+  // Termos que indicam inadimplência / cancelamento
+  if (s.includes("cancelado") || s.includes("vencido") || s.includes("inadimplente") || s.includes("devolvido")) return "atrasado";
   return "pendente";
 }
 

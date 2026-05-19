@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, isNotNull, count, sql } from "drizzle-orm";
+import { eq, isNotNull, count, sql, isNull } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -131,6 +131,36 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // Batch menor para evitar limites de parâmetros e facilitar diagnóstico de erros
   const BATCH = 50;
   const pedidookIdParaClienteId = new Map<number, number>();
+
+  // ── Passo 0: Vincular clientes existentes sem pedidook_cliente_id ─────────
+  // Clientes criados manualmente antes da integração (ex: Iolanda) são identificados
+  // por telefone, CNPJ ou documento e recebem o pedidook_cliente_id correspondente.
+  // Assim o upsert seguinte atualiza o registro existente em vez de criar um duplicado.
+  for (let i = 0; i < clienteRows.length; i += BATCH) {
+    const lote = clienteRows.slice(i, i + BATCH);
+    const linkaveis = lote.filter(
+      (r) => r.cnpj || r.documento || (r.telefone && r.telefone !== "00000000000"),
+    );
+    if (linkaveis.length === 0) continue;
+
+    const values = linkaveis.map(
+      (r) => sql`(${r.pedidookClienteId}, ${r.cnpj ?? null}, ${r.documento ?? null}, ${r.telefone ?? null})`,
+    );
+
+    await db.execute(sql`
+      UPDATE clientes AS c
+      SET pedidook_cliente_id = v.pid
+      FROM (VALUES ${sql.join(values, sql`, `)}) AS v(pid, cnpj, documento, telefone)
+      WHERE c.pedidook_cliente_id IS NULL
+        AND (
+          (c.cnpj      = v.cnpj      AND v.cnpj      IS NOT NULL AND v.cnpj      != '')
+          OR (c.documento = v.documento AND v.documento IS NOT NULL AND v.documento != '')
+          OR (c.telefone  = v.telefone  AND v.telefone  IS NOT NULL AND v.telefone  NOT IN ('00000000000', ''))
+        )
+    `).catch((e) => {
+      logger.warn({ err: e, loteInicio: i }, "Falha no pre-link de clientes PedidoOk");
+    });
+  }
 
   for (let i = 0; i < clienteRows.length; i += BATCH) {
     const lote = clienteRows.slice(i, i + BATCH);
@@ -290,6 +320,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookItensJson: sql`excluded.pedidook_itens_json`,
             pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
             nossoNumero: sql`excluded.nosso_numero`,
+            // Registra data de pagamento automaticamente na baixa via PedidoOk
+            dataPagamento: sql`CASE WHEN excluded.status = 'pago' AND ${faturasTable.status} != 'pago' THEN NOW() ELSE ${faturasTable.dataPagamento} END`,
             updatedAt: sql`now()`,
           },
         });

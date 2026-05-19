@@ -443,7 +443,7 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
 });
 
 router.delete("/pix/:id", requireAuth, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
   try {
     await db.delete(pixExtracoesTable).where(eq(pixExtracoesTable.id, id));
@@ -455,7 +455,7 @@ router.delete("/pix/:id", requireAuth, async (req, res): Promise<void> => {
 });
 
 router.patch("/pix/:id/vincular", requireAuth, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
 
   const body = req.body as PixVincularBody;
