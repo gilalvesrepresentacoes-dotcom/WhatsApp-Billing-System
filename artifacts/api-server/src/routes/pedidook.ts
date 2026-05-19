@@ -330,12 +330,14 @@ export async function executarSync(alteradoApos?: string): Promise<{
     const valorCalculado = calcularValorPedido(p.itens);
     const vencimento = p.faturamento ?? p.previsao_entrega ?? p.emissao ?? new Date().toISOString().slice(0, 10);
 
+    const statusPedido = mapPedidookStatus(p.situacao);
     faturaRows.push({
       pedidookPedidoId: String(p.id),
       clienteId,
       valor: valorCalculado.toFixed(2),
       vencimento: vencimento.slice(0, 10),
-      status: mapPedidookStatus(p.situacao),
+      status: statusPedido,
+      pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
       emissao: p.emissao ? p.emissao.slice(0, 10) : null,
       numeroPedido: p.numero != null ? String(p.numero) : null,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : null,
@@ -426,8 +428,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookItensJson: sql`excluded.pedidook_itens_json`,
             pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
             nossoNumero: sql`excluded.nosso_numero`,
-            // Registra data de pagamento automaticamente na baixa via PedidoOk
+            // Registra data e valor de pagamento automaticamente na baixa via PedidoOk
             dataPagamento: sql`CASE WHEN excluded.status = 'pago' AND faturas.status != 'pago' THEN NOW() ELSE faturas.data_pagamento END`,
+            pagoR: sql`CASE WHEN excluded.status = 'pago' AND faturas.pago_r IS NULL THEN excluded.valor ELSE faturas.pago_r END`,
             updatedAt: sql`now()`,
           },
         });
@@ -459,15 +462,14 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
     const pares = await db.execute<{
       manual_id: number;
       novo_status: string;
-      data_pag: string | null;
+      nosso_numero: string | null;
+      valor_manual: string | null;
     }>(sql`
       SELECT
         f_manual.id                                                        AS manual_id,
         f_pk.status                                                        AS novo_status,
-        CASE WHEN f_pk.status = 'pago'
-             THEN COALESCE(f_manual.data_pagamento::text, NOW()::text)
-             ELSE f_manual.data_pagamento::text
-        END                                                                AS data_pag
+        f_pk.nosso_numero                                                  AS nosso_numero,
+        f_manual.valor                                                     AS valor_manual
       FROM faturas f_manual
       JOIN faturas f_pk
            ON f_pk.numero_pedido        = f_manual.numero_pedido
@@ -477,7 +479,10 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
            AND LOWER(TRIM(c_manual.nome)) = LOWER(TRIM(c_pk.nome))
       WHERE f_manual.pedidook_pedido_id IS NULL
         AND f_pk.numero_pedido          IS NOT NULL
-        AND f_manual.status            != f_pk.status
+        AND (
+          f_manual.status            != f_pk.status
+          OR (f_pk.nosso_numero IS NOT NULL AND f_manual.nosso_numero IS NULL)
+        )
     `);
 
     const rows = pares.rows;
@@ -488,16 +493,24 @@ async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: numb
     // Atualiza cada fatura manual individualmente para garantir atomicidade
     let atualizadas = 0;
     for (const row of rows) {
+      const virouPago = row.novo_status === "pago";
       await db
         .update(faturasTable)
         .set({
           status: row.novo_status as "pendente" | "atrasado" | "pago",
-          dataPagamento: row.novo_status === "pago"
+          dataPagamento: virouPago
             ? sql`COALESCE(data_pagamento, NOW())`
             : sql`data_pagamento`,
+          pagoR: virouPago
+            ? sql`COALESCE(pago_r, ${row.valor_manual})`
+            : sql`pago_r`,
+          nossoNumero: row.nosso_numero
+            ? sql`COALESCE(nosso_numero, ${row.nosso_numero})`
+            : sql`nosso_numero`,
           updatedAt: sql`NOW()`,
         })
         .where(eq(faturasTable.id, row.manual_id));
+      logger.info({ manual_id: row.manual_id, novo_status: row.novo_status, nosso_numero: row.nosso_numero }, "fatura manual propagada");
       atualizadas++;
     }
 
@@ -553,11 +566,20 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
 
     const valorCalculado = calcularValorPedido(p.itens);
     const vencimento = p.faturamento ?? p.previsao_entrega ?? p.emissao ?? fatura.vencimento;
+    const novoStatus = mapPedidookStatus(p.situacao);
+    const novoValor = valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor;
+    const virouPago = novoStatus === "pago";
 
     await db.update(faturasTable).set({
-      valor: valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor,
+      valor: novoValor,
       vencimento: vencimento.slice(0, 10),
-      status: mapPedidookStatus(p.situacao),
+      status: novoStatus,
+      dataPagamento: virouPago
+        ? sql`COALESCE(data_pagamento, NOW())`
+        : sql`data_pagamento`,
+      pagoR: virouPago
+        ? sql`COALESCE(pago_r, ${novoValor})`
+        : sql`pago_r`,
       emissao: p.emissao ? p.emissao.slice(0, 10) : fatura.emissao,
       numeroPedido: p.numero != null ? String(p.numero) : fatura.numeroPedido,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : fatura.pedidookPedidoNumero,
