@@ -6,8 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface VerificarEmailResult {
-  existe: boolean;
-  primeiroAcesso: boolean;
-  nome?: string;
+export interface ResetarSenhaResult {
+  ok: boolean;
+  inviteToken: string;
 }

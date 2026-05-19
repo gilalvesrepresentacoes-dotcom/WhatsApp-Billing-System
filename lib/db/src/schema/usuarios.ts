@@ -9,6 +9,8 @@ export const usuariosTable = pgTable("usuarios", {
   senhaHash: text("senha_hash"),
   role: text("role").notNull().default("usuario"),
   ativo: boolean("ativo").notNull().default(true),
+  inviteToken: text("invite_token").unique(),
+  inviteTokenExpiry: timestamp("invite_token_expiry", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

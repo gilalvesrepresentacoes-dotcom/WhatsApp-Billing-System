@@ -45,7 +45,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, MoreVertical, Trash2, KeyRound, Power, Shield, User } from "lucide-react";
+import { UserPlus, MoreVertical, Trash2, KeyRound, Power, Shield, User, Copy, Check } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +59,41 @@ interface NovoUsuarioForm {
   email: string;
   nome: string;
   role: string;
+}
+
+interface TokenDialogState {
+  open: boolean;
+  nome: string;
+  email: string;
+  token: string;
+}
+
+function InviteTokenDisplay({ token }: { token: string }) {
+  const [copied, setCopied] = useState(false);
+
+  function copiar() {
+    navigator.clipboard.writeText(token).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+        <code className="text-xs text-gray-700 break-all flex-1 select-all">{token}</code>
+        <button
+          type="button"
+          onClick={copiar}
+          className="shrink-0 text-gray-400 hover:text-gray-700 transition-colors"
+          title="Copiar token"
+        >
+          {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+        </button>
+      </div>
+      <p className="text-xs text-gray-500">Válido por 72 horas. Compartilhe com o usuário pelo canal seguro de sua preferência.</p>
+    </div>
+  );
 }
 
 export default function Usuarios() {
@@ -75,17 +110,29 @@ export default function Usuarios() {
   const [confirmarDelete, setConfirmarDelete] = useState<number | null>(null);
   const [confirmarReset, setConfirmarReset] = useState<number | null>(null);
 
+  const [tokenDialog, setTokenDialog] = useState<TokenDialogState>({
+    open: false,
+    nome: "",
+    email: "",
+    token: "",
+  });
+
   function invalidar() {
     queryClient.invalidateQueries({ queryKey: getListUsuariosQueryKey() });
   }
 
   const criar = useCriarUsuario({
     mutation: {
-      onSuccess: () => {
-        toast({ title: "Usuário criado com sucesso" });
+      onSuccess: (data) => {
         setDialogAberto(false);
         setForm({ email: "", nome: "", role: "usuario" });
         invalidar();
+        setTokenDialog({
+          open: true,
+          nome: data.nome,
+          email: data.email,
+          token: data.inviteToken ?? "",
+        });
       },
       onError: (err: unknown) => {
         const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -115,10 +162,16 @@ export default function Usuarios() {
 
   const resetarSenha = useResetarSenhaUsuario({
     mutation: {
-      onSuccess: () => {
-        toast({ title: "Senha resetada — usuário precisará criar nova senha no próximo acesso" });
+      onSuccess: (data, variables) => {
         setConfirmarReset(null);
         invalidar();
+        const usuario = usuarios?.find((u) => u.id === variables.id);
+        setTokenDialog({
+          open: true,
+          nome: usuario?.nome ?? "Usuário",
+          email: usuario?.email ?? "",
+          token: data.inviteToken,
+        });
       },
     },
   });
@@ -300,6 +353,27 @@ export default function Usuarios() {
         </DialogContent>
       </Dialog>
 
+      {/* Dialog: Token de convite */}
+      <Dialog open={tokenDialog.open} onOpenChange={(open) => setTokenDialog((s) => ({ ...s, open }))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Token de convite gerado</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Envie o token abaixo para <strong>{tokenDialog.nome}</strong> ({tokenDialog.email}).
+              O usuário precisará informá-lo na tela de primeiro acesso para definir sua senha.
+            </p>
+            <InviteTokenDisplay token={tokenDialog.token} />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setTokenDialog((s) => ({ ...s, open: false }))}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Confirm: Excluir */}
       <AlertDialog open={confirmarDelete !== null} onOpenChange={() => setConfirmarDelete(null)}>
         <AlertDialogContent>
@@ -328,8 +402,7 @@ export default function Usuarios() {
           <AlertDialogHeader>
             <AlertDialogTitle>Resetar senha</AlertDialogTitle>
             <AlertDialogDescription>
-              A senha de <strong>{usuarioParaReset?.nome}</strong> será apagada. No próximo acesso,
-              o usuário precisará criar uma nova senha.
+              A senha de <strong>{usuarioParaReset?.nome}</strong> será apagada e um novo token de convite será gerado. Você precisará compartilhá-lo com o usuário para que ele defina a nova senha.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

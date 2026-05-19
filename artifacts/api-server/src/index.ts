@@ -5,7 +5,7 @@ import { desc, count } from "drizzle-orm";
 import { criarBackupInterno } from "./routes/backups";
 import { executarSync } from "./routes/pedidook";
 import { isPedidookConfigured } from "./services/pedidook";
-import bcrypt from "bcryptjs";
+import { gerarInviteToken } from "./routes/auth";
 
 const rawPort = process.env["PORT"];
 
@@ -29,19 +29,24 @@ app.listen(port, async (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Bootstrap: se não houver usuários, cria o admin padrão
+  // Bootstrap: se não houver usuários, cria o admin sem senha usando token de convite
   try {
     const [existente] = await db.select().from(usuariosTable).limit(1);
     if (!existente) {
-      const hash = await bcrypt.hash("admin123", 10);
+      const { inviteToken, inviteTokenExpiry } = gerarInviteToken();
       await db.insert(usuariosTable).values({
         email: "admin@cobrawhats.com",
         nome: "Administrador",
-        senhaHash: hash,
+        senhaHash: null,
         role: "admin",
         ativo: true,
+        inviteToken,
+        inviteTokenExpiry,
       });
-      logger.info("Usuário admin padrão criado: admin@cobrawhats.com / admin123");
+      logger.warn(
+        { email: "admin@cobrawhats.com", inviteToken },
+        "Sistema iniciado sem usuários. Conta admin criada sem senha. Use o token de convite acima para definir a senha no primeiro acesso (válido por 72 horas).",
+      );
     }
   } catch (e) {
     logger.warn({ err: e }, "Erro ao criar usuário admin padrão");

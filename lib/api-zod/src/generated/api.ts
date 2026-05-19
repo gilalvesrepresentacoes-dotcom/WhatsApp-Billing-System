@@ -15,19 +15,6 @@ export const GetAuthStatusResponse = zod.object({
 });
 
 /**
- * @summary Verifica se o email está cadastrado e se é primeiro acesso
- */
-export const VerificarEmailBody = zod.object({
-  email: zod.string(),
-});
-
-export const VerificarEmailResponse = zod.object({
-  existe: zod.boolean(),
-  primeiroAcesso: zod.boolean(),
-  nome: zod.string().optional(),
-});
-
-/**
  * @summary Realiza login com email e senha
  */
 export const LoginBody = zod.object({
@@ -47,6 +34,7 @@ export const LoginResponse = zod.object({
 export const PrimeiroAcessoBody = zod.object({
   email: zod.string(),
   senha: zod.string(),
+  inviteToken: zod.string(),
 });
 
 export const PrimeiroAcessoResponse = zod.object({
@@ -72,6 +60,7 @@ export const ListUsuariosResponseItem = zod.object({
   role: zod.string(),
   ativo: zod.boolean(),
   primeiroAcesso: zod.boolean(),
+  inviteToken: zod.string().optional(),
   createdAt: zod.string(),
 });
 export const ListUsuariosResponse = zod.array(ListUsuariosResponseItem);
@@ -105,6 +94,7 @@ export const AtualizarUsuarioResponse = zod.object({
   role: zod.string(),
   ativo: zod.boolean(),
   primeiroAcesso: zod.boolean(),
+  inviteToken: zod.string().optional(),
   createdAt: zod.string(),
 });
 
@@ -128,6 +118,7 @@ export const ResetarSenhaUsuarioParams = zod.object({
 
 export const ResetarSenhaUsuarioResponse = zod.object({
   ok: zod.boolean(),
+  inviteToken: zod.string(),
 });
 
 /**

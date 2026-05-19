@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
 import { db, usuariosTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { invalidarTokensUsuario, validarToken } from "./auth";
+import { invalidarTokensUsuario, validarToken, gerarInviteToken } from "./auth";
 
 const router = Router();
 
@@ -67,12 +67,16 @@ router.post("/usuarios", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
+  const { inviteToken, inviteTokenExpiry } = gerarInviteToken();
+
   const [criado] = await db
     .insert(usuariosTable)
     .values({
       email: emailNorm,
       nome: nome.trim(),
       role: role === "admin" ? "admin" : "usuario",
+      inviteToken,
+      inviteTokenExpiry,
     })
     .returning();
 
@@ -83,6 +87,7 @@ router.post("/usuarios", requireAdmin, async (req, res): Promise<void> => {
     role: criado.role,
     ativo: criado.ativo,
     primeiroAcesso: true,
+    inviteToken,
     createdAt: criado.createdAt.toISOString(),
   });
 });
@@ -129,9 +134,11 @@ router.patch("/usuarios/:id", requireAdmin, async (req, res): Promise<void> => {
 router.post("/usuarios/:id/resetar-senha", requireAdmin, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
 
+  const { inviteToken, inviteTokenExpiry } = gerarInviteToken();
+
   const [updated] = await db
     .update(usuariosTable)
-    .set({ senhaHash: null })
+    .set({ senhaHash: null, inviteToken, inviteTokenExpiry })
     .where(eq(usuariosTable.id, id))
     .returning();
 
@@ -141,7 +148,7 @@ router.post("/usuarios/:id/resetar-senha", requireAdmin, async (req, res): Promi
   }
 
   await invalidarTokensUsuario(id);
-  res.json({ ok: true });
+  res.json({ ok: true, inviteToken });
 });
 
 router.delete("/usuarios/:id", requireAdmin, async (req, res): Promise<void> => {

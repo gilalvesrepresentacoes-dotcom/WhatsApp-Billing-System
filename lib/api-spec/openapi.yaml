@@ -45,27 +45,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthStatus"
 
-  /auth/verificar-email:
-    post:
-      operationId: verificarEmail
-      tags: [auth]
-      summary: Verifica se o email está cadastrado e se é primeiro acesso
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VerificarEmailInput"
-      responses:
-        "200":
-          description: Resultado da verificação
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VerificarEmailResult"
-        "404":
-          description: Email não cadastrado
-
   /auth/login:
     post:
       operationId: login
@@ -97,7 +76,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AuthCredenciais"
+              $ref: "#/components/schemas/PrimeiroAcessoInput"
       responses:
         "200":
           description: Senha definida e logado
@@ -203,11 +182,11 @@ paths:
           required: true
       responses:
         "200":
-          description: Senha resetada
+          description: Senha resetada com token de convite gerado
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthOkResult"
+                $ref: "#/components/schemas/ResetarSenhaResult"
 
   /usuarios/{id}/senha:
     patch:
@@ -2076,22 +2055,24 @@ components:
         sistemaConfigurado:
           type: boolean
 
-    VerificarEmailInput:
+    PrimeiroAcessoInput:
       type: object
-      required: [email]
+      required: [email, senha, inviteToken]
       properties:
         email:
           type: string
+        senha:
+          type: string
+        inviteToken:
+          type: string
 
-    VerificarEmailResult:
+    ResetarSenhaResult:
       type: object
-      required: [existe, primeiroAcesso]
+      required: [ok, inviteToken]
       properties:
-        existe:
+        ok:
           type: boolean
-        primeiroAcesso:
-          type: boolean
-        nome:
+        inviteToken:
           type: string
 
     AuthCredenciais:
@@ -2137,6 +2118,8 @@ components:
           type: boolean
         primeiroAcesso:
           type: boolean
+        inviteToken:
+          type: string
         createdAt:
           type: string
 

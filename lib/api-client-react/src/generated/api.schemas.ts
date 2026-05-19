@@ -653,14 +653,15 @@ export interface AuthStatus {
   sistemaConfigurado: boolean;
 }
 
-export interface VerificarEmailInput {
+export interface PrimeiroAcessoInput {
   email: string;
+  senha: string;
+  inviteToken: string;
 }
 
-export interface VerificarEmailResult {
-  existe: boolean;
-  primeiroAcesso: boolean;
-  nome?: string;
+export interface ResetarSenhaResult {
+  ok: boolean;
+  inviteToken: string;
 }
 
 export interface AuthCredenciais {
@@ -685,6 +686,7 @@ export interface UsuarioItem {
   role: string;
   ativo: boolean;
   primeiroAcesso: boolean;
+  inviteToken?: string;
   createdAt: string;
 }
 

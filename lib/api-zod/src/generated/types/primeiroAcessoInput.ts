@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface VerificarEmailInput {
+export interface PrimeiroAcessoInput {
   email: string;
+  senha: string;
+  inviteToken: string;
 }

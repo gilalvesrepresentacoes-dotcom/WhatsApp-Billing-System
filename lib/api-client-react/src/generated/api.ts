@@ -64,15 +64,15 @@ import type {
   PixExtracao,
   PixExtracaoInput,
   PixVincularInput,
+  PrimeiroAcessoInput,
   ProcessarResult,
   RelatorioStats,
+  ResetarSenhaResult,
   RestaurarBackupInput,
   RestaurarBackupResult,
   SincronizarFaturaPedidook200,
   StatusCount,
   UsuarioItem,
-  VerificarEmailInput,
-  VerificarEmailResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -158,92 +158,6 @@ export function useGetAuthStatus<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
-
-/**
- * @summary Verifica se o email está cadastrado e se é primeiro acesso
- */
-export const getVerificarEmailUrl = () => {
-  return `/api/auth/verificar-email`;
-};
-
-export const verificarEmail = async (
-  verificarEmailInput: VerificarEmailInput,
-  options?: RequestInit,
-): Promise<VerificarEmailResult> => {
-  return customFetch<VerificarEmailResult>(getVerificarEmailUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(verificarEmailInput),
-  });
-};
-
-export const getVerificarEmailMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof verificarEmail>>,
-    TError,
-    { data: BodyType<VerificarEmailInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof verificarEmail>>,
-  TError,
-  { data: BodyType<VerificarEmailInput> },
-  TContext
-> => {
-  const mutationKey = ["verificarEmail"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof verificarEmail>>,
-    { data: BodyType<VerificarEmailInput> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return verificarEmail(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type VerificarEmailMutationResult = NonNullable<
-  Awaited<ReturnType<typeof verificarEmail>>
->;
-export type VerificarEmailMutationBody = BodyType<VerificarEmailInput>;
-export type VerificarEmailMutationError = ErrorType<void>;
-
-/**
- * @summary Verifica se o email está cadastrado e se é primeiro acesso
- */
-export const useVerificarEmail = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof verificarEmail>>,
-    TError,
-    { data: BodyType<VerificarEmailInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof verificarEmail>>,
-  TError,
-  { data: BodyType<VerificarEmailInput> },
-  TContext
-> => {
-  return useMutation(getVerificarEmailMutationOptions(options));
-};
 
 /**
  * @summary Realiza login com email e senha
@@ -339,14 +253,14 @@ export const getPrimeiroAcessoUrl = () => {
 };
 
 export const primeiroAcesso = async (
-  authCredenciais: AuthCredenciais,
+  primeiroAcessoInput: PrimeiroAcessoInput,
   options?: RequestInit,
 ): Promise<AuthLoginResult> => {
   return customFetch<AuthLoginResult>(getPrimeiroAcessoUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(authCredenciais),
+    body: JSON.stringify(primeiroAcessoInput),
   });
 };
 
@@ -357,14 +271,14 @@ export const getPrimeiroAcessoMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof primeiroAcesso>>,
     TError,
-    { data: BodyType<AuthCredenciais> },
+    { data: BodyType<PrimeiroAcessoInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof primeiroAcesso>>,
   TError,
-  { data: BodyType<AuthCredenciais> },
+  { data: BodyType<PrimeiroAcessoInput> },
   TContext
 > => {
   const mutationKey = ["primeiroAcesso"];
@@ -378,7 +292,7 @@ export const getPrimeiroAcessoMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof primeiroAcesso>>,
-    { data: BodyType<AuthCredenciais> }
+    { data: BodyType<PrimeiroAcessoInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -391,7 +305,7 @@ export const getPrimeiroAcessoMutationOptions = <
 export type PrimeiroAcessoMutationResult = NonNullable<
   Awaited<ReturnType<typeof primeiroAcesso>>
 >;
-export type PrimeiroAcessoMutationBody = BodyType<AuthCredenciais>;
+export type PrimeiroAcessoMutationBody = BodyType<PrimeiroAcessoInput>;
 export type PrimeiroAcessoMutationError = ErrorType<unknown>;
 
 /**
@@ -404,14 +318,14 @@ export const usePrimeiroAcesso = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof primeiroAcesso>>,
     TError,
-    { data: BodyType<AuthCredenciais> },
+    { data: BodyType<PrimeiroAcessoInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof primeiroAcesso>>,
   TError,
-  { data: BodyType<AuthCredenciais> },
+  { data: BodyType<PrimeiroAcessoInput> },
   TContext
 > => {
   return useMutation(getPrimeiroAcessoMutationOptions(options));
@@ -838,8 +752,8 @@ export const getResetarSenhaUsuarioUrl = (id: number) => {
 export const resetarSenhaUsuario = async (
   id: number,
   options?: RequestInit,
-): Promise<AuthOkResult> => {
-  return customFetch<AuthOkResult>(getResetarSenhaUsuarioUrl(id), {
+): Promise<ResetarSenhaResult> => {
+  return customFetch<ResetarSenhaResult>(getResetarSenhaUsuarioUrl(id), {
     ...options,
     method: "POST",
   });

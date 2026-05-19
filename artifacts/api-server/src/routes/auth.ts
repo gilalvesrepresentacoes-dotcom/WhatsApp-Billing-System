@@ -7,6 +7,7 @@ import { eq, lt } from "drizzle-orm";
 const router = Router();
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
 
 async function limparSessoesExpiradas() {
   await db.delete(sessoesTable).where(lt(sessoesTable.expiry, new Date()));
@@ -22,6 +23,13 @@ async function gerarToken(data: {
   const expiry = new Date(Date.now() + SESSION_TTL_MS);
   await db.insert(sessoesTable).values({ token, ...data, expiry });
   return token;
+}
+
+export function gerarInviteToken(): { inviteToken: string; inviteTokenExpiry: Date } {
+  return {
+    inviteToken: randomBytes(24).toString("hex"),
+    inviteTokenExpiry: new Date(Date.now() + INVITE_TTL_MS),
+  };
 }
 
 export async function validarToken(
@@ -62,36 +70,6 @@ router.get("/auth/status", async (_req, res): Promise<void> => {
   res.json({ sistemaConfigurado: !!usuario });
 });
 
-router.post("/auth/verificar-email", async (req, res): Promise<void> => {
-  const { email } = req.body as { email?: string };
-  if (!email) {
-    res.status(400).json({ error: "Email obrigatório" });
-    return;
-  }
-
-  const [usuario] = await db
-    .select()
-    .from(usuariosTable)
-    .where(eq(usuariosTable.email, email.toLowerCase().trim()))
-    .limit(1);
-
-  if (!usuario) {
-    res.status(404).json({ error: "Email não cadastrado no sistema" });
-    return;
-  }
-
-  if (!usuario.ativo) {
-    res.status(403).json({ error: "Usuário inativo. Contate o administrador." });
-    return;
-  }
-
-  res.json({
-    existe: true,
-    primeiroAcesso: !usuario.senhaHash,
-    nome: usuario.nome,
-  });
-});
-
 router.post("/auth/login", async (req, res): Promise<void> => {
   const { email, senha } = req.body as { email?: string; senha?: string };
 
@@ -106,19 +84,14 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     .where(eq(usuariosTable.email, email.toLowerCase().trim()))
     .limit(1);
 
-  if (!usuario || !usuario.ativo) {
+  if (!usuario || !usuario.ativo || !usuario.senhaHash) {
     res.status(401).json({ error: "Credenciais inválidas" });
-    return;
-  }
-
-  if (!usuario.senhaHash) {
-    res.status(400).json({ error: "Primeiro acesso: defina sua senha primeiro" });
     return;
   }
 
   const valida = await bcrypt.compare(senha, usuario.senhaHash);
   if (!valida) {
-    res.status(401).json({ error: "Senha incorreta" });
+    res.status(401).json({ error: "Credenciais inválidas" });
     return;
   }
 
@@ -133,10 +106,10 @@ router.post("/auth/login", async (req, res): Promise<void> => {
 });
 
 router.post("/auth/primeiro-acesso", async (req, res): Promise<void> => {
-  const { email, senha } = req.body as { email?: string; senha?: string };
+  const { email, senha, inviteToken } = req.body as { email?: string; senha?: string; inviteToken?: string };
 
-  if (!email || !senha) {
-    res.status(400).json({ error: "Email e senha obrigatórios" });
+  if (!email || !senha || !inviteToken) {
+    res.status(400).json({ error: "Email, senha e token de convite são obrigatórios" });
     return;
   }
 
@@ -151,20 +124,24 @@ router.post("/auth/primeiro-acesso", async (req, res): Promise<void> => {
     .where(eq(usuariosTable.email, email.toLowerCase().trim()))
     .limit(1);
 
-  if (!usuario || !usuario.ativo) {
-    res.status(401).json({ error: "Usuário não encontrado" });
-    return;
-  }
+  const tokenValido =
+    usuario &&
+    usuario.ativo &&
+    !usuario.senhaHash &&
+    usuario.inviteToken &&
+    usuario.inviteTokenExpiry &&
+    usuario.inviteToken === inviteToken &&
+    usuario.inviteTokenExpiry >= new Date();
 
-  if (usuario.senhaHash) {
-    res.status(400).json({ error: "Senha já definida. Use a tela de login." });
+  if (!tokenValido) {
+    res.status(401).json({ error: "Credenciais inválidas" });
     return;
   }
 
   const hash = await bcrypt.hash(senha, 10);
   await db
     .update(usuariosTable)
-    .set({ senhaHash: hash })
+    .set({ senhaHash: hash, inviteToken: null, inviteTokenExpiry: null })
     .where(eq(usuariosTable.id, usuario.id));
 
   const token = await gerarToken({

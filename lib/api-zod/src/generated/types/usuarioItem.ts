@@ -13,5 +13,6 @@ export interface UsuarioItem {
   role: string;
   ativo: boolean;
   primeiroAcesso: boolean;
+  inviteToken?: string;
   createdAt: string;
 }
