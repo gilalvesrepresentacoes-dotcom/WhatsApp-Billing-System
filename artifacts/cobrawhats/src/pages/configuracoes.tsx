@@ -1275,6 +1275,7 @@ function PedidookCard() {
   const sincronizar = useSincronizarPedidook();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [propagando, setPropagando] = useState(false);
 
   const handleSync = () => {
     sincronizar.mutate(undefined, {
@@ -1296,6 +1297,30 @@ function PedidookCard() {
         toast({ title: "Falha na sincronização", description: e.message, variant: "destructive" });
       },
     });
+  };
+
+  const handlePropagar = async () => {
+    setPropagando(true);
+    try {
+      const res = await fetch("/api/pedidook/propagar-status", { method: "POST" });
+      const data = await res.json() as { linhasAtualizadas?: number; erro?: string };
+      if (data.erro) {
+        toast({ title: "Erro na propagação", description: data.erro, variant: "destructive" });
+      } else {
+        const n = data.linhasAtualizadas ?? 0;
+        toast({
+          title: "Propagação concluída",
+          description: n > 0
+            ? `${n} fatura(s) manual(is) atualizada(s) com o status do PedidoOk.`
+            : "Nenhuma fatura manual com status desatualizado encontrada.",
+        });
+        queryClient.invalidateQueries({ queryKey: getGetPedidookStatusQueryKey() });
+      }
+    } catch (e: unknown) {
+      toast({ title: "Falha na propagação", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setPropagando(false);
+    }
   };
 
   const configurado = status?.configurado ?? false;
@@ -1356,11 +1381,21 @@ function PedidookCard() {
           </div>
         )}
       </CardContent>
-      <CardFooter className="border-t bg-muted/50 px-6 py-4">
+      <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2 justify-end">
+        <Button
+          variant="outline"
+          onClick={handlePropagar}
+          disabled={!configurado || propagando}
+          className="gap-2"
+          title="Atualiza faturas criadas manualmente cujo status difere do PedidoOk"
+        >
+          <RefreshCw className={cn("h-4 w-4", propagando && "animate-spin")} />
+          {propagando ? "Propagando..." : "Propagar Status"}
+        </Button>
         <Button
           onClick={handleSync}
           disabled={!configurado || sincronizar.isPending}
-          className="ml-auto gap-2"
+          className="gap-2"
         >
           <RefreshCw className={cn("h-4 w-4", sincronizar.isPending && "animate-spin")} />
           {sincronizar.isPending ? "Sincronizando..." : "Sincronizar Agora"}

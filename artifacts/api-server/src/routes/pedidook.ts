@@ -150,18 +150,27 @@ export async function executarSync(alteradoApos?: string): Promise<{
       (r) => sql`(${r.pedidookClienteId}, ${r.cnpj ?? null}, ${r.documento ?? null}, ${r.telefone ?? null})`,
     );
 
+    // DISTINCT ON (v.pid) garante que cada pedidook_cliente_id seja atribuído
+    // a no máximo um cliente existente, evitando violação do UNIQUE constraint.
     await db.execute(sql`
       UPDATE clientes AS c
-      SET pedidook_cliente_id = v.pid
-      FROM (VALUES ${sql.join(values, sql`, `)}) AS v(pid, cnpj, documento, telefone)
-      WHERE c.pedidook_cliente_id IS NULL
-        AND (
-          (c.cnpj      = v.cnpj      AND v.cnpj      IS NOT NULL AND v.cnpj      != '')
-          OR (c.documento = v.documento AND v.documento IS NOT NULL AND v.documento != '')
-          OR (c.telefone  = v.telefone  AND v.telefone  IS NOT NULL AND v.telefone  NOT IN ('00000000000', ''))
-          -- PedidoOk armazena sem prefixo '55'; CobraWhats armazena com '55'
-          OR ('55' || v.telefone = c.telefone AND v.telefone IS NOT NULL AND LENGTH(v.telefone) >= 10 AND v.telefone NOT IN ('00000000000', ''))
-        )
+      SET pedidook_cliente_id = best.pid
+      FROM (
+        SELECT DISTINCT ON (v.pid)
+          c2.id  AS client_id,
+          v.pid
+        FROM (VALUES ${sql.join(values, sql`, `)}) AS v(pid, cnpj, documento, telefone)
+        JOIN clientes c2 ON c2.pedidook_cliente_id IS NULL
+          AND (
+            (c2.cnpj      = v.cnpj      AND v.cnpj      IS NOT NULL AND v.cnpj      != '')
+            OR (c2.documento = v.documento AND v.documento IS NOT NULL AND v.documento != '')
+            OR (c2.telefone  = v.telefone  AND v.telefone  IS NOT NULL AND v.telefone  NOT IN ('00000000000', ''))
+            -- PedidoOk sem prefixo '55'; CobraWhats com '55'
+            OR ('55' || v.telefone = c2.telefone AND v.telefone IS NOT NULL AND LENGTH(v.telefone) >= 10 AND v.telefone NOT IN ('00000000000', ''))
+          )
+        ORDER BY v.pid, c2.id
+      ) AS best
+      WHERE c.id = best.client_id
     `).catch((e) => {
       logger.warn({ err: e, loteInicio: i }, "Falha no pre-link de clientes PedidoOk");
     });
@@ -431,39 +440,73 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
-  // ── Propagar alterações de status para faturas criadas manualmente ────────
-  // Busca no banco todas as faturas PedidoOk-sincronizadas e propaga o status
-  // para faturas manuais com mesmo numero_pedido e mesmo nome de cliente.
-  // Essa abordagem baseada em nome cobre casos onde o cliente tinha dois
-  // registros distintos (ex.: telefone com/sem prefixo 55) que ainda não foram
-  // mesclados — a propagação funciona independentemente do cliente_id.
-  await db.execute(sql`
-    UPDATE faturas AS f_manual
-    SET
-      status          = f_pk.status,
-      data_pagamento  = CASE
-                          WHEN f_pk.status = 'pago'
-                          THEN COALESCE(f_manual.data_pagamento, NOW())
-                          ELSE f_manual.data_pagamento
-                        END,
-      updated_at      = NOW()
-    FROM faturas          f_pk
-    JOIN clientes         c_pk     ON c_pk.id    = f_pk.cliente_id
-    JOIN clientes         c_manual ON c_manual.id = f_manual.cliente_id
-      AND LOWER(TRIM(c_manual.nome)) = LOWER(TRIM(c_pk.nome))
-    WHERE f_pk.pedidook_pedido_id  IS NOT NULL
-      AND f_manual.pedidook_pedido_id IS NULL
-      AND f_pk.numero_pedido        IS NOT NULL
-      AND f_pk.numero_pedido         = f_manual.numero_pedido
-      AND f_manual.status           != f_pk.status
-  `).catch((e) => {
-    logger.warn({ err: e }, "Falha na propagação de status para faturas manuais");
-  });
+  const propagResult = await propagarStatusFaturasManuals();
+  logger.info({ propagResult }, "propagação de status concluída");
 
   const agora = new Date();
   await db.update(configuracoesTable).set({ pedidookUltimaSincronizacao: agora }).catch(() => {});
 
   return { clientesSincronizados, faturasSincronizadas, erros, duracaoMs: Date.now() - inicio };
+}
+
+// ── Propagação de status de faturas manuais ──────────────────────────────────
+// Pode ser chamada durante o sync ou como ação independente.
+// Percorre todas as faturas PedidoOk-sincronizadas e atualiza faturas manuais
+// com mesmo numero_pedido + mesmo nome de cliente que tenham status diferente.
+async function propagarStatusFaturasManuals(): Promise<{ linhasAtualizadas: number; erro?: string }> {
+  try {
+    // Busca pares (fatura_manual, fatura_pk) desincronizados
+    const pares = await db.execute<{
+      manual_id: number;
+      novo_status: string;
+      data_pag: string | null;
+    }>(sql`
+      SELECT
+        f_manual.id                                                        AS manual_id,
+        f_pk.status                                                        AS novo_status,
+        CASE WHEN f_pk.status = 'pago'
+             THEN COALESCE(f_manual.data_pagamento::text, NOW()::text)
+             ELSE f_manual.data_pagamento::text
+        END                                                                AS data_pag
+      FROM faturas f_manual
+      JOIN faturas f_pk
+           ON f_pk.numero_pedido        = f_manual.numero_pedido
+          AND f_pk.pedidook_pedido_id   IS NOT NULL
+      JOIN clientes c_pk     ON c_pk.id    = f_pk.cliente_id
+      JOIN clientes c_manual ON c_manual.id = f_manual.cliente_id
+           AND LOWER(TRIM(c_manual.nome)) = LOWER(TRIM(c_pk.nome))
+      WHERE f_manual.pedidook_pedido_id IS NULL
+        AND f_pk.numero_pedido          IS NOT NULL
+        AND f_manual.status            != f_pk.status
+    `);
+
+    const rows = pares.rows;
+    logger.info({ count: rows.length }, "pares de faturas desincronizadas encontrados");
+
+    if (rows.length === 0) return { linhasAtualizadas: 0 };
+
+    // Atualiza cada fatura manual individualmente para garantir atomicidade
+    let atualizadas = 0;
+    for (const row of rows) {
+      await db
+        .update(faturasTable)
+        .set({
+          status: row.novo_status as "pendente" | "atrasado" | "pago",
+          dataPagamento: row.novo_status === "pago"
+            ? sql`COALESCE(data_pagamento, NOW())`
+            : sql`data_pagamento`,
+          updatedAt: sql`NOW()`,
+        })
+        .where(eq(faturasTable.id, row.manual_id));
+      atualizadas++;
+    }
+
+    return { linhasAtualizadas: atualizadas };
+  } catch (e: unknown) {
+    const err = e as Error;
+    logger.error({ err }, "Falha na propagação de status para faturas manuais");
+    return { linhasAtualizadas: 0, erro: err.message };
+  }
 }
 
 // ── Sync incremental (somente alterados desde a última sync) ─────────────────
@@ -547,6 +590,18 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
   } catch (e: unknown) {
     req.log.error({ err: e, faturaId }, "sync individual falhou");
     res.status(503).json({ error: "Falha ao sincronizar fatura", detalhes: (e as Error).message });
+  }
+});
+
+// ── Endpoint dedicado: propagar status de faturas manuais ────────────────────
+router.post("/pedidook/propagar-status", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const resultado = await propagarStatusFaturasManuals();
+    req.log.info(resultado, "propagação de status manual concluída");
+    res.json(resultado);
+  } catch (e: unknown) {
+    req.log.error({ err: e }, "propagação de status falhou");
+    res.status(503).json({ error: "Falha na propagação", detalhes: (e as Error).message });
   }
 });
 
