@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, isNotNull, count, sql, isNull } from "drizzle-orm";
+import { eq, isNotNull, count, sql, isNull, inArray } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -237,9 +237,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
 
   type FaturaRow = typeof faturasTable.$inferInsert;
   const faturaRows: FaturaRow[] = [];
+  const pedidookIdsExcluidos: string[] = [];
 
   for (const p of pedidos) {
     if (!p.id_cliente) continue;
+
+    // Pedido excluído no PedidoOk → apagar a fatura correspondente no CobraWhats
+    if (p.excluido === true) {
+      pedidookIdsExcluidos.push(String(p.id));
+      continue;
+    }
+
     let clienteId = pedidookIdParaClienteId.get(p.id_cliente);
     if (!clienteId) {
       const [found] = await db.select({ id: clientesTable.id }).from(clientesTable).where(eq(clientesTable.pedidookClienteId, String(p.id_cliente))).limit(1);
@@ -283,6 +291,26 @@ export async function executarSync(alteradoApos?: string): Promise<{
       pedidookUltimaAlteracao: p.ultima_alteracao ? new Date(p.ultima_alteracao) : null,
       nossoNumero: p.nosso_numero ?? null,
     });
+  }
+
+  // ── Apagar faturas cujos pedidos foram excluídos no PedidoOk ─────────────
+  let faturasExcluidas = 0;
+  if (pedidookIdsExcluidos.length > 0) {
+    for (let i = 0; i < pedidookIdsExcluidos.length; i += BATCH) {
+      const lote = pedidookIdsExcluidos.slice(i, i + BATCH);
+      try {
+        const deleted = await db
+          .delete(faturasTable)
+          .where(inArray(faturasTable.pedidookPedidoId, lote))
+          .returning({ id: faturasTable.id });
+        faturasExcluidas += deleted.length;
+      } catch (e: unknown) {
+        erros.push(`Exclusão de faturas PedidoOk: ${(e as Error).message}`);
+      }
+    }
+    if (faturasExcluidas > 0) {
+      logger.info({ faturasExcluidas }, "Faturas excluídas automaticamente por pedidos apagados no PedidoOk");
+    }
   }
 
   // Corrigir sequence de faturas antes de inserir (pode estar atrás do max id
