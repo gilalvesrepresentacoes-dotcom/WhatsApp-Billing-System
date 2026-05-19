@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, isNotNull, count } from "drizzle-orm";
+import { eq, isNotNull, count, sql } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -128,18 +128,66 @@ export async function executarSync(alteradoApos?: string): Promise<{
     };
   });
 
-  const BATCH = 500;
+  // Batch menor para evitar limites de parâmetros e facilitar diagnóstico de erros
+  const BATCH = 50;
   const pedidookIdParaClienteId = new Map<number, number>();
 
   for (let i = 0; i < clienteRows.length; i += BATCH) {
     const lote = clienteRows.slice(i, i + BATCH);
     try {
-      const { id: _id, createdAt: _ca, updatedAt: _ua, pedidookClienteId: _pk, consentimento: _con, ...updateCols } = lote[0]!;
-      void _id; void _ca; void _ua; void _pk; void _con;
       const upserted = await db
         .insert(clientesTable)
         .values(lote)
-        .onConflictDoUpdate({ target: clientesTable.pedidookClienteId, set: updateCols as Partial<ClienteRow> })
+        .onConflictDoUpdate({
+          target: clientesTable.pedidookClienteId,
+          // Usa sql`excluded.coluna` para referenciar o valor da linha sendo inserida,
+          // garantindo que cada registro existente seja atualizado com seus próprios dados novos
+          set: {
+            codigoExterno: sql`excluded.codigo_externo`,
+            nome: sql`excluded.nome`,
+            fantasia: sql`excluded.fantasia`,
+            cnpj: sql`excluded.cnpj`,
+            documento: sql`excluded.documento`,
+            ieRg: sql`excluded.ie_rg`,
+            telefone: sql`excluded.telefone`,
+            email: sql`excluded.email`,
+            emailXmlNfe: sql`excluded.email_xml_nfe`,
+            observacao: sql`excluded.observacao`,
+            atendimento: sql`excluded.atendimento`,
+            segmento: sql`excluded.segmento`,
+            limiteCredito: sql`excluded.limite_credito`,
+            latitude: sql`excluded.latitude`,
+            longitude: sql`excluded.longitude`,
+            pontoReferencia: sql`excluded.ponto_referencia`,
+            pedidookExcluido: sql`excluded.pedidook_excluido`,
+            pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
+            contatosJson: sql`excluded.contatos_json`,
+            referenciasBancariasJson: sql`excluded.referencias_bancarias_json`,
+            referenciasComerciais: sql`excluded.referencias_comerciais`,
+            logradouro: sql`excluded.logradouro`,
+            numero: sql`excluded.numero`,
+            complemento: sql`excluded.complemento`,
+            bairro: sql`excluded.bairro`,
+            cidade: sql`excluded.cidade`,
+            estado: sql`excluded.estado`,
+            cep: sql`excluded.cep`,
+            logradouroCobranca: sql`excluded.logradouro_cobranca`,
+            numeroCobranca: sql`excluded.numero_cobranca`,
+            complementoCobranca: sql`excluded.complemento_cobranca`,
+            bairroCobranca: sql`excluded.bairro_cobranca`,
+            cidadeCobranca: sql`excluded.cidade_cobranca`,
+            estadoCobranca: sql`excluded.estado_cobranca`,
+            cepCobranca: sql`excluded.cep_cobranca`,
+            logradouroEntrega: sql`excluded.logradouro_entrega`,
+            numeroEntrega: sql`excluded.numero_entrega`,
+            complementoEntrega: sql`excluded.complemento_entrega`,
+            bairroEntrega: sql`excluded.bairro_entrega`,
+            cidadeEntrega: sql`excluded.cidade_entrega`,
+            estadoEntrega: sql`excluded.estado_entrega`,
+            cepEntrega: sql`excluded.cep_entrega`,
+            updatedAt: sql`now()`,
+          },
+        })
         .returning({ id: clientesTable.id, pedidookClienteId: clientesTable.pedidookClienteId });
 
       for (const row of upserted) {
@@ -147,7 +195,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
       }
       clientesSincronizados += upserted.length;
     } catch (e: unknown) {
-      erros.push(`Lote clientes [${i}–${i + lote.length}]: ${(e as Error).message}`);
+      const err = e as Error & { cause?: unknown };
+      const causeMsg = err.cause ? ` | causa: ${JSON.stringify(err.cause)}` : "";
+      erros.push(`Lote clientes [${i}–${i + lote.length}]: ${err.message}${causeMsg}`);
+      logger.error({ err, loteInicio: i, loteFim: i + lote.length }, "Falha no lote de clientes PedidoOk");
     }
   }
 
@@ -204,12 +255,50 @@ export async function executarSync(alteradoApos?: string): Promise<{
   for (let i = 0; i < faturaRows.length; i += BATCH) {
     const lote = faturaRows.slice(i, i + BATCH);
     try {
-      const { id: _id, createdAt: _ca, updatedAt: _ua, pedidookPedidoId: _pk, ...updateCols } = lote[0]!;
-      void _id; void _ca; void _ua; void _pk;
-      await db.insert(faturasTable).values(lote).onConflictDoUpdate({ target: faturasTable.pedidookPedidoId, set: updateCols as Partial<FaturaRow> });
+      await db
+        .insert(faturasTable)
+        .values(lote)
+        .onConflictDoUpdate({
+          target: faturasTable.pedidookPedidoId,
+          set: {
+            clienteId: sql`excluded.cliente_id`,
+            valor: sql`excluded.valor`,
+            vencimento: sql`excluded.vencimento`,
+            status: sql`excluded.status`,
+            emissao: sql`excluded.emissao`,
+            numeroPedido: sql`excluded.numero_pedido`,
+            pedidookPedidoNumero: sql`excluded.pedidook_pedido_numero`,
+            descricao: sql`excluded.descricao`,
+            formaPagamento: sql`excluded.forma_pagamento`,
+            observacao: sql`excluded.observacao`,
+            pedidookSituacao: sql`excluded.pedidook_situacao`,
+            pedidookStatus: sql`excluded.pedidook_status`,
+            pedidookOrdemCompra: sql`excluded.pedidook_ordem_compra`,
+            pedidookFaturamento: sql`excluded.pedidook_faturamento`,
+            pedidookPrevisaoEntrega: sql`excluded.pedidook_previsao_entrega`,
+            pedidookIdVendedor: sql`excluded.pedidook_id_vendedor`,
+            pedidookValorFrete: sql`excluded.pedidook_valor_frete`,
+            pedidookTipoDesconto: sql`excluded.pedidook_tipo_desconto`,
+            descontoR: sql`excluded.desconto_r`,
+            acrescimoR: sql`excluded.acrescimo_r`,
+            pedidookCondicaoPagamento: sql`excluded.pedidook_condicao_pagamento`,
+            pedidookBaseVencimento: sql`excluded.pedidook_base_vencimento`,
+            pedidookTransportadora: sql`excluded.pedidook_transportadora`,
+            pedidookTransportadoraContato: sql`excluded.pedidook_transportadora_contato`,
+            pedidookTipoFrete: sql`excluded.pedidook_tipo_frete`,
+            pedidookObservacaoRepresentada: sql`excluded.pedidook_observacao_representada`,
+            pedidookItensJson: sql`excluded.pedidook_itens_json`,
+            pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
+            nossoNumero: sql`excluded.nosso_numero`,
+            updatedAt: sql`now()`,
+          },
+        });
       faturasSincronizadas += lote.length;
     } catch (e: unknown) {
-      erros.push(`Lote faturas [${i}–${i + lote.length}]: ${(e as Error).message}`);
+      const err = e as Error & { cause?: unknown };
+      const causeMsg = err.cause ? ` | causa: ${JSON.stringify(err.cause)}` : "";
+      erros.push(`Lote faturas [${i}–${i + lote.length}]: ${err.message}${causeMsg}`);
+      logger.error({ err, loteInicio: i, loteFim: i + lote.length }, "Falha no lote de faturas PedidoOk");
     }
   }
 
