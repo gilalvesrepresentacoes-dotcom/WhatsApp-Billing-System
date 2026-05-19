@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, desc } from "drizzle-orm";
-import { requireAdmin } from "../middleware";
+import { requireAdmin, requireAuth } from "../middleware";
 import { db, clientesTable, historicoMensagensTable } from "@workspace/db";
 import {
   ListClientesQueryParams,
@@ -15,6 +15,7 @@ import {
 } from "@workspace/api-zod";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/clientes", async (req, res): Promise<void> => {
   const query = ListClientesQueryParams.safeParse(req.query);

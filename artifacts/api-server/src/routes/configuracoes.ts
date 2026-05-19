@@ -2,8 +2,10 @@ import { Router } from "express";
 import { eq } from "drizzle-orm";
 import { db, configuracoesTable } from "@workspace/db";
 import { UpdateConfiguracoesBody } from "@workspace/api-zod";
+import { requireAdmin } from "../middleware";
 
 const router = Router();
+router.use(requireAdmin);
 
 async function getOrCreateConfig() {
   const [existing] = await db.select().from(configuracoesTable).limit(1);

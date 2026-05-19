@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { db, faturasTable, clientesTable } from "@workspace/db";
+import { requireAuth } from "../middleware";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/relatorios/stats", async (req, res): Promise<void> => {
   const faturas = await db.select().from(faturasTable);

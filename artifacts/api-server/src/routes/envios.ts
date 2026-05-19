@@ -12,8 +12,10 @@ import {
   mensagemFormal,
   enviarMensagemWhatsApp,
 } from "../lib/whatsapp";
+import { requireAuth } from "../middleware";
 
 const router = Router();
+router.use(requireAuth);
 
 router.post("/envios", async (req, res): Promise<void> => {
   const body = CreateEnvioBody.safeParse(req.body);

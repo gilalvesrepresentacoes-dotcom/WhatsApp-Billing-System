@@ -4,8 +4,10 @@ import { db, clientesTable, faturasTable, importacoesTable } from "@workspace/db
 import { ImportarExcelBody } from "@workspace/api-zod";
 import { desc, eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { requireAuth } from "../middleware";
 
 const router = Router();
+router.use(requireAuth);
 
 function limparTelefone(telefone: string): string {
   const numeros = telefone.replace(/\D/g, "");

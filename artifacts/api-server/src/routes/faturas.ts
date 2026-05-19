@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, and, or, inArray } from "drizzle-orm";
-import { requireAdmin } from "../middleware";
+import { requireAdmin, requireAuth } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@workspace/api-zod";
 
 const router = Router();
+router.use(requireAuth);
 
 function calcDiasAtraso(vencimento: string): number {
   const hoje = new Date();

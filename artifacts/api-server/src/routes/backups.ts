@@ -2,8 +2,10 @@ import { Router } from "express";
 import { desc, eq } from "drizzle-orm";
 import { db, backupsTable, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { requireAdmin } from "../middleware";
 
 const router = Router();
+router.use(requireAdmin);
 
 export async function criarBackupInterno(tipo: "manual" | "automatico" | "agendado") {
   const clientes = await db.select().from(clientesTable);

@@ -1,6 +1,20 @@
 import { Request, Response, NextFunction } from "express";
 import { validarToken } from "./routes/auth";
 
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Não autenticado" });
+    return;
+  }
+  const session = await validarToken(auth.slice(7));
+  if (!session) {
+    res.status(401).json({ error: "Sessão expirada" });
+    return;
+  }
+  next();
+}
+
 export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) {
