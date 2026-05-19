@@ -159,6 +159,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
           (c.cnpj      = v.cnpj      AND v.cnpj      IS NOT NULL AND v.cnpj      != '')
           OR (c.documento = v.documento AND v.documento IS NOT NULL AND v.documento != '')
           OR (c.telefone  = v.telefone  AND v.telefone  IS NOT NULL AND v.telefone  NOT IN ('00000000000', ''))
+          -- PedidoOk armazena sem prefixo '55'; CobraWhats armazena com '55'
+          OR ('55' || v.telefone = c.telefone AND v.telefone IS NOT NULL AND LENGTH(v.telefone) >= 10 AND v.telefone NOT IN ('00000000000', ''))
         )
     `).catch((e) => {
       logger.warn({ err: e, loteInicio: i }, "Falha no pre-link de clientes PedidoOk");
@@ -234,6 +236,66 @@ export async function executarSync(alteradoApos?: string): Promise<{
       logger.error({ err, loteInicio: i, loteFim: i + lote.length }, "Falha no lote de clientes PedidoOk");
     }
   }
+
+  // ── Passo 0d: Mesclar clientes duplicados (mesmo nome, manual + PedidoOk) ─────
+  // Quando o pre-link não consegue vincular por telefone/CNPJ (ex.: prefixo 55
+  // divergente entre CobraWhats e PedidoOk), o upsert cria um segundo registro.
+  // Este passo detecta pares pelo nome exato, reassocia todas as referências ao
+  // registro manual original e exclui o duplicado do PedidoOk.
+  await db.execute(sql`
+    WITH pairs AS (
+      SELECT DISTINCT ON (c1.id)
+        c1.id                       AS manual_id,
+        c2.id                       AS dup_id,
+        c2.pedidook_cliente_id      AS pid
+      FROM clientes c1
+      JOIN clientes c2
+        ON  LOWER(TRIM(c1.nome)) = LOWER(TRIM(c2.nome))
+        AND c1.id != c2.id
+      WHERE c1.pedidook_cliente_id IS NULL
+        AND c2.pedidook_cliente_id IS NOT NULL
+      ORDER BY c1.id, c2.id
+    ),
+    upd_faturas AS (
+      UPDATE faturas
+      SET cliente_id = pairs.manual_id
+      FROM pairs
+      WHERE faturas.cliente_id = pairs.dup_id
+      RETURNING 1
+    ),
+    upd_hist AS (
+      UPDATE historico_mensagens
+      SET cliente_id = pairs.manual_id
+      FROM pairs
+      WHERE historico_mensagens.cliente_id = pairs.dup_id
+      RETURNING 1
+    ),
+    upd_pix AS (
+      UPDATE pix_extracoes
+      SET cliente_id = pairs.manual_id
+      FROM pairs
+      WHERE pix_extracoes.cliente_id = pairs.dup_id
+      RETURNING 1
+    ),
+    clear_dup AS (
+      UPDATE clientes
+      SET pedidook_cliente_id = NULL
+      FROM pairs
+      WHERE clientes.id = pairs.dup_id
+      RETURNING 1
+    ),
+    link_manual AS (
+      UPDATE clientes
+      SET pedidook_cliente_id = pairs.pid
+      FROM pairs
+      WHERE clientes.id = pairs.manual_id
+      RETURNING 1
+    )
+    DELETE FROM clientes
+    WHERE id IN (SELECT dup_id FROM pairs)
+  `).catch((e) => {
+    logger.warn({ err: e }, "Falha no merge de clientes duplicados PedidoOk");
+  });
 
   type FaturaRow = typeof faturasTable.$inferInsert;
   const faturaRows: FaturaRow[] = [];
@@ -368,6 +430,35 @@ export async function executarSync(alteradoApos?: string): Promise<{
       logger.error({ err, loteInicio: i, loteFim: i + lote.length }, "Falha no lote de faturas PedidoOk");
     }
   }
+
+  // ── Propagar alterações de status para faturas criadas manualmente ────────
+  // Busca no banco todas as faturas PedidoOk-sincronizadas e propaga o status
+  // para faturas manuais com mesmo numero_pedido e mesmo nome de cliente.
+  // Essa abordagem baseada em nome cobre casos onde o cliente tinha dois
+  // registros distintos (ex.: telefone com/sem prefixo 55) que ainda não foram
+  // mesclados — a propagação funciona independentemente do cliente_id.
+  await db.execute(sql`
+    UPDATE faturas AS f_manual
+    SET
+      status          = f_pk.status,
+      data_pagamento  = CASE
+                          WHEN f_pk.status = 'pago'
+                          THEN COALESCE(f_manual.data_pagamento, NOW())
+                          ELSE f_manual.data_pagamento
+                        END,
+      updated_at      = NOW()
+    FROM faturas          f_pk
+    JOIN clientes         c_pk     ON c_pk.id    = f_pk.cliente_id
+    JOIN clientes         c_manual ON c_manual.id = f_manual.cliente_id
+      AND LOWER(TRIM(c_manual.nome)) = LOWER(TRIM(c_pk.nome))
+    WHERE f_pk.pedidook_pedido_id  IS NOT NULL
+      AND f_manual.pedidook_pedido_id IS NULL
+      AND f_pk.numero_pedido        IS NOT NULL
+      AND f_pk.numero_pedido         = f_manual.numero_pedido
+      AND f_manual.status           != f_pk.status
+  `).catch((e) => {
+    logger.warn({ err: e }, "Falha na propagação de status para faturas manuais");
+  });
 
   const agora = new Date();
   await db.update(configuracoesTable).set({ pedidookUltimaSincronizacao: agora }).catch(() => {});
