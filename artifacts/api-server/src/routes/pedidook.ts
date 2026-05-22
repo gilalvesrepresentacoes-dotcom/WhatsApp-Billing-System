@@ -19,6 +19,25 @@ import { logger } from "../lib/logger";
 
 const router = Router();
 
+// Converte string de data do PedidoOk para "YYYY-MM-DD" no fuso de São Paulo.
+// O PedidoOk retorna datetimes em UTC (ex: "2026-04-29T21:00:00Z" = meia-noite BRT 30/04),
+// portanto `.slice(0, 10)` gravaria um dia a menos. Usamos Intl para corrigir.
+const BR_TZ = "America/Sao_Paulo";
+const brDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: BR_TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+function toDateBR(dateStr: string | undefined | null): string | null {
+  if (!dateStr) return null;
+  // Se já é só "YYYY-MM-DD" (sem componente de hora), usa direto
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr.slice(0, 10); // fallback seguro
+  return brDateFormatter.format(d); // retorna "YYYY-MM-DD" no fuso BR
+}
+
 router.get("/pedidook/status", async (req, res): Promise<void> => {
   const configurado = isPedidookConfigured();
 
@@ -328,17 +347,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
 
     const valorCalculado = calcularValorPedido(p.itens);
-    const vencimento = p.faturamento ?? p.previsao_entrega ?? p.emissao ?? new Date().toISOString().slice(0, 10);
+    const vencimento = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? toDateBR(p.emissao) ?? brDateFormatter.format(new Date());
 
     const statusPedido = mapPedidookStatus(p.situacao);
     faturaRows.push({
       pedidookPedidoId: String(p.id),
       clienteId,
       valor: valorCalculado.toFixed(2),
-      vencimento: vencimento.slice(0, 10),
+      vencimento,
       status: statusPedido,
       pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
-      emissao: p.emissao ? p.emissao.slice(0, 10) : null,
+      emissao: toDateBR(p.emissao),
       numeroPedido: p.numero != null ? String(p.numero) : null,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : null,
       descricao: p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk",
@@ -347,8 +366,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
       pedidookSituacao: p.situacao ?? null,
       pedidookStatus: p.status ?? null,
       pedidookOrdemCompra: p.ordem_compra ?? null,
-      pedidookFaturamento: p.faturamento ? p.faturamento.slice(0, 10) : null,
-      pedidookPrevisaoEntrega: p.previsao_entrega ? p.previsao_entrega.slice(0, 10) : null,
+      pedidookFaturamento: toDateBR(p.faturamento),
+      pedidookPrevisaoEntrega: toDateBR(p.previsao_entrega),
       pedidookIdVendedor: p.id_vendedor != null ? String(p.id_vendedor) : null,
       pedidookValorFrete: p.valor_frete != null ? String(p.valor_frete) : null,
       pedidookTipoDesconto: p.tipo_desconto_acrescimo ?? null,
@@ -578,14 +597,14 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
     }
 
     const valorCalculado = calcularValorPedido(p.itens);
-    const vencimento = p.faturamento ?? p.previsao_entrega ?? p.emissao ?? fatura.vencimento;
+    const vencimento = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? toDateBR(p.emissao) ?? fatura.vencimento;
     const novoStatus = mapPedidookStatus(p.situacao);
     const novoValor = valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor;
     const virouPago = novoStatus === "pago";
 
     await db.update(faturasTable).set({
       valor: novoValor,
-      vencimento: vencimento.slice(0, 10),
+      vencimento,
       status: novoStatus,
       dataPagamento: virouPago
         ? sql`COALESCE(data_pagamento, NOW())`
@@ -593,7 +612,7 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       pagoR: virouPago
         ? sql`COALESCE(pago_r, ${novoValor})`
         : sql`pago_r`,
-      emissao: p.emissao ? p.emissao.slice(0, 10) : fatura.emissao,
+      emissao: toDateBR(p.emissao) ?? fatura.emissao,
       numeroPedido: p.numero != null ? String(p.numero) : fatura.numeroPedido,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : fatura.pedidookPedidoNumero,
       descricao: p.numero != null ? `Pedido #${p.numero}` : fatura.descricao,
@@ -602,8 +621,8 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       pedidookSituacao: p.situacao ?? null,
       pedidookStatus: p.status ?? null,
       pedidookOrdemCompra: p.ordem_compra ?? null,
-      pedidookFaturamento: p.faturamento ? p.faturamento.slice(0, 10) : null,
-      pedidookPrevisaoEntrega: p.previsao_entrega ? p.previsao_entrega.slice(0, 10) : null,
+      pedidookFaturamento: toDateBR(p.faturamento),
+      pedidookPrevisaoEntrega: toDateBR(p.previsao_entrega),
       pedidookIdVendedor: p.id_vendedor != null ? String(p.id_vendedor) : null,
       pedidookValorFrete: p.valor_frete != null ? String(p.valor_frete) : null,
       pedidookTipoDesconto: p.tipo_desconto_acrescimo ?? null,
