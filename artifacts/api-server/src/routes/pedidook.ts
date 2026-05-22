@@ -329,6 +329,15 @@ export async function executarSync(alteradoApos?: string): Promise<{
   const faturaRows: FaturaRow[] = [];
   const pedidookIdsExcluidos: string[] = [];
 
+  // Log diagnóstico: mostra campos reais do primeiro pedido para validar nosso_numero
+  if (pedidos.length > 0) {
+    const amostra = pedidos[0];
+    const camposRaw = Object.entries(amostra as unknown as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined && v !== null)
+      .map(([k, v]) => `${k}=${typeof v === "object" ? "[obj]" : String(v).slice(0, 40)}`);
+    logger.info({ pedidoId: amostra.id, nosso_numero: (amostra as unknown as Record<string, unknown>)["nosso_numero"], campos: camposRaw }, "pedidook campos amostra (1º pedido)");
+  }
+
   for (const p of pedidos) {
     if (!p.id_cliente) continue;
 
