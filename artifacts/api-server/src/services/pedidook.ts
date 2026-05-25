@@ -254,20 +254,24 @@ export function mapPedidookStatus(situacao?: string | null): "pendente" | "atras
   if (!situacao) return "pendente";
   // Normaliza: minúsculas + remove acentos para comparação robusta
   const s = situacao.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  // Termos que indicam pagamento confirmado / baixa
+
+  // Termos que indicam pagamento CONFIRMADO / baixa financeira
+  // ATENÇÃO: "faturado" = NF-e emitida, NÃO pago → não entra aqui
+  // ATENÇÃO: "aprovado" = pedido aprovado/aceito, NÃO pago → não entra aqui
   if (
     s.includes("pago") ||
-    s.includes("faturado") ||
-    s.includes("entregue") ||
-    s.includes("concluido") ||
-    s.includes("aprovado") ||
     s.includes("baixado") ||
     s.includes("liquidado") ||
     s.includes("quitado") ||
-    s.includes("recebido")
+    s.includes("recebido") ||
+    s.includes("concluido") ||
+    s.includes("entregue")
   ) return "pago";
+
   // Termos que indicam inadimplência / cancelamento
   if (s.includes("cancelado") || s.includes("vencido") || s.includes("inadimplente") || s.includes("devolvido")) return "atrasado";
+
+  // "faturado", "aprovado", "pendente", "em andamento", etc. → ainda a receber
   return "pendente";
 }
 

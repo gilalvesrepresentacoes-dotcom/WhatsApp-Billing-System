@@ -107,7 +107,8 @@ Funcionalidades:
 - Importação de clientes do PedidoOk → clientes CobraWhats (dedup por `pedidook_cliente_id`)
 - Importação de pedidos do PedidoOk → faturas CobraWhats (dedup por `pedidook_pedido_id`)
 - Botão "Sincronizar Agora" na página Configurações → card "Integração PedidoOk"
-- Mapeamento de status: pago/faturado/entregue → pago | cancelado/vencido → atrasado | resto → pendente
+- Mapeamento de status: pago/baixado/liquidado/quitado/recebido/concluido/entregue → pago | cancelado/vencido/inadimplente/devolvido → atrasado | faturado/aprovado/pendente/em andamento → pendente
+- **ATENÇÃO**: "Faturado" no PedidoOk = NF-e emitida, NÃO pago. Não mapear para "pago".
 
 ## Pointers
 

@@ -414,12 +414,24 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
+  // Deduplicar por pedidookPedidoId — o PedidoOk pode retornar o mesmo pedido
+  // em duas páginas consecutivas, causando conflito no INSERT em lote.
+  const faturaRowsDedup = Array.from(
+    faturaRows.reduce((map, row) => {
+      map.set(row.pedidookPedidoId!, row); // última ocorrência ganha
+      return map;
+    }, new Map<string, (typeof faturaRows)[number]>()).values(),
+  );
+  if (faturaRowsDedup.length < faturaRows.length) {
+    logger.info({ total: faturaRows.length, dedup: faturaRowsDedup.length }, "faturas duplicadas removidas antes do upsert");
+  }
+
   // Corrigir sequence de faturas antes de inserir (pode estar atrás do max id
   // quando registros foram inseridos com IDs explícitos via seed/migração)
   await db.execute(sql`SELECT setval('faturas_id_seq', COALESCE((SELECT MAX(id) FROM faturas), 1))`).catch(() => {});
 
-  for (let i = 0; i < faturaRows.length; i += BATCH) {
-    const lote = faturaRows.slice(i, i + BATCH);
+  for (let i = 0; i < faturaRowsDedup.length; i += BATCH) {
+    const lote = faturaRowsDedup.slice(i, i + BATCH);
     try {
       await db
         .insert(faturasTable)
