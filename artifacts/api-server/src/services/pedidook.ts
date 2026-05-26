@@ -137,6 +137,21 @@ export interface PedidookPedido {
   itens?: PedidookItem[];
 }
 
+export interface PedidookCobranca {
+  id: number;
+  id_pedido?: number | null;
+  id_cliente?: number;
+  valor: number;
+  valor_pago?: number;
+  vencimento?: string;
+  pagamento?: string | null;
+  emissao?: string;
+  forma_pagamento?: string;
+  referente?: string;
+  excluido?: boolean;
+  ultima_alteracao?: string;
+}
+
 interface PedidookClienteListResponse {
   clientes?: PedidookCliente[];
   href_proxima_pagina?: string | null;
@@ -145,6 +160,12 @@ interface PedidookClienteListResponse {
 
 interface PedidookPedidoListResponse {
   pedidos?: PedidookPedido[];
+  href_proxima_pagina?: string | null;
+  erros?: Array<{ codigo: number; mensagem: string }>;
+}
+
+interface PedidookCobrancaListResponse {
+  cobrancas?: PedidookCobranca[];
   href_proxima_pagina?: string | null;
   erros?: Array<{ codigo: number; mensagem: string }>;
 }
@@ -186,6 +207,24 @@ export async function fetchPedidos(alteradoApos?: string): Promise<PedidookPedid
     const data = await httpsGet(url, headers) as PedidookPedidoListResponse;
     checkErros(data);
     results.push(...(data.pedidos ?? []));
+    url = data.href_proxima_pagina ?? null;
+  }
+
+  return results;
+}
+
+export async function fetchCobrancas(alteradoApos?: string): Promise<PedidookCobranca[]> {
+  const headers = getHeaders();
+  const results: PedidookCobranca[] = [];
+  const base = alteradoApos
+    ? `${PEDIDOOK_BASE}/cobrancas/?alterado_apos=${encodeURIComponent(alteradoApos)}`
+    : `${PEDIDOOK_BASE}/cobrancas/`;
+  let url: string | null = base;
+
+  while (url) {
+    const data = await httpsGet(url, headers) as PedidookCobrancaListResponse;
+    if (data.erros && data.erros.length > 0) break; // endpoint pode não existir em todas as contas
+    results.push(...(data.cobrancas ?? []));
     url = data.href_proxima_pagina ?? null;
   }
 

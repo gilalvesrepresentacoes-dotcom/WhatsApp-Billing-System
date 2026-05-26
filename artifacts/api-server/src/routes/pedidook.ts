@@ -6,6 +6,7 @@ import {
   isPedidookConfigured,
   fetchClientes,
   fetchPedidos,
+  fetchCobrancas,
   fetchPedidoById,
   fetchRaw,
   testarConexao,
@@ -14,6 +15,7 @@ import {
   normalizarCnpjCpf,
   type PedidookCliente,
   type PedidookPedido,
+  type PedidookCobranca,
 } from "../services/pedidook";
 import { logger } from "../lib/logger";
 
@@ -144,10 +146,21 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
-  const [clientes, pedidos] = await Promise.all([
+  const [clientes, pedidos, cobrancas] = await Promise.all([
     fetchClientes(alteradoApos).catch((e: Error) => { erros.push(`Clientes: ${e.message}`); return [] as PedidookCliente[]; }),
     fetchPedidos(alteradoApos).catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
+    fetchCobrancas(alteradoApos).catch(() => [] as PedidookCobranca[]), // opcional — silencia erro se conta não tiver módulo
   ]);
+
+  // Indexa cobranças por id_pedido (apenas não excluídas, com id_pedido preenchido)
+  const cobrancasByPedidoId = new Map<number, PedidookCobranca[]>();
+  for (const c of cobrancas) {
+    if (!c.id_pedido || c.excluido) continue;
+    const arr = cobrancasByPedidoId.get(c.id_pedido) ?? [];
+    arr.push(c);
+    cobrancasByPedidoId.set(c.id_pedido, arr);
+  }
+  logger.info({ totalCobrancas: cobrancas.length, pedidosComCobranca: cobrancasByPedidoId.size }, "cobranças PedidoOk carregadas");
 
   type ClienteRow = typeof clientesTable.$inferInsert;
   const clienteRows: ClienteRow[] = clientes.map((c) => {
@@ -465,9 +478,55 @@ export async function executarSync(alteradoApos?: string): Promise<{
       nossoNumero: p.nosso_numero ?? null,
     } satisfies Partial<typeof faturasTable.$inferInsert>;
 
-    if (numParcelas <= 1) {
-      // ── Pagamento único ──────────────────────────────────────────────────────
-      // Usa pedido_id direto como chave. Compatível com registros já existentes.
+    // ── Cobranças do pedido (módulo financeiro PedidoOk) ─────────────────────
+    // As cobranças têm vencimento real, valor_pago e data de pagamento.
+    // São mais confiáveis que condicao_pagamento para status e vencimento.
+    const cobrancasDoPedido = (cobrancasByPedidoId.get(p.id) ?? [])
+      .sort((a, b) => (a.vencimento ?? "").localeCompare(b.vencimento ?? ""));
+    const numCobrancas = cobrancasDoPedido.length;
+
+    if (numCobrancas > 0) {
+      // ── Com cobranças: usa dados financeiros reais ────────────────────────────
+      if (numCobrancas === 1) {
+        const c = cobrancasDoPedido[0]!;
+        const isPago = (c.valor_pago ?? 0) >= c.valor && c.valor > 0;
+        const descricao = p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk";
+        faturaRows.push({
+          ...camposBase,
+          pedidookPedidoId: String(p.id),
+          valor: c.valor.toFixed(2),
+          vencimento: toDateBR(c.vencimento) ?? baseDate,
+          status: isPago ? "pago" : statusPedido,
+          pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
+          dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
+          formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+          descricao,
+        });
+      } else {
+        // Múltiplas cobranças → uma fatura por cobrança
+        pedidookIdsSemFaturamento.push(String(p.id)); // marca {pedido_id} sem sufixo p/ exclusão
+        for (let idx = 0; idx < numCobrancas; idx++) {
+          const c = cobrancasDoPedido[idx]!;
+          const parcelaNum = idx + 1;
+          const isPago = (c.valor_pago ?? 0) >= c.valor && c.valor > 0;
+          const descricao = p.numero != null
+            ? `Pedido #${p.numero} - Parcela ${parcelaNum}/${numCobrancas}`
+            : `Pedido PedidoOk - Parcela ${parcelaNum}/${numCobrancas}`;
+          faturaRows.push({
+            ...camposBase,
+            pedidookPedidoId: `${p.id}-p${parcelaNum}`,
+            valor: c.valor.toFixed(2),
+            vencimento: toDateBR(c.vencimento) ?? baseDate,
+            status: isPago ? "pago" : statusPedido,
+            pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
+            dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
+            formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+            descricao,
+          });
+        }
+      }
+    } else if (numParcelas <= 1) {
+      // ── Sem cobranças, pagamento único ──────────────────────────────────────
       const vencimento = numParcelas === 1 && parcelas[0]! > 0
         ? addDaysBR(baseDate, parcelas[0]!)
         : baseDate;
@@ -482,15 +541,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
         descricao,
       });
     } else {
-      // ── Pedido parcelado → uma fatura por parcela ────────────────────────────
-      // Chave: "{pedido_id}-p{N}" — o registro "{pedido_id}" antigo (sem sufixo)
-      // é marcado para exclusão para evitar duplicidade.
+      // ── Sem cobranças, pedido parcelado por condicao_pagamento ──────────────
       pedidookIdsSemFaturamento.push(String(p.id));
-
-      // Divide o valor entre as parcelas; a última absorve o arredondamento.
       const valorParcela = Math.floor((valorCalculado / numParcelas) * 100) / 100;
       const valorUltima = Math.round((valorCalculado - valorParcela * (numParcelas - 1)) * 100) / 100;
-
       for (let idx = 0; idx < numParcelas; idx++) {
         const dias = parcelas[idx]!;
         const parcelaNum = idx + 1;
