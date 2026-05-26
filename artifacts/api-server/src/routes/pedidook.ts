@@ -144,6 +144,24 @@ export async function executarSync(alteradoApos?: string): Promise<{
     } catch (e) {
       logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk antes do sync");
     }
+
+    // ── Limpeza de clientes PedidoOk ─────────────────────────────────────────
+    // Remove clientes originados do PedidoOk que não possuem faturas vinculadas
+    // (faturas manuais preservam o cliente). Após a limpeza, o upsert reimporta
+    // todos os clientes com dados atualizados, eliminando registros obsoletos.
+    try {
+      const rc = await db.execute(sql`
+        DELETE FROM clientes
+        WHERE pedidook_cliente_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM faturas WHERE faturas.cliente_id = clientes.id
+          )
+      `);
+      const clientesRemovidos = typeof rc.rowCount === "number" ? rc.rowCount : 0;
+      logger.info({ clientesRemovidos }, "Clientes PedidoOk removidos para resync completo");
+    } catch (e) {
+      logger.warn({ err: e }, "Falha ao limpar clientes PedidoOk antes do sync");
+    }
   }
 
   const [clientes, pedidos, cobrancas] = await Promise.all([
