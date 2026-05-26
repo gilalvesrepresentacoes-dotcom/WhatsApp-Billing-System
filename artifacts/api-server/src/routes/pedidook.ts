@@ -92,9 +92,16 @@ router.get("/pedidook/status", async (req, res): Promise<void> => {
   });
 });
 
+// ── Mutex global: impede execuções simultâneas de qualquer sync ─────────────
+let syncEmAndamento = false;
+
 router.post("/pedidook/sync", requireAdmin, async (req, res): Promise<void> => {
   if (!isPedidookConfigured()) {
     res.status(400).json({ error: "Integração PedidoOk não configurada. Adicione PEDIDOOK_API_TOKEN e PEDIDOOK_TOKEN_PARCEIRO." });
+    return;
+  }
+  if (syncEmAndamento) {
+    res.status(409).json({ error: "Sincronização já em andamento. Aguarde o término antes de iniciar outra." });
     return;
   }
   try {
@@ -114,6 +121,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
   erros: string[];
   duracaoMs: number;
 }> {
+  if (syncEmAndamento) {
+    logger.warn("executarSync ignorado: sync já em andamento");
+    return { clientesSincronizados: 0, faturasSincronizadas: 0, erros: ["Sync já em andamento — tente novamente em alguns minutos."], duracaoMs: 0 };
+  }
+  syncEmAndamento = true;
   const inicio = Date.now();
   const erros: string[] = [];
   let clientesSincronizados = 0;
@@ -725,13 +737,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
-  const propagResult = await propagarStatusFaturasManuals();
-  logger.info({ propagResult }, "propagação de status concluída");
+  try {
+    const propagResult = await propagarStatusFaturasManuals();
+    logger.info({ propagResult }, "propagação de status concluída");
 
-  const agora = new Date();
-  await db.update(configuracoesTable).set({ pedidookUltimaSincronizacao: agora }).catch(() => {});
+    const agora = new Date();
+    await db.update(configuracoesTable).set({ pedidookUltimaSincronizacao: agora }).catch(() => {});
 
-  return { clientesSincronizados, faturasSincronizadas, erros, duracaoMs: Date.now() - inicio };
+    return { clientesSincronizados, faturasSincronizadas, erros, duracaoMs: Date.now() - inicio };
+  } finally {
+    syncEmAndamento = false;
+  }
 }
 
 // ── Propagação de status de faturas manuais ──────────────────────────────────
