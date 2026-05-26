@@ -16,6 +16,7 @@ export const pixExtracoesTable = pgTable("pix_extracoes", {
   parcela: integer("parcela"),
   parcelaTotal: integer("parcela_total"),
   pixCode: text("pix_code").notNull(),
+  nossoNumero: text("nosso_numero"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

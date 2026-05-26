@@ -779,6 +779,8 @@ export interface PixExtracao {
   parcelaTotal?: number | null;
   pixCode: string;
   /** @nullable */
+  nossoNumero?: string | null;
+  /** @nullable */
   sugestaoClienteId?: number | null;
   /** @nullable */
   sugestaoClienteNome?: string | null;
@@ -794,6 +796,7 @@ export interface PixExtracaoInput {
   parcela?: number;
   parcelaTotal?: number;
   pixCode: string;
+  nossoNumero?: string;
 }
 
 export interface PixVincularInput {
@@ -801,6 +804,8 @@ export interface PixVincularInput {
   clienteId?: number | null;
   /** @nullable */
   faturaId?: number | null;
+  /** @nullable */
+  nossoNumero?: string | null;
 }
 
 export interface PedidookStatus {

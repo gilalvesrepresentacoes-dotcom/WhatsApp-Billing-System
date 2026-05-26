@@ -34,6 +34,8 @@ export interface PixExtracao {
   parcelaTotal?: number | null;
   pixCode: string;
   /** @nullable */
+  nossoNumero?: string | null;
+  /** @nullable */
   sugestaoClienteId?: number | null;
   /** @nullable */
   sugestaoClienteNome?: string | null;

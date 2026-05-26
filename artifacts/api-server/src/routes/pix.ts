@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomBytes } from "crypto";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { db, pixExtracoesTable, clientesTable, configuracoesTable } from "@workspace/db";
+import { db, pixExtracoesTable, clientesTable, configuracoesTable, faturasTable } from "@workspace/db";
 import { eq, desc, ilike } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middleware";
@@ -18,11 +18,13 @@ interface PixSalvarBody {
   vencimento?: string;
   parcela?: number;
   parcelaTotal?: number;
+  nossoNumero?: string;
 }
 
 interface PixVincularBody {
   clienteId?: number | null;
   faturaId?: number | null;
+  nossoNumero?: string | null;
 }
 
 function gerarShortCode(): string {
@@ -416,7 +418,7 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
   const body = req.body as PixSalvarBody;
   if (!body?.pixCode) { res.status(400).json({ error: "pixCode é obrigatório" }); return; }
 
-  const { pixCode, clienteNome, cedente, referente, valor, vencimento, parcela, parcelaTotal } = body;
+  const { pixCode, clienteNome, cedente, referente, valor, vencimento, parcela, parcelaTotal, nossoNumero } = body;
   const token = randomBytes(24).toString("hex");
   const shortCode = gerarShortCode();
 
@@ -432,6 +434,7 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
       vencimento: vencimento ?? null,
       parcela: parcela ?? null,
       parcelaTotal: parcelaTotal ?? null,
+      nossoNumero: nossoNumero ?? null,
     }).returning();
 
     const sugestao = await sugerirCliente(clienteNome);
@@ -465,11 +468,22 @@ router.patch("/pix/:id/vincular", requireAuth, async (req, res): Promise<void> =
       .set({
         clienteId: body.clienteId ?? null,
         faturaId: body.faturaId ?? null,
+        ...(body.nossoNumero !== undefined && { nossoNumero: body.nossoNumero }),
       })
       .where(eq(pixExtracoesTable.id, id))
       .returning();
 
     if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
+
+    // Se vinculando a uma fatura e trouxe nosso número, propaga para a fatura
+    const targetFaturaId = body.faturaId ?? row.faturaId;
+    const nossoNumeroFinal = body.nossoNumero ?? row.nossoNumero;
+    if (targetFaturaId && nossoNumeroFinal) {
+      await db.update(faturasTable)
+        .set({ nossoNumero: nossoNumeroFinal })
+        .where(eq(faturasTable.id, targetFaturaId));
+    }
+
     res.json(formatExtracao(row));
   } catch (e) {
     logger.error({ err: e }, "Erro ao vincular extração PIX");

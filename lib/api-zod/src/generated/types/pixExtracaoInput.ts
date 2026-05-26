@@ -15,4 +15,5 @@ export interface PixExtracaoInput {
   parcela?: number;
   parcelaTotal?: number;
   pixCode: string;
+  nossoNumero?: string;
 }

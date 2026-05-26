@@ -1312,6 +1312,7 @@ export const ListarPixExtracoesResponseItem = zod.object({
   parcela: zod.number().nullish(),
   parcelaTotal: zod.number().nullish(),
   pixCode: zod.string(),
+  nossoNumero: zod.string().nullish(),
   sugestaoClienteId: zod.number().nullish(),
   sugestaoClienteNome: zod.string().nullish(),
   createdAt: zod.string(),
@@ -1332,6 +1333,7 @@ export const SalvarPixExtracaoBody = zod.object({
   parcela: zod.number().optional(),
   parcelaTotal: zod.number().optional(),
   pixCode: zod.string(),
+  nossoNumero: zod.string().optional(),
 });
 
 /**
@@ -1360,6 +1362,7 @@ export const GetPixLinkResponse = zod.object({
   parcela: zod.number().nullish(),
   parcelaTotal: zod.number().nullish(),
   pixCode: zod.string(),
+  nossoNumero: zod.string().nullish(),
   sugestaoClienteId: zod.number().nullish(),
   sugestaoClienteNome: zod.string().nullish(),
   createdAt: zod.string(),
@@ -1382,6 +1385,7 @@ export const VincularPixExtracaoParams = zod.object({
 export const VincularPixExtracaoBody = zod.object({
   clienteId: zod.number().nullish(),
   faturaId: zod.number().nullish(),
+  nossoNumero: zod.string().nullish(),
 });
 
 export const VincularPixExtracaoResponse = zod.object({
@@ -1403,6 +1407,7 @@ export const VincularPixExtracaoResponse = zod.object({
   parcela: zod.number().nullish(),
   parcelaTotal: zod.number().nullish(),
   pixCode: zod.string(),
+  nossoNumero: zod.string().nullish(),
   sugestaoClienteId: zod.number().nullish(),
   sugestaoClienteNome: zod.string().nullish(),
   createdAt: zod.string(),

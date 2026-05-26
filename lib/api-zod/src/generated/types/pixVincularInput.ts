@@ -11,4 +11,6 @@ export interface PixVincularInput {
   clienteId?: number | null;
   /** @nullable */
   faturaId?: number | null;
+  /** @nullable */
+  nossoNumero?: string | null;
 }

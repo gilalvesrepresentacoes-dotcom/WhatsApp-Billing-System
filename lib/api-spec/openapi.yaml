@@ -2233,6 +2233,8 @@ components:
           type: ["integer", "null"]
         pixCode:
           type: string
+        nossoNumero:
+          type: ["string", "null"]
         sugestaoClienteId:
           type: ["integer", "null"]
         sugestaoClienteNome:
@@ -2260,6 +2262,8 @@ components:
           type: integer
         pixCode:
           type: string
+        nossoNumero:
+          type: string
 
     PixVincularInput:
       type: object
@@ -2268,6 +2272,8 @@ components:
           type: ["integer", "null"]
         faturaId:
           type: ["integer", "null"]
+        nossoNumero:
+          type: ["string", "null"]
 
     PedidookStatus:
       type: object

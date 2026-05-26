@@ -227,7 +227,18 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador, valorTexto };
+  // Nosso Número — "Nosso Número: 8/00000000007" ou "Nosso Número 00000000007"
+  let nossoNumero: string | undefined;
+  const nossoPatterns = [
+    /nosso\s+n[uú]mero\s*[:\-]?\s*([\d\/\.\-]+)/i,
+    /n\s*[uú]\s*mero\s+do\s+documento\s*[:\-]?\s*([\d\/\.\-]+)/i,
+  ];
+  for (const pat of nossoPatterns) {
+    const m = texto.match(pat);
+    if (m) { nossoNumero = m[1].trim(); break; }
+  }
+
+  return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador, valorTexto, nossoNumero };
 }
 
 // ── Tipo local ────────────────────────────────────────────────────────────────
@@ -283,6 +294,13 @@ function PixCard({
                 {/* Referente */}
                 {item.referente && (
                   <p className="text-xs italic text-muted-foreground mt-2 truncate">{item.referente}</p>
+                )}
+                {/* Nosso Número */}
+                {item.nossoNumero && (
+                  <p className="text-xs text-muted-foreground mt-1 truncate">
+                    <span className="font-semibold text-foreground/70">Nosso Nº:</span>{" "}
+                    <span className="font-mono">{item.nossoNumero}</span>
+                  </p>
                 )}
               </div>
               <button
@@ -430,6 +448,7 @@ export default function ExtratorPix() {
           vencimento: dadosTexto.vencimento,
           parcela: dadosTexto.parcela,
           parcelaTotal: dadosTexto.parcelaTotal,
+          nossoNumero: dadosTexto.nossoNumero,
         },
       }, {
         onSuccess: (novoItem) => {
