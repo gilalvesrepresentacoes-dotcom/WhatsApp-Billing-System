@@ -151,6 +151,14 @@ export interface PedidookCobranca {
   categoria?: string | null;
   detalhe_pagamento?: string | null;
   observacao?: string | null;
+  nosso_numero?: string | null;
+  carteira_cnab?: string | null;
+  id_carteira_cnab?: number | null;
+  numero_remessa?: string | null;
+  data_remessa?: string | null;
+  data_retorno?: string | null;
+  status_registro_bancario?: string | null;
+  desconto_pago_ate?: string | null;
   referente?: string;
   excluido?: boolean;
   ultima_alteracao?: string;
