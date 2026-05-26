@@ -356,6 +356,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
     // NÃO devem ser importados. Se já existirem no banco (sync antigo), são removidos.
     const situacaoNorm = (p.situacao ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const pedidoConcluido =
+      situacaoNorm.includes("faturado") ||   // NF-e emitida → cobrança válida
       situacaoNorm.includes("concluido") ||
       situacaoNorm.includes("entregue") ||
       situacaoNorm.includes("baixado") ||
