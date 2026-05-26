@@ -48,6 +48,7 @@ type Frequencia = "diario" | "semanal" | "mensal";
 interface BackupConfig {
   ativo: boolean;
   frequencia: Frequencia;
+  horario: string; // "HH:MM" – horário preferido do dia para o backup
   automatico: boolean;
   downloadAutomatico: boolean;
   ultimoBackup: string | null;
@@ -58,6 +59,7 @@ const CONFIG_KEY = "cobrawhats:backupConfig";
 const DEFAULT_CONFIG: BackupConfig = {
   ativo: true,
   frequencia: "semanal",
+  horario: "08:00",
   automatico: false,
   downloadAutomatico: false,
   ultimoBackup: null,
@@ -100,13 +102,26 @@ function formatDateTime(iso: string): string {
   });
 }
 
+/** Calcula a data/hora do próximo backup com base no último e no horário configurado. */
+function calcProximoBackup(cfg: BackupConfig): Date {
+  const diasMs = FREQUENCIA_DIAS[cfg.frequencia] * 24 * 60 * 60 * 1000;
+  const [hh, mm] = (cfg.horario ?? "08:00").split(":").map(Number);
+  if (!cfg.ultimoBackup) {
+    // Primeiro backup: hoje no horário configurado (ou amanhã se já passou hoje)
+    const hoje = new Date();
+    hoje.setHours(hh, mm, 0, 0);
+    if (Date.now() >= hoje.getTime()) hoje.setDate(hoje.getDate() + 1);
+    return hoje;
+  }
+  const base = new Date(new Date(cfg.ultimoBackup).getTime() + diasMs);
+  base.setHours(hh, mm, 0, 0);
+  return base;
+}
+
 function isBackupDue(cfg: BackupConfig): boolean {
   if (!cfg.ativo && !cfg.automatico) return false;
   if (!cfg.ultimoBackup) return true;
-  const ultimo = new Date(cfg.ultimoBackup).getTime();
-  const agora = Date.now();
-  const diasMs = FREQUENCIA_DIAS[cfg.frequencia] * 24 * 60 * 60 * 1000;
-  return agora - ultimo >= diasMs;
+  return Date.now() >= calcProximoBackup(cfg).getTime();
 }
 
 function isSnoozed(cfg: BackupConfig): boolean {
@@ -116,9 +131,7 @@ function isSnoozed(cfg: BackupConfig): boolean {
 
 function proximoBackup(cfg: BackupConfig): string {
   if (!cfg.ultimoBackup) return "Após o primeiro backup";
-  const ultimo = new Date(cfg.ultimoBackup).getTime();
-  const diasMs = FREQUENCIA_DIAS[cfg.frequencia] * 24 * 60 * 60 * 1000;
-  return formatDateTime(new Date(ultimo + diasMs).toISOString());
+  return formatDateTime(calcProximoBackup(cfg).toISOString());
 }
 
 async function triggerDownload(id: number, criadoEm: string, tipo: string) {
@@ -452,6 +465,23 @@ export default function Backups() {
                   <SelectItem value="mensal">Mensal</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Horário preferido */}
+            <div className="space-y-2">
+              <Label htmlFor="horario-backup" className="text-sm font-medium">Horário do Backup</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  id="horario-backup"
+                  type="time"
+                  value={configDraft.horario ?? "08:00"}
+                  onChange={(e) => setConfigDraft({ ...configDraft, horario: e.target.value })}
+                  className="flex h-9 w-32 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+                <p className="text-xs text-muted-foreground">
+                  O backup automático será realizado neste horário
+                </p>
+              </div>
             </div>
 
             {/* Backup Automático */}
