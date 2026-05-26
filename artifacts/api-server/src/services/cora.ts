@@ -327,6 +327,88 @@ export interface CoraEndpoint {
   active: boolean;
 }
 
+export interface CoraInvoiceDetalhe {
+  coraId: string;
+  ourNumber: string | null;
+  customerDocument: string | null;
+  customerName: string | null;
+  serviceName: string | null;
+  totalAmount: number;
+  dueDate: string | null;
+  status: string;
+}
+
+export async function listarCoraInvoicesComDetalhes(): Promise<CoraInvoiceDetalhe[]> {
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
+
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getApiHost();
+  const authHeader = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+
+  interface ListItem {
+    id: string;
+    status: string;
+    customer_document: string | null;
+    customer_name: string | null;
+    total_amount: number;
+    due_date: string | null;
+  }
+
+  const allItems: ListItem[] = [];
+  let nextPageToken: string | null = null;
+
+  do {
+    const path = nextPageToken
+      ? `/v2/invoices?page_token=${encodeURIComponent(nextPageToken)}`
+      : `/v2/invoices`;
+    const res = await httpsRequest(host, path, "GET", null, authHeader, agent);
+    if (res.status !== 200) {
+      throw new Error(`Cora listar invoices falhou (${res.status}): ${JSON.stringify(res.data)}`);
+    }
+    const data = res.data as { items?: ListItem[]; next_page?: string | null };
+    allItems.push(...(data.items ?? []));
+    nextPageToken = data.next_page ?? null;
+  } while (nextPageToken);
+
+  const results: CoraInvoiceDetalhe[] = [];
+
+  for (const item of allItems) {
+    try {
+      const det = await httpsRequest(host, `/v2/invoices/${item.id}`, "GET", null, authHeader, agent);
+      if (det.status !== 200) continue;
+
+      const d = det.data as {
+        id: string;
+        status: string;
+        total_amount: number;
+        payment_terms?: { due_date?: string };
+        customer?: { name?: string; document?: { identity?: string } };
+        services?: Array<{ name?: string }>;
+        payment_options?: { bank_slip?: { our_number?: string } };
+      };
+
+      results.push({
+        coraId: item.id,
+        ourNumber: d.payment_options?.bank_slip?.our_number ?? null,
+        customerDocument: d.customer?.document?.identity ?? item.customer_document,
+        customerName: d.customer?.name ?? item.customer_name,
+        serviceName: d.services?.[0]?.name ?? null,
+        totalAmount: d.total_amount ?? item.total_amount,
+        dueDate: d.payment_terms?.due_date ?? item.due_date,
+        status: d.status ?? item.status,
+      });
+    } catch {
+      // pular invoice com erro
+    }
+  }
+
+  return results;
+}
+
 export async function listarWebhooks(): Promise<CoraEndpoint[]> {
   if (!isCoraConfigured()) throw new Error("Cora não configurado");
 

@@ -594,6 +594,23 @@ paths:
         "502":
           description: Erro na API Cora
 
+  /cora/sync-nosso-numero:
+    post:
+      operationId: coraSyncNossoNumero
+      tags: [configuracoes]
+      summary: Busca nosso número dos boletos diretamente na Cora e atualiza as faturas correspondentes
+      responses:
+        "200":
+          description: Sincronização concluída
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoraSyncNossoNumeroResult"
+        "400":
+          description: Cora não configurado
+        "502":
+          description: Erro na API Cora
+
   /cora/faturas/{id}/emitir:
     post:
       operationId: coraEmitirBoleto
@@ -2264,6 +2281,19 @@ components:
           type: integer
         totalFaturasSincronizadas:
           type: integer
+
+    CoraSyncNossoNumeroResult:
+      type: object
+      required: [total, atualizados, erros]
+      properties:
+        total:
+          type: integer
+        atualizados:
+          type: integer
+        erros:
+          type: array
+          items:
+            type: string
 
     PedidookSyncResult:
       type: object

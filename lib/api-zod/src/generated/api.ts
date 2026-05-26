@@ -651,6 +651,15 @@ export const CoraRegistrarWebhookResponse = zod.object({
 });
 
 /**
+ * @summary Busca nosso número dos boletos diretamente na Cora e atualiza as faturas correspondentes
+ */
+export const CoraSyncNossoNumeroResponse = zod.object({
+  total: zod.number(),
+  atualizados: zod.number(),
+  erros: zod.array(zod.string()),
+});
+
+/**
  * @summary Emite boleto Cora para uma fatura
  */
 export const CoraEmitirBoletoParams = zod.object({

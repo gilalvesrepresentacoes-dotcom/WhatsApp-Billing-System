@@ -36,6 +36,7 @@ import type {
   CoraRegistrarWebhookInput,
   CoraRegistrarWebhookResult,
   CoraStatus,
+  CoraSyncNossoNumeroResult,
   CoraWebhookEndpoint,
   CoraWebhookInput,
   CriarUsuarioInput,
@@ -2521,6 +2522,87 @@ export const useCoraRegistrarWebhook = <
   TContext
 > => {
   return useMutation(getCoraRegistrarWebhookMutationOptions(options));
+};
+
+/**
+ * @summary Busca nosso número dos boletos diretamente na Cora e atualiza as faturas correspondentes
+ */
+export const getCoraSyncNossoNumeroUrl = () => {
+  return `/api/cora/sync-nosso-numero`;
+};
+
+export const coraSyncNossoNumero = async (
+  options?: RequestInit,
+): Promise<CoraSyncNossoNumeroResult> => {
+  return customFetch<CoraSyncNossoNumeroResult>(getCoraSyncNossoNumeroUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCoraSyncNossoNumeroMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraSyncNossoNumero>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof coraSyncNossoNumero>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["coraSyncNossoNumero"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof coraSyncNossoNumero>>,
+    void
+  > = () => {
+    return coraSyncNossoNumero(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CoraSyncNossoNumeroMutationResult = NonNullable<
+  Awaited<ReturnType<typeof coraSyncNossoNumero>>
+>;
+
+export type CoraSyncNossoNumeroMutationError = ErrorType<void>;
+
+/**
+ * @summary Busca nosso número dos boletos diretamente na Cora e atualiza as faturas correspondentes
+ */
+export const useCoraSyncNossoNumero = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof coraSyncNossoNumero>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof coraSyncNossoNumero>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCoraSyncNossoNumeroMutationOptions(options));
 };
 
 /**

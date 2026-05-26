@@ -811,6 +811,12 @@ export interface PedidookStatus {
   totalFaturasSincronizadas?: number;
 }
 
+export interface CoraSyncNossoNumeroResult {
+  total: number;
+  atualizados: number;
+  erros: string[];
+}
+
 export interface PedidookSyncResult {
   clientesSincronizados: number;
   faturasSincronizadas: number;

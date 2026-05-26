@@ -11,6 +11,7 @@ import {
   getCoraDiagnostico,
   registrarWebhook,
   listarWebhooks,
+  listarCoraInvoicesComDetalhes,
 } from "../services/cora";
 import { logger } from "../lib/logger";
 
@@ -264,6 +265,83 @@ router.get("/cora/webhooks", requireAdmin, async (req, res): Promise<void> => {
   } catch (err) {
     logger.error({ err }, "Erro ao listar webhooks Cora");
     res.status(502).json({ error: "Erro ao consultar webhooks na Cora" });
+  }
+});
+
+router.post("/cora/sync-nosso-numero", requireAdmin, async (req, res): Promise<void> => {
+  if (!isCoraConfigured()) {
+    res.status(400).json({ error: "Integração Cora não configurada." });
+    return;
+  }
+
+  try {
+    const invoices = await listarCoraInvoicesComDetalhes();
+
+    let atualizados = 0;
+    const erros: string[] = [];
+
+    for (const inv of invoices) {
+      if (!inv.ourNumber) continue;
+
+      // Extrair número do pedido da descrição: "Referente Ao Pedido 1977\nparcela 4/4"
+      const pedidoMatch = inv.serviceName?.match(/Pedido\s+(\d+)/i);
+      if (!pedidoMatch) continue;
+      const pedidoNumero = pedidoMatch[1]!;
+
+      try {
+        const faturas = await db
+          .select({
+            id: faturasTable.id,
+            nossoNumero: faturasTable.nossoNumero,
+            valor: faturasTable.valor,
+            vencimento: faturasTable.vencimento,
+            clienteId: faturasTable.clienteId,
+          })
+          .from(faturasTable)
+          .where(eq(faturasTable.pedidookPedidoNumero, pedidoNumero));
+
+        let matched = faturas;
+
+        // Para pedidos com múltiplas parcelas, usar valor + vencimento para disambiguar
+        if (matched.length > 1 && inv.totalAmount && inv.dueDate) {
+          const byAmountDate = matched.filter(
+            (f) =>
+              Math.abs(Math.round(parseFloat(f.valor) * 100) - inv.totalAmount) <= 2 &&
+              f.vencimento === inv.dueDate,
+          );
+          if (byAmountDate.length > 0) matched = byAmountDate;
+        }
+
+        for (const fatura of matched) {
+          // Verificar CPF/CNPJ do cliente se disponível na Cora
+          if (inv.customerDocument) {
+            const [cliente] = await db
+              .select({ documento: clientesTable.documento, cnpj: clientesTable.cnpj })
+              .from(clientesTable)
+              .where(eq(clientesTable.id, fatura.clienteId));
+            const docDigits = (cliente?.documento ?? cliente?.cnpj ?? "").replace(/\D/g, "");
+            const coraDoc = inv.customerDocument.replace(/\D/g, "");
+            if (docDigits && coraDoc && docDigits !== coraDoc) continue;
+          }
+
+          if (fatura.nossoNumero !== inv.ourNumber) {
+            await db
+              .update(faturasTable)
+              .set({ nossoNumero: inv.ourNumber })
+              .where(eq(faturasTable.id, fatura.id));
+            atualizados++;
+          }
+        }
+      } catch (e: unknown) {
+        erros.push(`Pedido ${pedidoNumero}: ${(e as Error).message}`);
+      }
+    }
+
+    req.log.info({ total: invoices.length, atualizados }, "sync-nosso-numero concluído");
+    res.json({ total: invoices.length, atualizados, erros });
+  } catch (err) {
+    logger.error({ err }, "Erro ao sincronizar nosso número via Cora");
+    res.status(502).json({ error: `Erro ao buscar invoices na Cora: ${(err as Error).message}` });
   }
 });
 

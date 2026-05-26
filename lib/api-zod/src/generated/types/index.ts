@@ -31,6 +31,7 @@ export * from "./coraEmitirResultCora";
 export * from "./coraRegistrarWebhookInput";
 export * from "./coraRegistrarWebhookResult";
 export * from "./coraStatus";
+export * from "./coraSyncNossoNumeroResult";
 export * from "./coraWebhookEndpoint";
 export * from "./coraWebhookInput";
 export * from "./coraWebhookInputData";

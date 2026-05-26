@@ -14,6 +14,7 @@ import {
   useCoraRegistrarWebhook,
   useGetCoraWebhooks,
   getGetCoraWebhooksQueryKey,
+  useCoraSyncNossoNumero,
   useGetPedidookStatus,
   useSincronizarPedidook,
   getGetPedidookStatusQueryKey,
@@ -1049,6 +1050,7 @@ function CoraCard() {
   const { data: webhooks, refetch: refetchWebhooks } = useGetCoraWebhooks();
   const updateConfig = useUpdateConfiguracoes();
   const registrarWebhook = useCoraRegistrarWebhook();
+  const syncNossoNumero = useCoraSyncNossoNumero();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -1242,6 +1244,51 @@ function CoraCard() {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Busca Nosso Número via Cora */}
+        {configurado && (
+          <div className="rounded-lg border p-4 space-y-2">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">Buscar Nosso Número (Cora)</p>
+                <p className="text-xs text-muted-foreground">
+                  Consulta todos os boletos registrados na Cora e preenche o campo "Nosso Número" nas faturas correspondentes pelo número do pedido.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  syncNossoNumero.mutate(undefined, {
+                    onSuccess: (data) => {
+                      toast({
+                        title: "Nosso Número sincronizado",
+                        description: `${data.atualizados} fatura(s) atualizada(s) de ${data.total} boleto(s) encontrado(s) na Cora.`,
+                      });
+                      if (data.erros.length > 0) {
+                        toast({ title: `${data.erros.length} erro(s)`, description: data.erros[0], variant: "destructive" });
+                      }
+                      queryClient.invalidateQueries({ queryKey: ["listFaturas"] });
+                    },
+                    onError: (err: unknown) => {
+                      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Erro ao buscar na Cora";
+                      toast({ title: "Falha ao sincronizar", description: msg, variant: "destructive" });
+                    },
+                  })
+                }
+                disabled={syncNossoNumero.isPending}
+                className="gap-2 shrink-0"
+              >
+                {syncNossoNumero.isPending ? (
+                  <div className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3 w-3" />
+                )}
+                {syncNossoNumero.isPending ? "Buscando..." : "Buscar Nosso Número"}
+              </Button>
+            </div>
           </div>
         )}
 
