@@ -347,6 +347,12 @@ export async function executarSync(alteradoApos?: string): Promise<{
       continue;
     }
 
+    // ── Importar apenas pedidos que já foram FATURADOS (NF-e emitida) ──────────
+    // O campo `faturamento` é preenchido pelo PedidoOk apenas quando a NF-e é
+    // emitida. Pedidos em aberto / não confirmados não têm esse campo preenchido
+    // e NÃO devem gerar faturas no CobraWhats.
+    if (!p.faturamento) continue;
+
     let clienteId = pedidookIdParaClienteId.get(p.id_cliente);
     if (!clienteId) {
       const [found] = await db.select({ id: clientesTable.id }).from(clientesTable).where(eq(clientesTable.pedidookClienteId, String(p.id_cliente))).limit(1);
@@ -468,9 +474,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookItensJson: sql`excluded.pedidook_itens_json`,
             pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
             nossoNumero: sql`excluded.nosso_numero`,
-            // Registra data e valor de pagamento automaticamente na baixa via PedidoOk
-            dataPagamento: sql`CASE WHEN excluded.status = 'pago' AND faturas.status != 'pago' THEN NOW() ELSE faturas.data_pagamento END`,
-            pagoR: sql`CASE WHEN excluded.status = 'pago' AND faturas.pago_r IS NULL THEN excluded.valor ELSE faturas.pago_r END`,
+            // Registra data e valor de pagamento automaticamente na baixa via PedidoOk.
+            // Se status virou 'pago': preserva data_pagamento existente ou define agora.
+            // Se status NÃO é 'pago': limpa pago_r (evita que valor antigo de sync incorreto persista).
+            dataPagamento: sql`CASE WHEN excluded.status = 'pago' THEN COALESCE(faturas.data_pagamento, NOW()) ELSE faturas.data_pagamento END`,
+            pagoR: sql`CASE WHEN excluded.status = 'pago' THEN COALESCE(faturas.pago_r, excluded.valor) ELSE NULL END`,
             updatedAt: sql`now()`,
           },
         });
