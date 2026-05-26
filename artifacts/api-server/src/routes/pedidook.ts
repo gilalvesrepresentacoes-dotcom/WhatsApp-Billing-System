@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, isNotNull, count, sql, isNull, inArray } from "drizzle-orm";
+import { eq, isNotNull, count, sql, isNull, inArray, and, ne } from "drizzle-orm";
 import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -137,6 +137,38 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // por mudanças de formato (ex.: parcelado → único) entre versões do sync.
   // Além das faturas com pedidookPedidoId preenchido, apaga também registros
   // legados criados por versões antigas do código que não gravavam esse campo.
+  // Salva pagamentos definidos manualmente antes do DELETE — o sync completo
+  // apaga e recria todas as faturas PedidoOk, mas não deve apagar pagamentos
+  // que o usuário registrou no CobraWhats enquanto o PedidoOk ainda não baixou.
+  // Formato: pedidookPedidoId → { status, pagoR, dataPagamento, formaPagamento }
+  type PagoSalvo = {
+    status: string;
+    pagoR: string | null;
+    dataPagamento: Date | null;
+    formaPagamento: string | null;
+  };
+  const pagamentosManuais = new Map<string, PagoSalvo>();
+  if (!alteradoApos) {
+    try {
+      const rows = await db
+        .select({
+          pedidookPedidoId: faturasTable.pedidookPedidoId,
+          status: faturasTable.status,
+          pagoR: faturasTable.pagoR,
+          dataPagamento: faturasTable.dataPagamento,
+          formaPagamento: faturasTable.formaPagamento,
+        })
+        .from(faturasTable)
+        .where(and(isNotNull(faturasTable.pedidookPedidoId), eq(faturasTable.status, "pago")));
+      for (const r of rows) {
+        if (r.pedidookPedidoId) pagamentosManuais.set(r.pedidookPedidoId, r);
+      }
+      logger.info({ count: pagamentosManuais.size }, "pagamentos manuais salvos antes do resync");
+    } catch (e) {
+      logger.warn({ err: e }, "Falha ao salvar pagamentos manuais antes do sync");
+    }
+  }
+
   if (!alteradoApos) {
     try {
       const { rowCount: r1 } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
@@ -675,7 +707,6 @@ export async function executarSync(alteradoApos?: string): Promise<{
             clienteId: sql`excluded.cliente_id`,
             valor: sql`excluded.valor`,
             vencimento: sql`excluded.vencimento`,
-            status: sql`excluded.status`,
             emissao: sql`excluded.emissao`,
             numeroPedido: sql`excluded.numero_pedido`,
             pedidookPedidoNumero: sql`excluded.pedidook_pedido_numero`,
@@ -720,11 +751,21 @@ export async function executarSync(alteradoApos?: string): Promise<{
             multaR: sql`excluded.multa_r`,
             jurosMensalPercent: sql`excluded.juros_mensal_percent`,
             jurosR: sql`excluded.juros_r`,
-            // Registra data e valor de pagamento automaticamente na baixa via PedidoOk.
-            // Se status virou 'pago': preserva data_pagamento existente ou define agora.
-            // Se status NÃO é 'pago': limpa pago_r (evita que valor antigo de sync incorreto persista).
-            dataPagamento: sql`CASE WHEN excluded.status = 'pago' THEN COALESCE(faturas.data_pagamento, NOW()) ELSE faturas.data_pagamento END`,
-            pagoR: sql`CASE WHEN excluded.status = 'pago' THEN COALESCE(faturas.pago_r, excluded.valor) ELSE NULL END`,
+            // Preserva status 'pago' definido manualmente no CobraWhats mesmo que o
+            // PedidoOk ainda não tenha baixado o pagamento (ex.: pagamento em trânsito).
+            // Quando o PedidoOk também baixar (excluded.status = 'pago'), usa os dados dele.
+            // Quando já estava 'pago' localmente mas PedidoOk diz outra coisa, mantém local.
+            status: sql`CASE WHEN faturas.status = 'pago' THEN 'pago' ELSE excluded.status END`,
+            dataPagamento: sql`CASE
+              WHEN faturas.status = 'pago' THEN faturas.data_pagamento
+              WHEN excluded.status = 'pago' THEN COALESCE(faturas.data_pagamento, NOW())
+              ELSE faturas.data_pagamento
+            END`,
+            pagoR: sql`CASE
+              WHEN faturas.status = 'pago' THEN faturas.pago_r
+              WHEN excluded.status = 'pago' THEN COALESCE(faturas.pago_r, excluded.valor)
+              ELSE NULL
+            END`,
             updatedAt: sql`now()`,
           },
         });
@@ -734,6 +775,39 @@ export async function executarSync(alteradoApos?: string): Promise<{
       const causeMsg = err.cause ? ` | causa: ${JSON.stringify(err.cause)}` : "";
       erros.push(`Lote faturas [${i}–${i + lote.length}]: ${err.message}${causeMsg}`);
       logger.error({ err, loteInicio: i, loteFim: i + lote.length }, "Falha no lote de faturas PedidoOk");
+    }
+  }
+
+  // ── Restaurar pagamentos manuais após sync completo ──────────────────────────
+  // O sync completo apaga e recria todas as faturas PedidoOk. O save-before-delete
+  // salvou os pagamentos manuais (status=pago definido pelo usuário). Aqui,
+  // para cada fatura que o PedidoOk reimportou como não-paga, restauramos o
+  // pagamento manual — assim a baixa manual sobrevive ao próximo sync.
+  if (pagamentosManuais.size > 0) {
+    let restaurados = 0;
+    for (const [pedidookPedidoId, pago] of pagamentosManuais) {
+      try {
+        const result = await db
+          .update(faturasTable)
+          .set({
+            status: pago.status as "pago",
+            pagoR: pago.pagoR,
+            dataPagamento: pago.dataPagamento,
+            formaPagamento: pago.formaPagamento ?? undefined,
+          })
+          .where(
+            and(
+              eq(faturasTable.pedidookPedidoId, pedidookPedidoId),
+              ne(faturasTable.status, "pago"), // só restaura se PedidoOk reimportou como não-pago
+            ),
+          );
+        if ((result.rowCount ?? 0) > 0) restaurados++;
+      } catch (e) {
+        logger.warn({ err: e, pedidookPedidoId }, "Falha ao restaurar pagamento manual");
+      }
+    }
+    if (restaurados > 0) {
+      logger.info({ restaurados }, "pagamentos manuais restaurados após resync");
     }
   }
 
