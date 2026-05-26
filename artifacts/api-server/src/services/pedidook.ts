@@ -141,27 +141,26 @@ export interface PedidookCobranca {
   id: number;
   id_pedido?: number | null;
   id_cliente?: number;
+  id_parceiro?: number | null;
   valor: number;
   valor_pago?: number;
+  acrescimo?: number;
+  desconto?: number;
   vencimento?: string;
   pagamento?: string | null;
   emissao?: string;
   forma_pagamento?: string;
-  caixa_conta_corrente?: string | null;
-  categoria?: string | null;
-  detalhe_pagamento?: string | null;
+  detalhe_forma_pagamento?: string | null;
   observacao?: string | null;
-  nosso_numero?: string | null;
-  carteira_cnab?: string | null;
-  id_carteira_cnab?: number | null;
-  numero_remessa?: string | null;
-  data_remessa?: string | null;
-  data_retorno?: string | null;
-  status_registro_bancario?: string | null;
-  desconto_pago_ate?: string | null;
   referente?: string;
   excluido?: boolean;
   ultima_alteracao?: string;
+  percentual_multa?: number;
+  valor_multa?: number;
+  percentual_juros_mensal?: number;
+  percentual_juros_cobrado?: number;
+  valor_juros?: number;
+  dias_juros_cobrado?: number;
 }
 
 interface PedidookClienteListResponse {
