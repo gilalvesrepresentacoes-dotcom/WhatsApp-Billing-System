@@ -179,6 +179,28 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
+  // ── Busca dados do PedidoOk ANTES de qualquer DELETE ────────────────────────
+  // O DELETE só acontece depois de confirmar que a API retornou dados válidos.
+  // Se a API estiver fora do ar ou retornar vazio em um sync completo, abortamos
+  // sem tocar no banco — evita apagar milhares de registros por falha temporária.
+  const [clientes, pedidos, cobrancas] = await Promise.all([
+    fetchClientes(alteradoApos).catch((e: Error) => { erros.push(`Clientes: ${e.message}`); return [] as PedidookCliente[]; }),
+    fetchPedidos(alteradoApos).catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
+    fetchCobrancas(alteradoApos).catch(() => [] as PedidookCobranca[]), // opcional — silencia erro se conta não tiver módulo
+  ]);
+
+  // Guard de segurança: sync completo com 0 clientes E 0 pedidos = API fora do ar
+  // ou credenciais inválidas. Não apagamos nada — retorna erro imediatamente.
+  if (!alteradoApos && clientes.length === 0 && pedidos.length === 0) {
+    const motivo = erros.length > 0
+      ? erros.join("; ")
+      : "PedidoOk retornou 0 clientes e 0 pedidos — possível falha temporária da API";
+    logger.warn({ erros }, "Sync completo abortado: API retornou vazio, banco preservado");
+    syncEmAndamento = false;
+    return { clientesSincronizados: 0, faturasSincronizadas: 0, erros: [motivo], duracaoMs: Date.now() - inicio };
+  }
+
+  // ── Limpeza prévia (sync completo) — só executa se API retornou dados ────────
   if (!alteradoApos) {
     try {
       const { rowCount: r1 } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
@@ -217,12 +239,6 @@ export async function executarSync(alteradoApos?: string): Promise<{
       logger.warn({ err: e }, "Falha ao limpar clientes PedidoOk antes do sync");
     }
   }
-
-  const [clientes, pedidos, cobrancas] = await Promise.all([
-    fetchClientes(alteradoApos).catch((e: Error) => { erros.push(`Clientes: ${e.message}`); return [] as PedidookCliente[]; }),
-    fetchPedidos(alteradoApos).catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
-    fetchCobrancas(alteradoApos).catch(() => [] as PedidookCobranca[]), // opcional — silencia erro se conta não tiver módulo
-  ]);
 
   // Indexa cobranças por id_pedido (apenas não excluídas, com id_pedido preenchido)
   const cobrancasByPedidoId = new Map<number, PedidookCobranca[]>();
