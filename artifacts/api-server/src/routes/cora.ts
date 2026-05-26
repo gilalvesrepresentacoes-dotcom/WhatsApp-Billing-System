@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -268,6 +268,7 @@ router.get("/cora/webhooks", requireAdmin, async (req, res): Promise<void> => {
   }
 });
 
+
 router.post("/cora/sync-nosso-numero", requireAdmin, async (req, res): Promise<void> => {
   if (!isCoraConfigured()) {
     res.status(400).json({ error: "Integração Cora não configurada." });
@@ -283,26 +284,59 @@ router.post("/cora/sync-nosso-numero", requireAdmin, async (req, res): Promise<v
     for (const inv of invoices) {
       if (!inv.ourNumber) continue;
 
-      // Extrair número do pedido da descrição: "Referente Ao Pedido 1977\nparcela 4/4"
-      const pedidoMatch = inv.serviceName?.match(/Pedido\s+(\d+)/i);
-      if (!pedidoMatch) continue;
-      const pedidoNumero = pedidoMatch[1]!;
-
       try {
-        const faturas = await db
-          .select({
-            id: faturasTable.id,
-            nossoNumero: faturasTable.nossoNumero,
-            valor: faturasTable.valor,
-            vencimento: faturasTable.vencimento,
-            clienteId: faturasTable.clienteId,
-          })
-          .from(faturasTable)
-          .where(eq(faturasTable.pedidookPedidoNumero, pedidoNumero));
+        let faturas: Array<{
+          id: number;
+          nossoNumero: string | null;
+          valor: string;
+          vencimento: string;
+          clienteId: number;
+        }> = [];
+
+        // Estratégia 1: match direto por ID (quando boleto foi emitido pelo CobraWhats,
+        //   inv.code = faturaId enviado no campo "code" da emissão)
+        const codeId = inv.code ? parseInt(inv.code, 10) : NaN;
+        if (!isNaN(codeId) && codeId > 0) {
+          faturas = await db
+            .select({
+              id: faturasTable.id,
+              nossoNumero: faturasTable.nossoNumero,
+              valor: faturasTable.valor,
+              vencimento: faturasTable.vencimento,
+              clienteId: faturasTable.clienteId,
+            })
+            .from(faturasTable)
+            .where(eq(faturasTable.id, codeId));
+        }
+
+        // Estratégia 2: match pelo número do pedido (pedidookPedidoNumero OU numeroPedido)
+        if (faturas.length === 0) {
+          const pedidoMatch = inv.serviceName?.match(/Pedido\s+(\d+)/i);
+          if (pedidoMatch) {
+            const pedidoNumero = pedidoMatch[1]!;
+            faturas = await db
+              .select({
+                id: faturasTable.id,
+                nossoNumero: faturasTable.nossoNumero,
+                valor: faturasTable.valor,
+                vencimento: faturasTable.vencimento,
+                clienteId: faturasTable.clienteId,
+              })
+              .from(faturasTable)
+              .where(
+                or(
+                  eq(faturasTable.pedidookPedidoNumero, pedidoNumero),
+                  eq(faturasTable.numeroPedido, pedidoNumero),
+                ),
+              );
+          }
+        }
+
+        if (faturas.length === 0) continue;
 
         let matched = faturas;
 
-        // Para pedidos com múltiplas parcelas, usar valor + vencimento para disambiguar
+        // Passo 1: tentar disambiguar por valor EXATO + vencimento exato
         if (matched.length > 1 && inv.totalAmount && inv.dueDate) {
           const byAmountDate = matched.filter(
             (f) =>
@@ -312,18 +346,18 @@ router.post("/cora/sync-nosso-numero", requireAdmin, async (req, res): Promise<v
           if (byAmountDate.length > 0) matched = byAmountDate;
         }
 
-        for (const fatura of matched) {
-          // Verificar CPF/CNPJ do cliente se disponível na Cora
-          if (inv.customerDocument) {
-            const [cliente] = await db
-              .select({ documento: clientesTable.documento, cnpj: clientesTable.cnpj })
-              .from(clientesTable)
-              .where(eq(clientesTable.id, fatura.clienteId));
-            const docDigits = (cliente?.documento ?? cliente?.cnpj ?? "").replace(/\D/g, "");
-            const coraDoc = inv.customerDocument.replace(/\D/g, "");
-            if (docDigits && coraDoc && docDigits !== coraDoc) continue;
-          }
+        // Passo 2: se ainda ambíguo, usar vencimento mais próximo (multi-parcela)
+        if (matched.length > 1 && inv.dueDate) {
+          const invTime = new Date(inv.dueDate).getTime();
+          const sorted = [...matched].sort((a, b) => {
+            const da = a.vencimento ? Math.abs(new Date(a.vencimento).getTime() - invTime) : Infinity;
+            const db_ = b.vencimento ? Math.abs(new Date(b.vencimento).getTime() - invTime) : Infinity;
+            return da - db_;
+          });
+          matched = [sorted[0]!];
+        }
 
+        for (const fatura of matched) {
           if (fatura.nossoNumero !== inv.ourNumber) {
             await db
               .update(faturasTable)
@@ -333,7 +367,7 @@ router.post("/cora/sync-nosso-numero", requireAdmin, async (req, res): Promise<v
           }
         }
       } catch (e: unknown) {
-        erros.push(`Pedido ${pedidoNumero}: ${(e as Error).message}`);
+        erros.push(`Invoice ${inv.coraId}: ${(e as Error).message}`);
       }
     }
 

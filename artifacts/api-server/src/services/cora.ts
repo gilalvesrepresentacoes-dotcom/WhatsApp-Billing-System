@@ -329,6 +329,7 @@ export interface CoraEndpoint {
 
 export interface CoraInvoiceDetalhe {
   coraId: string;
+  code: string | null;
   ourNumber: string | null;
   customerDocument: string | null;
   customerName: string | null;
@@ -383,6 +384,7 @@ export async function listarCoraInvoicesComDetalhes(): Promise<CoraInvoiceDetalh
 
       const d = det.data as {
         id: string;
+        code?: string;
         status: string;
         total_amount: number;
         payment_terms?: { due_date?: string };
@@ -393,6 +395,7 @@ export async function listarCoraInvoicesComDetalhes(): Promise<CoraInvoiceDetalh
 
       results.push({
         coraId: item.id,
+        code: d.code ?? null,
         ourNumber: d.payment_options?.bank_slip?.our_number ?? null,
         customerDocument: d.customer?.document?.identity ?? item.customer_document,
         customerName: d.customer?.name ?? item.customer_name,
