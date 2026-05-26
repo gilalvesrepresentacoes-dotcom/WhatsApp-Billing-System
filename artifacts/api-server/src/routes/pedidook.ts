@@ -507,7 +507,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
       // ── Com cobranças: usa dados financeiros reais ────────────────────────────
       if (numCobrancas === 1) {
         const c = cobrancasDoPedido[0]!;
-        const isPago = (c.valor_pago ?? 0) >= c.valor && c.valor > 0;
+        // Considera pago se há data de pagamento (inclui pagamento parcial com
+        // renegociação do saldo em nova cobrança) OU se valor_pago >= valor.
+        const isPago = c.pagamento != null || ((c.valor_pago ?? 0) >= c.valor && c.valor > 0);
         const descricao = p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk";
         faturaRows.push({
           ...camposBase,
@@ -515,7 +517,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
           valor: c.valor.toFixed(2),
           vencimento: toDateBR(c.vencimento) ?? baseDate,
           status: isPago ? "pago" : statusPedido,
-          pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
+          pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
           dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
           formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
           parcelaAtual: null,
@@ -528,7 +530,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
         for (let idx = 0; idx < numCobrancas; idx++) {
           const c = cobrancasDoPedido[idx]!;
           const parcelaNum = idx + 1;
-          const isPago = (c.valor_pago ?? 0) >= c.valor && c.valor > 0;
+          // Considera pago se há data de pagamento (inclui pagamento parcial com
+          // renegociação do saldo em nova cobrança) OU se valor_pago >= valor.
+          const isPago = c.pagamento != null || ((c.valor_pago ?? 0) >= c.valor && c.valor > 0);
           const descricao = p.numero != null
             ? `Pedido #${p.numero} - Parcela ${parcelaNum}/${numCobrancas}`
             : `Pedido PedidoOk - Parcela ${parcelaNum}/${numCobrancas}`;
@@ -538,7 +542,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
             valor: c.valor.toFixed(2),
             vencimento: toDateBR(c.vencimento) ?? baseDate,
             status: isPago ? "pago" : statusPedido,
-            pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
+            pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
             dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
             formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
             parcelaAtual: parcelaNum,
