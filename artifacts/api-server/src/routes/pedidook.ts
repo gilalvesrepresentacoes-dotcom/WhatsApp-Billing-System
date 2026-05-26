@@ -117,6 +117,19 @@ export async function executarSync(alteradoApos?: string): Promise<{
   let clientesSincronizados = 0;
   let faturasSincronizadas = 0;
 
+  // ── Limpeza prévia (sync completo) ──────────────────────────────────────────
+  // Em um sync completo (sem filtro de data), apaga TODAS as faturas originadas
+  // do PedidoOk antes de reimportar. Isso elimina registros obsoletos causados
+  // por mudanças de formato (ex.: parcelado → único) entre versões do sync.
+  if (!alteradoApos) {
+    try {
+      const { rowCount } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
+      logger.info({ faturasRemovidas: rowCount ?? 0 }, "Faturas PedidoOk removidas para resync completo");
+    } catch (e) {
+      logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk antes do sync");
+    }
+  }
+
   const [clientes, pedidos] = await Promise.all([
     fetchClientes(alteradoApos).catch((e: Error) => { erros.push(`Clientes: ${e.message}`); return [] as PedidookCliente[]; }),
     fetchPedidos(alteradoApos).catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
