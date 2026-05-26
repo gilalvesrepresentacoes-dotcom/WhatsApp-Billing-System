@@ -137,17 +137,23 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // por mudanças de formato (ex.: parcelado → único) entre versões do sync.
   // Além das faturas com pedidookPedidoId preenchido, apaga também registros
   // legados criados por versões antigas do código que não gravavam esse campo.
-  // Salva pagamentos definidos manualmente antes do DELETE — o sync completo
-  // apaga e recria todas as faturas PedidoOk, mas não deve apagar pagamentos
-  // que o usuário registrou no CobraWhats enquanto o PedidoOk ainda não baixou.
-  // Formato: pedidookPedidoId → { status, pagoR, dataPagamento, formaPagamento }
-  type PagoSalvo = {
+  // Salva campos definidos localmente (Cora ou usuário) antes do DELETE completo.
+  // O sync completo apaga e recria todas as faturas PedidoOk; campos como
+  // nosso_numero (Cora), status=pago, caixa_conta, categoria e carteira_cnab
+  // são perdidos porque o PedidoOk não os conhece. Salvamos aqui e restauramos
+  // após o upsert para qualquer row que não trouxe esses valores do PedidoOk.
+  // Formato: pedidookPedidoId → campos a preservar
+  type DadosLocaisSalvos = {
     status: string;
     pagoR: string | null;
     dataPagamento: Date | null;
     formaPagamento: string | null;
+    nossoNumero: string | null;
+    caixaConta: string | null;
+    categoria: string | null;
+    carteiraCnab: string | null;
   };
-  const pagamentosManuais = new Map<string, PagoSalvo>();
+  const dadosLocais = new Map<string, DadosLocaisSalvos>();
   if (!alteradoApos) {
     try {
       const rows = await db
@@ -157,15 +163,19 @@ export async function executarSync(alteradoApos?: string): Promise<{
           pagoR: faturasTable.pagoR,
           dataPagamento: faturasTable.dataPagamento,
           formaPagamento: faturasTable.formaPagamento,
+          nossoNumero: faturasTable.nossoNumero,
+          caixaConta: faturasTable.caixaConta,
+          categoria: faturasTable.categoria,
+          carteiraCnab: faturasTable.carteiraCnab,
         })
         .from(faturasTable)
-        .where(and(isNotNull(faturasTable.pedidookPedidoId), eq(faturasTable.status, "pago")));
+        .where(isNotNull(faturasTable.pedidookPedidoId));
       for (const r of rows) {
-        if (r.pedidookPedidoId) pagamentosManuais.set(r.pedidookPedidoId, r);
+        if (r.pedidookPedidoId) dadosLocais.set(r.pedidookPedidoId, r);
       }
-      logger.info({ count: pagamentosManuais.size }, "pagamentos manuais salvos antes do resync");
+      logger.info({ count: dadosLocais.size }, "dados locais salvos antes do resync");
     } catch (e) {
-      logger.warn({ err: e }, "Falha ao salvar pagamentos manuais antes do sync");
+      logger.warn({ err: e }, "Falha ao salvar dados locais antes do sync");
     }
   }
 
@@ -778,36 +788,65 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
-  // ── Restaurar pagamentos manuais após sync completo ──────────────────────────
-  // O sync completo apaga e recria todas as faturas PedidoOk. O save-before-delete
-  // salvou os pagamentos manuais (status=pago definido pelo usuário). Aqui,
-  // para cada fatura que o PedidoOk reimportou como não-paga, restauramos o
-  // pagamento manual — assim a baixa manual sobrevive ao próximo sync.
-  if (pagamentosManuais.size > 0) {
+  // ── Restaurar dados locais após sync completo ────────────────────────────────
+  // O sync completo apagou e recriou todas as faturas PedidoOk. O save-before-
+  // delete capturou campos que o PedidoOk não conhece (nosso_numero da Cora,
+  // pagamentos manuais, caixa_conta, categoria, carteira_cnab). Aqui restauramos:
+  // - nosso_numero: sempre preserva (PedidoOk não fornece esse campo)
+  // - status pago: restaura se PedidoOk reimportou como não-pago
+  // - campos financeiros (pagoR, dataPagamento): restaura junto ao status pago
+  // - caixaConta/categoria/carteiraCnab: restaura se PedidoOk veio com NULL
+  if (dadosLocais.size > 0) {
     let restaurados = 0;
-    for (const [pedidookPedidoId, pago] of pagamentosManuais) {
+    for (const [pedidookPedidoId, salvo] of dadosLocais) {
       try {
-        const result = await db
-          .update(faturasTable)
-          .set({
-            status: pago.status as "pago",
-            pagoR: pago.pagoR,
-            dataPagamento: pago.dataPagamento,
-            formaPagamento: pago.formaPagamento ?? undefined,
+        // Busca a fatura reimportada para saber quais campos restaurar
+        const [atual] = await db
+          .select({
+            status: faturasTable.status,
+            nossoNumero: faturasTable.nossoNumero,
+            caixaConta: faturasTable.caixaConta,
+            categoria: faturasTable.categoria,
+            carteiraCnab: faturasTable.carteiraCnab,
           })
-          .where(
-            and(
-              eq(faturasTable.pedidookPedidoId, pedidookPedidoId),
-              ne(faturasTable.status, "pago"), // só restaura se PedidoOk reimportou como não-pago
-            ),
-          );
-        if ((result.rowCount ?? 0) > 0) restaurados++;
+          .from(faturasTable)
+          .where(eq(faturasTable.pedidookPedidoId, pedidookPedidoId))
+          .limit(1);
+
+        if (!atual) continue; // fatura não foi reimportada (pedido removido do PedidoOk)
+
+        const patch: Record<string, unknown> = {};
+
+        // nosso_numero: o PedidoOk nunca preenche — restaura sempre
+        if (salvo.nossoNumero && !atual.nossoNumero) {
+          patch.nossoNumero = salvo.nossoNumero;
+        }
+        // status pago: PedidoOk ainda não baixou — mantém o pagamento manual
+        if (salvo.status === "pago" && atual.status !== "pago") {
+          patch.status = "pago" as const;
+          patch.pagoR = salvo.pagoR;
+          patch.dataPagamento = salvo.dataPagamento;
+          if (salvo.formaPagamento) patch.formaPagamento = salvo.formaPagamento;
+        }
+        // campos organizacionais: restaura se a reimportação veio com NULL
+        if (salvo.caixaConta && !atual.caixaConta) patch.caixaConta = salvo.caixaConta;
+        if (salvo.categoria && !atual.categoria) patch.categoria = salvo.categoria;
+        if (salvo.carteiraCnab && !atual.carteiraCnab) patch.carteiraCnab = salvo.carteiraCnab;
+
+        if (Object.keys(patch).length === 0) continue;
+
+        await db
+          .update(faturasTable)
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .set(patch as any)
+          .where(eq(faturasTable.pedidookPedidoId, pedidookPedidoId));
+        restaurados++;
       } catch (e) {
-        logger.warn({ err: e, pedidookPedidoId }, "Falha ao restaurar pagamento manual");
+        logger.warn({ err: e, pedidookPedidoId }, "Falha ao restaurar dados locais");
       }
     }
     if (restaurados > 0) {
-      logger.info({ restaurados }, "pagamentos manuais restaurados após resync");
+      logger.info({ restaurados }, "dados locais restaurados após resync");
     }
   }
 
