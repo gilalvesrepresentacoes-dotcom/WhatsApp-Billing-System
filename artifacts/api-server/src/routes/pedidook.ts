@@ -518,6 +518,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
           pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
           dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
           formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+          parcelaAtual: null,
+          parcelaTotal: null,
           descricao,
         });
       } else {
@@ -539,6 +541,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pagoR: isPago ? (c.valor_pago!).toFixed(2) : null,
             dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
             formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+            parcelaAtual: parcelaNum,
+            parcelaTotal: numCobrancas,
             descricao,
           });
         }
@@ -556,6 +560,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
         vencimento,
         status: statusPedido,
         pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
+        parcelaAtual: null,
+        parcelaTotal: null,
         descricao,
       });
     } else {
@@ -578,6 +584,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
           vencimento,
           status: statusPedido,
           pagoR: statusPedido === "pago" ? valorParcN.toFixed(2) : null,
+          parcelaAtual: parcelaNum,
+          parcelaTotal: numParcelas,
           descricao,
         });
       }
@@ -662,6 +670,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookItensJson: sql`excluded.pedidook_itens_json`,
             pedidookUltimaAlteracao: sql`excluded.pedidook_ultima_alteracao`,
             nossoNumero: sql`excluded.nosso_numero`,
+            parcelaAtual: sql`excluded.parcela_atual`,
+            parcelaTotal: sql`excluded.parcela_total`,
             // Registra data e valor de pagamento automaticamente na baixa via PedidoOk.
             // Se status virou 'pago': preserva data_pagamento existente ou define agora.
             // Se status NÃO é 'pago': limpa pago_r (evita que valor antigo de sync incorreto persista).
