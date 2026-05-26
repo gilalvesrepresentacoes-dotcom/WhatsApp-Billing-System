@@ -121,10 +121,24 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // Em um sync completo (sem filtro de data), apaga TODAS as faturas originadas
   // do PedidoOk antes de reimportar. Isso elimina registros obsoletos causados
   // por mudanças de formato (ex.: parcelado → único) entre versões do sync.
+  // Além das faturas com pedidookPedidoId preenchido, apaga também registros
+  // legados criados por versões antigas do código que não gravavam esse campo.
   if (!alteradoApos) {
     try {
-      const { rowCount } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
-      logger.info({ faturasRemovidas: rowCount ?? 0 }, "Faturas PedidoOk removidas para resync completo");
+      const { rowCount: r1 } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
+      // Legados: pedidookPedidoId nulo mas descrição no padrão PedidoOk
+      const r2 = await db.execute(sql`
+        DELETE FROM faturas
+        WHERE pedidook_pedido_id IS NULL
+          AND numero_pedido IS NOT NULL
+          AND (
+            descricao LIKE 'Parcela %'
+            OR descricao LIKE 'Pedido #%'
+            OR descricao LIKE 'Pedido PedidoOk%'
+          )
+      `);
+      const legadosRemovidos = typeof r2.rowCount === "number" ? r2.rowCount : 0;
+      logger.info({ faturasRemovidas: (r1 ?? 0) + legadosRemovidos }, "Faturas PedidoOk removidas para resync completo");
     } catch (e) {
       logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk antes do sync");
     }
