@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useUpdateFatura, Fatura } from "@workspace/api-client-react";
+import { useUpdateFatura, Fatura, getListFaturasQueryKey, getGetDashboardStatsQueryKey, getGetFaturasPorStatusQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -301,7 +301,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       },
       {
         onSuccess: () => {
-          qc.invalidateQueries({ queryKey: ["listFaturas"] });
+          qc.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetFaturasPorStatusQueryKey() });
           toast({ title: "Cobrança salva com sucesso." });
           onOpenChange(false);
         },
