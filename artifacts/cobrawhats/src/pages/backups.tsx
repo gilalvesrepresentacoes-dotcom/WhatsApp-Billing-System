@@ -121,17 +121,25 @@ function proximoBackup(cfg: BackupConfig): string {
   return formatDateTime(new Date(ultimo + diasMs).toISOString());
 }
 
-function triggerDownload(id: number, criadoEm: string, tipo: string) {
+async function triggerDownload(id: number, criadoEm: string, tipo: string) {
   const date = criadoEm.slice(0, 10);
+  const filename = `cobrawhats-backup-${date}-${tipo}.json`;
   const url = `${import.meta.env.BASE_URL}api/backups/${id}/download`
     .replace(/\/+/g, "/")
     .replace(":/", "://");
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${getAuthToken()}` },
+  });
+  if (!res.ok) throw new Error(`Erro ao baixar backup: ${res.status}`);
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
-  a.download = `cobrawhats-backup-${date}-${tipo}.json`;
+  a.href = objectUrl;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  URL.revokeObjectURL(objectUrl);
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
