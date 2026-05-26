@@ -499,8 +499,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
     // ── Cobranças do pedido (módulo financeiro PedidoOk) ─────────────────────
     // As cobranças têm vencimento real, valor_pago e data de pagamento.
     // São mais confiáveis que condicao_pagamento para status e vencimento.
+    // Ordena por id ascending: menor id = cobrança original criada primeiro.
+    // Isso garante que o saldo gerado por pagamento parcial (id maior, mesmo que
+    // com vencimento anterior) apareça como parcela 2/2 e não como 1/2.
     const cobrancasDoPedido = (cobrancasByPedidoId.get(p.id) ?? [])
-      .sort((a, b) => (a.vencimento ?? "").localeCompare(b.vencimento ?? ""));
+      .sort((a, b) => a.id - b.id);
     const numCobrancas = cobrancasDoPedido.length;
 
     if (numCobrancas > 0) {
