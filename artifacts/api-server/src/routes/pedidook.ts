@@ -350,13 +350,20 @@ export async function executarSync(alteradoApos?: string): Promise<{
       continue;
     }
 
-    // ── Importar apenas pedidos que já foram FATURADOS (NF-e emitida) ──────────
-    // O campo `faturamento` é preenchido pelo PedidoOk apenas quando a NF-e é
-    // emitida. Pedidos em aberto / não confirmados não têm esse campo preenchido
-    // e NÃO devem gerar faturas no CobraWhats.
-    // Além disso, se já houver uma fatura no banco para esse pedido (sync antigo
-    // sem filtro), ela é marcada para remoção.
-    if (!p.faturamento) {
+    // ── Importar apenas pedidos CONCLUÍDOS / ENTREGUES / BAIXADOS ───────────────
+    // Somente pedidos revisados e confirmados no PedidoOk devem gerar faturas.
+    // Pedidos "Faturado", "Pendente", "Aprovado" etc. ainda estão em aberto e
+    // NÃO devem ser importados. Se já existirem no banco (sync antigo), são removidos.
+    const situacaoNorm = (p.situacao ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const pedidoConcluido =
+      situacaoNorm.includes("concluido") ||
+      situacaoNorm.includes("entregue") ||
+      situacaoNorm.includes("baixado") ||
+      situacaoNorm.includes("liquidado") ||
+      situacaoNorm.includes("quitado") ||
+      situacaoNorm.includes("recebido") ||
+      situacaoNorm.includes("pago");
+    if (!pedidoConcluido) {
       pedidookIdsSemFaturamento.push(String(p.id));
       continue;
     }
