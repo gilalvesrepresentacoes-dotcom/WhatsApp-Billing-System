@@ -328,6 +328,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
   type FaturaRow = typeof faturasTable.$inferInsert;
   const faturaRows: FaturaRow[] = [];
   const pedidookIdsExcluidos: string[] = [];
+  // Pedidos recebidos do PedidoOk que NÃO têm faturamento — se já existirem
+  // como faturas no CobraWhats (de um sync anterior sem filtro), devem ser removidos.
+  const pedidookIdsSemFaturamento: string[] = [];
 
   // Log diagnóstico: mostra campos reais do primeiro pedido para validar nosso_numero
   if (pedidos.length > 0) {
@@ -351,7 +354,12 @@ export async function executarSync(alteradoApos?: string): Promise<{
     // O campo `faturamento` é preenchido pelo PedidoOk apenas quando a NF-e é
     // emitida. Pedidos em aberto / não confirmados não têm esse campo preenchido
     // e NÃO devem gerar faturas no CobraWhats.
-    if (!p.faturamento) continue;
+    // Além disso, se já houver uma fatura no banco para esse pedido (sync antigo
+    // sem filtro), ela é marcada para remoção.
+    if (!p.faturamento) {
+      pedidookIdsSemFaturamento.push(String(p.id));
+      continue;
+    }
 
     let clienteId = pedidookIdParaClienteId.get(p.id_cliente);
     if (!clienteId) {
@@ -402,9 +410,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
 
   // ── Apagar faturas cujos pedidos foram excluídos no PedidoOk ─────────────
   let faturasExcluidas = 0;
-  if (pedidookIdsExcluidos.length > 0) {
-    for (let i = 0; i < pedidookIdsExcluidos.length; i += BATCH) {
-      const lote = pedidookIdsExcluidos.slice(i, i + BATCH);
+  const idsParaExcluir = [...pedidookIdsExcluidos, ...pedidookIdsSemFaturamento];
+  if (idsParaExcluir.length > 0) {
+    for (let i = 0; i < idsParaExcluir.length; i += BATCH) {
+      const lote = idsParaExcluir.slice(i, i + BATCH);
       try {
         const deleted = await db
           .delete(faturasTable)
@@ -416,7 +425,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
       }
     }
     if (faturasExcluidas > 0) {
-      logger.info({ faturasExcluidas }, "Faturas excluídas automaticamente por pedidos apagados no PedidoOk");
+      logger.info(
+        { faturasExcluidas, porExclusao: pedidookIdsExcluidos.length, semFaturamento: pedidookIdsSemFaturamento.length },
+        "Faturas removidas: pedidos apagados ou sem NF-e emitida no PedidoOk",
+      );
     }
   }
 
