@@ -523,6 +523,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
           pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
           dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
           formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+          caixaConta: c.caixa_conta_corrente ?? null,
+          categoria: c.categoria ?? null,
+          detalhePagamento: c.detalhe_pagamento ?? null,
+          observacao: c.observacao ?? p.observacao_cliente ?? null,
           parcelaAtual: null,
           parcelaTotal: null,
           descricao,
@@ -548,6 +552,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
             dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
             formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
+            caixaConta: c.caixa_conta_corrente ?? null,
+            categoria: c.categoria ?? null,
+            detalhePagamento: c.detalhe_pagamento ?? null,
+            observacao: c.observacao ?? p.observacao_cliente ?? null,
             parcelaAtual: parcelaNum,
             parcelaTotal: numCobrancas,
             descricao,
@@ -679,6 +687,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
             nossoNumero: sql`excluded.nosso_numero`,
             parcelaAtual: sql`excluded.parcela_atual`,
             parcelaTotal: sql`excluded.parcela_total`,
+            caixaConta: sql`excluded.caixa_conta`,
+            categoria: sql`excluded.categoria`,
+            detalhePagamento: sql`excluded.detalhe_pagamento`,
             // Registra data e valor de pagamento automaticamente na baixa via PedidoOk.
             // Se status virou 'pago': preserva data_pagamento existente ou define agora.
             // Se status NÃO é 'pago': limpa pago_r (evita que valor antigo de sync incorreto persista).

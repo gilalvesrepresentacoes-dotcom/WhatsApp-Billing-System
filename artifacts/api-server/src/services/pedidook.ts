@@ -147,6 +147,10 @@ export interface PedidookCobranca {
   pagamento?: string | null;
   emissao?: string;
   forma_pagamento?: string;
+  caixa_conta_corrente?: string | null;
+  categoria?: string | null;
+  detalhe_pagamento?: string | null;
+  observacao?: string | null;
   referente?: string;
   excluido?: boolean;
   ultima_alteracao?: string;
