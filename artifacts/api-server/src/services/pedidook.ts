@@ -255,23 +255,22 @@ export function mapPedidookStatus(situacao?: string | null): "pendente" | "atras
   // Normaliza: minúsculas + remove acentos para comparação robusta
   const s = situacao.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-  // Termos que indicam pagamento CONFIRMADO / baixa financeira
-  // ATENÇÃO: "faturado" = NF-e emitida, NÃO pago → não entra aqui
-  // ATENÇÃO: "aprovado" = pedido aprovado/aceito, NÃO pago → não entra aqui
+  // Termos que indicam recebimento/baixa FINANCEIRA confirmada
+  // "concluido" e "entregue" indicam conclusão do PEDIDO, não do PAGAMENTO
+  // → ficam como pendente para que o vencimento determine a vencer/vencido
   if (
     s.includes("pago") ||
     s.includes("baixado") ||
     s.includes("liquidado") ||
     s.includes("quitado") ||
-    s.includes("recebido") ||
-    s.includes("concluido") ||
-    s.includes("entregue")
+    s.includes("recebido")
   ) return "pago";
 
   // Termos que indicam inadimplência / cancelamento
   if (s.includes("cancelado") || s.includes("vencido") || s.includes("inadimplente") || s.includes("devolvido")) return "atrasado";
 
-  // "faturado", "aprovado", "pendente", "em andamento", etc. → ainda a receber
+  // "faturado", "concluido", "entregue", "aprovado", "pendente", etc.
+  // → cobrança em aberto; vencimento determina "a vencer" ou "vencido"
   return "pendente";
 }
 

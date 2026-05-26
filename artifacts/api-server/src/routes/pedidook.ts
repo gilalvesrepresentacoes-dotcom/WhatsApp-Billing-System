@@ -38,6 +38,35 @@ function toDateBR(dateStr: string | undefined | null): string | null {
   return brDateFormatter.format(d); // retorna "YYYY-MM-DD" no fuso BR
 }
 
+// Calcula o vencimento real do pedido a partir de condicao_pagamento + base_vencimento.
+// condicao_pagamento é um array de dias: [30] → 1 parcela em 30 dias;
+// [90,60,30] → 3 parcelas, a primeira em 30 dias (menor valor).
+// base_vencimento: "emissao" | "faturamento" | "entrega"
+function calcularVencimentoPedido(p: PedidookPedido): string {
+  const baseRef = (p.base_vencimento ?? "emissao").toLowerCase();
+  let baseDate: string | null = null;
+  if (baseRef === "faturamento") baseDate = toDateBR(p.faturamento);
+  else if (baseRef === "entrega") baseDate = toDateBR(p.previsao_entrega);
+  else baseDate = toDateBR(p.emissao); // "emissao" é o padrão
+
+  // Fallback se a data base não estiver disponível
+  if (!baseDate) {
+    baseDate = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? brDateFormatter.format(new Date());
+  }
+
+  // Extrai o menor número de dias (primeiro vencimento)
+  const parcelas: number[] = Array.isArray(p.condicao_pagamento)
+    ? (p.condicao_pagamento as unknown as number[]).filter((v) => typeof v === "number" && v > 0)
+    : [];
+
+  if (parcelas.length === 0) return baseDate; // sem prazo → vencimento = data base
+
+  const diasPrimeiraParcela = Math.min(...parcelas);
+  const base = new Date(`${baseDate}T12:00:00`);
+  base.setDate(base.getDate() + diasPrimeiraParcela);
+  return brDateFormatter.format(base);
+}
+
 router.get("/pedidook/status", async (req, res): Promise<void> => {
   const configurado = isPedidookConfigured();
 
@@ -378,7 +407,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
 
     const valorCalculado = calcularValorPedido(p.itens);
-    const vencimento = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? toDateBR(p.emissao) ?? brDateFormatter.format(new Date());
+    const vencimento = calcularVencimentoPedido(p);
 
     const statusPedido = mapPedidookStatus(p.situacao);
     faturaRows.push({
