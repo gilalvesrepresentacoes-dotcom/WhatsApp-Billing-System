@@ -38,33 +38,30 @@ function toDateBR(dateStr: string | undefined | null): string | null {
   return brDateFormatter.format(d); // retorna "YYYY-MM-DD" no fuso BR
 }
 
-// Calcula o vencimento real do pedido a partir de condicao_pagamento + base_vencimento.
-// condicao_pagamento é um array de dias: [30] → 1 parcela em 30 dias;
-// [90,60,30] → 3 parcelas, a primeira em 30 dias (menor valor).
-// base_vencimento: "emissao" | "faturamento" | "entrega"
-function calcularVencimentoPedido(p: PedidookPedido): string {
+// Retorna a data base do pedido conforme base_vencimento ("emissao" | "faturamento" | "entrega")
+function getBaseDatePedido(p: PedidookPedido): string {
   const baseRef = (p.base_vencimento ?? "emissao").toLowerCase();
-  let baseDate: string | null = null;
-  if (baseRef === "faturamento") baseDate = toDateBR(p.faturamento);
-  else if (baseRef === "entrega") baseDate = toDateBR(p.previsao_entrega);
-  else baseDate = toDateBR(p.emissao); // "emissao" é o padrão
+  let d: string | null = null;
+  if (baseRef === "faturamento") d = toDateBR(p.faturamento);
+  else if (baseRef === "entrega") d = toDateBR(p.previsao_entrega);
+  else d = toDateBR(p.emissao);
+  return d ?? toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? brDateFormatter.format(new Date());
+}
 
-  // Fallback se a data base não estiver disponível
-  if (!baseDate) {
-    baseDate = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? brDateFormatter.format(new Date());
-  }
+// Adiciona N dias a uma data "YYYY-MM-DD" no fuso BR
+function addDaysBR(baseDate: string, days: number): string {
+  if (days === 0) return baseDate;
+  const d = new Date(`${baseDate}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return brDateFormatter.format(d);
+}
 
-  // Extrai o menor número de dias (primeiro vencimento)
-  const parcelas: number[] = Array.isArray(p.condicao_pagamento)
-    ? (p.condicao_pagamento as unknown as number[]).filter((v) => typeof v === "number" && v > 0)
+// Extrai as parcelas ordenadas de condicao_pagamento (array de dias)
+function extrairParcelas(p: PedidookPedido): number[] {
+  const raw = Array.isArray(p.condicao_pagamento)
+    ? (p.condicao_pagamento as unknown as number[]).filter((v) => typeof v === "number")
     : [];
-
-  if (parcelas.length === 0) return baseDate; // sem prazo → vencimento = data base
-
-  const diasPrimeiraParcela = Math.min(...parcelas);
-  const base = new Date(`${baseDate}T12:00:00`);
-  base.setDate(base.getDate() + diasPrimeiraParcela);
-  return brDateFormatter.format(base);
+  return [...raw].sort((a, b) => a - b); // ascendente: [30, 60, 90]
 }
 
 router.get("/pedidook/status", async (req, res): Promise<void> => {
@@ -407,20 +404,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
 
     const valorCalculado = calcularValorPedido(p.itens);
-    const vencimento = calcularVencimentoPedido(p);
-
     const statusPedido = mapPedidookStatus(p.situacao);
-    faturaRows.push({
-      pedidookPedidoId: String(p.id),
+    const baseDate = getBaseDatePedido(p);
+    const parcelas = extrairParcelas(p);
+    const numParcelas = parcelas.length;
+
+    // Campos comuns a todas as parcelas do mesmo pedido
+    const camposBase = {
       clienteId,
-      valor: valorCalculado.toFixed(2),
-      vencimento,
-      status: statusPedido,
-      pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
       emissao: toDateBR(p.emissao),
       numeroPedido: p.numero != null ? String(p.numero) : null,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : null,
-      descricao: p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk",
       formaPagamento: p.forma_pagamento ?? null,
       observacao: p.observacao_cliente ?? null,
       pedidookSituacao: p.situacao ?? null,
@@ -442,7 +436,53 @@ export async function executarSync(alteradoApos?: string): Promise<{
       pedidookItensJson: p.itens && p.itens.length > 0 ? JSON.stringify(p.itens) : null,
       pedidookUltimaAlteracao: p.ultima_alteracao ? new Date(p.ultima_alteracao) : null,
       nossoNumero: p.nosso_numero ?? null,
-    });
+    } satisfies Partial<typeof faturasTable.$inferInsert>;
+
+    if (numParcelas <= 1) {
+      // ── Pagamento único ──────────────────────────────────────────────────────
+      // Usa pedido_id direto como chave. Compatível com registros já existentes.
+      const vencimento = numParcelas === 1 && parcelas[0]! > 0
+        ? addDaysBR(baseDate, parcelas[0]!)
+        : baseDate;
+      const descricao = p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk";
+      faturaRows.push({
+        ...camposBase,
+        pedidookPedidoId: String(p.id),
+        valor: valorCalculado.toFixed(2),
+        vencimento,
+        status: statusPedido,
+        pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
+        descricao,
+      });
+    } else {
+      // ── Pedido parcelado → uma fatura por parcela ────────────────────────────
+      // Chave: "{pedido_id}-p{N}" — o registro "{pedido_id}" antigo (sem sufixo)
+      // é marcado para exclusão para evitar duplicidade.
+      pedidookIdsSemFaturamento.push(String(p.id));
+
+      // Divide o valor entre as parcelas; a última absorve o arredondamento.
+      const valorParcela = Math.floor((valorCalculado / numParcelas) * 100) / 100;
+      const valorUltima = Math.round((valorCalculado - valorParcela * (numParcelas - 1)) * 100) / 100;
+
+      for (let idx = 0; idx < numParcelas; idx++) {
+        const dias = parcelas[idx]!;
+        const parcelaNum = idx + 1;
+        const valorParcN = idx === numParcelas - 1 ? valorUltima : valorParcela;
+        const vencimento = addDaysBR(baseDate, dias);
+        const descricao = p.numero != null
+          ? `Pedido #${p.numero} - Parcela ${parcelaNum}/${numParcelas} (${dias} dias)`
+          : `Pedido PedidoOk - Parcela ${parcelaNum}/${numParcelas}`;
+        faturaRows.push({
+          ...camposBase,
+          pedidookPedidoId: `${p.id}-p${parcelaNum}`,
+          valor: valorParcN.toFixed(2),
+          vencimento,
+          status: statusPedido,
+          pagoR: statusPedido === "pago" ? valorParcN.toFixed(2) : null,
+          descricao,
+        });
+      }
+    }
   }
 
   // ── Apagar faturas cujos pedidos foram excluídos no PedidoOk ─────────────
