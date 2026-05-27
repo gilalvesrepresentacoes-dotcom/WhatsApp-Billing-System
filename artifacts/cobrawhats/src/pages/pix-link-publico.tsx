@@ -43,6 +43,14 @@ export default function PixLinkPublico() {
 
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+  // Suprime o banner "Instalar app" do PWA nesta página pública —
+  // o cliente só precisa copiar o código PIX, não instalar nada.
+  useEffect(() => {
+    const bloquear = (e: Event) => { e.preventDefault(); };
+    window.addEventListener("beforeinstallprompt", bloquear);
+    return () => window.removeEventListener("beforeinstallprompt", bloquear);
+  }, []);
+
   useEffect(() => {
     if (!params.token) return;
 
