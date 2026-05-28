@@ -1,4 +1,5 @@
 import type { Fatura, Cliente } from "@workspace/db/schema";
+// Cliente é mantido na assinatura para compatibilidade com chamadores existentes
 import { logger } from "../lib/logger";
 
 const API_BASE = "https://api.checkout.infinitepay.io";
@@ -19,7 +20,7 @@ export interface InfinitepayLinkResult {
 
 export async function emitirLinkInfinitepay(
   fatura: Fatura,
-  cliente: Cliente,
+  _cliente: Cliente,
   handle: string,
   webhookUrl: string,
   redirectUrl?: string
@@ -43,15 +44,6 @@ export async function emitirLinkInfinitepay(
     order_nsu: orderNsu,
     webhook_url: webhookUrl,
   };
-
-  if (cliente.nome || cliente.telefone) {
-    payload.customer = {
-      name: cliente.nome || undefined,
-      phone_number: cliente.telefone
-        ? normalizePhone(cliente.telefone)
-        : undefined,
-    };
-  }
 
   if (redirectUrl) {
     payload.redirect_url = redirectUrl;
@@ -122,9 +114,3 @@ export async function consultarPagamentoInfinitepay(
   };
 }
 
-function normalizePhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("55") && digits.length >= 12) return `+${digits}`;
-  if (digits.length === 11 || digits.length === 10) return `+55${digits}`;
-  return `+55${digits}`;
-}
