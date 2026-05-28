@@ -20,8 +20,10 @@ export interface InfinitepayLinkResult {
 
 function formatarTelefone(telefone: string): string {
   const digits = telefone.replace(/\D/g, "");
-  if (digits.startsWith("55") && digits.length >= 12) return digits;
-  return `55${digits}`;
+  // InfinitePay exibe o DDI (+55) como campo separado no checkout:
+  // envia apenas o número local (DDD + número, sem prefixo 55)
+  if (digits.startsWith("55") && digits.length >= 12) return digits.slice(2);
+  return digits;
 }
 
 export async function emitirLinkInfinitepay(
