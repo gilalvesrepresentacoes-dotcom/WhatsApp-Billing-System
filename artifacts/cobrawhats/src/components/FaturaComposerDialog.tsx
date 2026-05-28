@@ -176,6 +176,8 @@ interface FaturaComposerDialogProps {
   fatura: Fatura;
   nomeEmpresa?: string;
   tipoInicial?: ExtendedTipo;
+  /** Se true, garante que o link de pagamento aparece no final da mensagem */
+  appendLink?: boolean;
 }
 
 export function FaturaComposerDialog({
@@ -184,6 +186,7 @@ export function FaturaComposerDialog({
   fatura,
   nomeEmpresa = "Minha Empresa",
   tipoInicial,
+  appendLink = false,
 }: FaturaComposerDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -243,15 +246,30 @@ export function FaturaComposerDialog({
 
   /** Retorna { texto, usouTemplate } para um tipo */
   function calcMsg(tipo: ExtendedTipo): { texto: string; usouTemplate: boolean } {
-    if (tipo === "pix") return calcPixMsg();
-    const chave = TIPO_TEMPLATE_KEY[tipo] as keyof typeof config;
-    const templateSalvo = config ? (config[chave] as string | null | undefined) : null;
-    const parcelas = tipo === "condicao_pagamento" ? parcelasDoPedido : undefined;
+    let result: { texto: string; usouTemplate: boolean };
 
-    if (templateSalvo) {
-      return { texto: resolverTemplate(templateSalvo, fatura, empresa, parcelas), usouTemplate: true };
+    if (tipo === "pix") {
+      result = calcPixMsg();
+    } else {
+      const chave = TIPO_TEMPLATE_KEY[tipo] as keyof typeof config;
+      const templateSalvo = config ? (config[chave] as string | null | undefined) : null;
+      const parcelas = tipo === "condicao_pagamento" ? parcelasDoPedido : undefined;
+
+      if (templateSalvo) {
+        result = { texto: resolverTemplate(templateSalvo, fatura, empresa, parcelas), usouTemplate: true };
+      } else {
+        result = { texto: gerarPorTipoFallback(tipo, fatura, empresa, parcelas), usouTemplate: false };
+      }
     }
-    return { texto: gerarPorTipoFallback(tipo, fatura, empresa, parcelas), usouTemplate: false };
+
+    if (appendLink) {
+      const link = fatura.infinitepayLink ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+      if (link && !result.texto.includes(link)) {
+        result = { ...result, texto: result.texto + "\n\n" + link };
+      }
+    }
+
+    return result;
   }
 
   const calcTipoAuto = (): TipoMensagem => {
@@ -411,6 +429,11 @@ export function FaturaComposerDialog({
           <DialogTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-green-600" />
             Mensagem WhatsApp
+            {appendLink && (
+              <span className="inline-flex items-center gap-1 text-xs font-normal bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full ml-1">
+                Link gerado!
+              </span>
+            )}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="text-sm">
@@ -421,6 +444,11 @@ export function FaturaComposerDialog({
               {fatura.clienteTelefone && (
                 <span className="text-muted-foreground text-xs ml-1">
                   · {fatura.clienteTelefone}
+                </span>
+              )}
+              {appendLink && (
+                <span className="text-muted-foreground text-xs ml-1">
+                  · Link de pagamento incluído na mensagem
                 </span>
               )}
             </div>

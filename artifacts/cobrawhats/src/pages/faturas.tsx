@@ -568,7 +568,13 @@ export default function Faturas() {
       const res = await emitirLinkInfinitepay.mutateAsync({ id: fatura.id });
       await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
       navigator.clipboard.writeText(res.link).catch(() => {});
-      toast({ title: "Link InfinitePay gerado!", description: "Link copiado para a área de transferência." });
+      toast({ title: "Link InfinitePay gerado!", description: "Link copiado. Abrindo envio de mensagem WhatsApp..." });
+      const faturaComLink: Fatura = {
+        ...fatura,
+        infinitepayLink: res.link,
+        linkPagamento: res.link,
+      };
+      setInfinitepayComposerFatura(faturaComLink);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
         ?? (err instanceof Error ? err.message : "Erro ao gerar link");
@@ -702,6 +708,7 @@ export default function Faturas() {
 
   const { data: config } = useGetConfiguracoes();
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
+  const [infinitepayComposerFatura, setInfinitepayComposerFatura] = useState<Fatura | null>(null);
 
   const marcarPagoLote = useMarcarPagoLote();
   const enviarMensagem = useEnviarMensagemFatura();
@@ -1590,6 +1597,17 @@ export default function Faturas() {
           onOpenChange={(open) => { if (!open) setComposerFatura(null); }}
           fatura={composerFatura}
           nomeEmpresa={config?.nomeEmpresa}
+        />
+      )}
+
+      {/* Composer de mensagem WhatsApp após gerar link InfinitePay */}
+      {infinitepayComposerFatura && (
+        <FaturaComposerDialog
+          open={true}
+          onOpenChange={(open) => { if (!open) setInfinitepayComposerFatura(null); }}
+          fatura={infinitepayComposerFatura}
+          nomeEmpresa={config?.nomeEmpresa}
+          appendLink={true}
         />
       )}
 
