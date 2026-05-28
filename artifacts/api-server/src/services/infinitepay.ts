@@ -18,12 +18,11 @@ export interface InfinitepayLinkResult {
   slug?: string;
 }
 
-function formatarTelefone(telefone: string): string {
+// InfinitePay usa phone_number no formato E.164: +5511999887766
+function formatarTelefoneE164(telefone: string): string {
   const digits = telefone.replace(/\D/g, "");
-  // InfinitePay exibe o DDI (+55) como campo separado no checkout:
-  // envia apenas o número local (DDD + número, sem prefixo 55)
-  if (digits.startsWith("55") && digits.length >= 12) return digits.slice(2);
-  return digits;
+  if (digits.startsWith("55") && digits.length >= 12) return `+${digits}`;
+  return `+55${digits}`;
 }
 
 export async function emitirLinkInfinitepay(
@@ -54,12 +53,13 @@ export async function emitirLinkInfinitepay(
   };
 
   // Inclui dados do cliente para pular a etapa de Contato no checkout
+  // phone_number em formato E.164 é obrigatório para pré-preenchimento
   const customerData: Record<string, string> = {
     name: cliente.nome,
   };
   const telDigits = cliente.telefone?.replace(/\D/g, "");
   if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
-    customerData.phone = formatarTelefone(cliente.telefone);
+    customerData.phone_number = formatarTelefoneE164(cliente.telefone);
   }
   if (cliente.email) {
     customerData.email = cliente.email;
@@ -69,6 +69,17 @@ export async function emitirLinkInfinitepay(
     customerData.document = documento.replace(/\D/g, "");
   }
   payload.customer = customerData;
+
+  // Inclui endereço para pular etapa "Entrega" quando disponível
+  const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
+  const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
+  if (cep) {
+    const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
+    if (numero) addressData.number = numero;
+    const complemento = (cliente.logradouroCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
+    if (complemento) addressData.complement = complemento;
+    payload.address = addressData;
+  }
 
   if (redirectUrl) {
     payload.redirect_url = redirectUrl;
