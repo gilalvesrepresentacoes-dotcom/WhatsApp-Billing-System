@@ -262,8 +262,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
       cnpj,
       documento,
       ieRg: c.ie_rg ?? null,
-      telefone: c.telefone?.replace(/\D/g, "") || "00000000000",
-      email: c.email_copia_pedido ?? null,
+      telefone: (() => {
+        const primary = c.telefone?.replace(/\D/g, "");
+        if (primary && primary.length >= 10) return primary;
+        // Fallback: celular ou telefone de contatos
+        const celular = c.contatos?.find(ct => ct.celular)?.celular?.replace(/\D/g, "");
+        if (celular && celular.length >= 10) return celular;
+        const telContato = c.contatos?.find(ct => ct.telefone)?.telefone?.replace(/\D/g, "");
+        if (telContato && telContato.length >= 10) return telContato;
+        return "00000000000";
+      })(),
+      email: c.email_copia_pedido || c.contatos?.find(ct => !!ct.email)?.email || null,
       emailXmlNfe: c.email_xml_nfe ?? null,
       observacao: c.observacao ?? null,
       atendimento: c.atendimento ?? null,

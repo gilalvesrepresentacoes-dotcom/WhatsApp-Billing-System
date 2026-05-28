@@ -55,7 +55,8 @@ export async function emitirLinkInfinitepay(
   const customerData: Record<string, string> = {
     name: cliente.nome,
   };
-  if (cliente.telefone) {
+  const telDigits = cliente.telefone?.replace(/\D/g, "");
+  if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
     customerData.phone = formatarTelefone(cliente.telefone);
   }
   if (cliente.email) {
