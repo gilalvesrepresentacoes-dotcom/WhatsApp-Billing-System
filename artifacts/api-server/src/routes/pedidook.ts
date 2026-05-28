@@ -547,7 +547,22 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
 
     const valorCalculado = calcularValorPedido(p.itens);
+
+    // Pedidos com valor zero não geram cobrança — pular para não poluir o relatório
+    if (valorCalculado === 0) {
+      pedidookIdsSemFaturamento.push(String(p.id));
+      continue;
+    }
+
     const statusPedido = mapPedidookStatus(p.situacao);
+
+    // Formas de pagamento imediato (dinheiro/troca/voucher/outros) são liquidadas
+    // na entrega — não geram duplicata financeira no PedidoOk.
+    // Quando não há cobranças vinculadas, trata como pago para evitar gerar dívida falsa.
+    const FORMAS_PAG_IMEDIATO = ["outros", "voucher", "dinheiro", "troca", "permuta"];
+    const formaPagNorm = (p.forma_pagamento ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const isPagamentoImediato = FORMAS_PAG_IMEDIATO.some(f => formaPagNorm === f);
+
     const baseDate = getBaseDatePedido(p);
     const parcelas = extrairParcelas(p);
     const numParcelas = parcelas.length;
@@ -657,13 +672,14 @@ export async function executarSync(alteradoApos?: string): Promise<{
         ? addDaysBR(baseDate, parcelas[0]!)
         : baseDate;
       const descricao = p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk";
+      const statusFinal = isPagamentoImediato ? "pago" : statusPedido;
       faturaRows.push({
         ...camposBase,
         pedidookPedidoId: String(p.id),
         valor: valorCalculado.toFixed(2),
         vencimento,
-        status: statusPedido,
-        pagoR: statusPedido === "pago" ? valorCalculado.toFixed(2) : null,
+        status: statusFinal,
+        pagoR: statusFinal === "pago" ? valorCalculado.toFixed(2) : null,
         parcelaAtual: null,
         parcelaTotal: null,
         descricao,
@@ -671,6 +687,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
     } else {
       // ── Sem cobranças, pedido parcelado por condicao_pagamento ──────────────
       pedidookIdsSemFaturamento.push(String(p.id));
+      const statusFinalParc = isPagamentoImediato ? "pago" : statusPedido;
       const valorParcela = Math.floor((valorCalculado / numParcelas) * 100) / 100;
       const valorUltima = Math.round((valorCalculado - valorParcela * (numParcelas - 1)) * 100) / 100;
       for (let idx = 0; idx < numParcelas; idx++) {
@@ -686,8 +703,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
           pedidookPedidoId: `${p.id}-p${parcelaNum}`,
           valor: valorParcN.toFixed(2),
           vencimento,
-          status: statusPedido,
-          pagoR: statusPedido === "pago" ? valorParcN.toFixed(2) : null,
+          status: statusFinalParc,
+          pagoR: statusFinalParc === "pago" ? valorParcN.toFixed(2) : null,
           parcelaAtual: parcelaNum,
           parcelaTotal: numParcelas,
           descricao,
