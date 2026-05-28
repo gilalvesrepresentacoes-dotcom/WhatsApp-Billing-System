@@ -3,6 +3,7 @@ import { eq, and, or, inArray } from "drizzle-orm";
 import { requireAdmin, requireAuth } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
+import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
 import { emitirLinkInfinitepayParaFatura } from "./infinitepay";
 import {
   ListFaturasQueryParams,
@@ -140,13 +141,29 @@ router.post("/faturas", async (req, res): Promise<void> => {
           clienteDocumento: cliente?.documento ?? cliente?.cnpj,
           clienteEmail: cliente?.email,
         });
+        // Criar link PIX público (sem OTP) a partir do QR code da Cora
+        let linkPagamentoFinal: string | null = resultado.boletoUrl ?? fatura.linkPagamento;
+        if (resultado.pixQrCode) {
+          try {
+            linkPagamentoFinal = await criarOuAtualizarPixCoraLink({
+              pixQrCode: resultado.pixQrCode,
+              clienteNome: cliente?.nome ?? "Desconhecido",
+              clienteId: cliente?.id ?? null,
+              valor: parseFloat(fatura.valor),
+              vencimento: fatura.vencimento,
+              faturaId: fatura.id,
+            });
+          } catch (pixErr) {
+            req.log.warn({ err: pixErr, faturaId: fatura.id }, "Falha ao criar link PIX Cora — usando boletoUrl");
+          }
+        }
         await db.update(faturasTable).set({
           coraInvoiceId: resultado.id,
           coraStatus: resultado.status,
           coraBoletoUrl: resultado.boletoUrl ?? null,
           coraBarcode: resultado.barcode ?? null,
           coraPixQrCode: resultado.pixQrCode ?? null,
-          linkPagamento: resultado.boletoUrl ?? fatura.linkPagamento,
+          linkPagamento: linkPagamentoFinal,
         }).where(eq(faturasTable.id, fatura.id));
         req.log.info({ faturaId: fatura.id, coraId: resultado.id }, "Boleto Cora emitido automaticamente");
       }

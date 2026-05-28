@@ -14,6 +14,7 @@ import {
   listarCoraInvoicesComDetalhes,
 } from "../services/cora";
 import { logger } from "../lib/logger";
+import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
 
 const router = Router();
 
@@ -59,6 +60,23 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
       clienteEmail: cliente?.email,
     });
 
+    // Criar link PIX público (sem OTP) a partir do QR code da Cora
+    let linkPagamentoFinal: string | null = resultado.boletoUrl ?? fatura.linkPagamento;
+    if (resultado.pixQrCode) {
+      try {
+        linkPagamentoFinal = await criarOuAtualizarPixCoraLink({
+          pixQrCode: resultado.pixQrCode,
+          clienteNome: cliente?.nome ?? "Desconhecido",
+          clienteId: cliente?.id ?? null,
+          valor: parseFloat(fatura.valor),
+          vencimento: fatura.vencimento,
+          faturaId: id,
+        });
+      } catch (pixErr) {
+        req.log.warn({ err: pixErr, faturaId: id }, "Falha ao criar link PIX Cora — usando boletoUrl");
+      }
+    }
+
     const [atualizada] = await db
       .update(faturasTable)
       .set({
@@ -67,7 +85,7 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
         coraBoletoUrl: resultado.boletoUrl ?? null,
         coraBarcode: resultado.barcode ?? null,
         coraPixQrCode: resultado.pixQrCode ?? null,
-        linkPagamento: resultado.boletoUrl ?? fatura.linkPagamento,
+        linkPagamento: linkPagamentoFinal,
       })
       .where(eq(faturasTable.id, id))
       .returning();
