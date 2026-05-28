@@ -18,6 +18,8 @@ import {
   useGetPedidookStatus,
   useSincronizarPedidook,
   getGetPedidookStatusQueryKey,
+  useGetInfinitepayStatus,
+  useInfinitepayEmitirLink,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,7 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -991,6 +993,7 @@ export default function Configuracoes() {
         </form>
       </Form>
 
+      <InfinitepayCard />
       <CoraCard />
       <PedidookCard />
       <SecurityCardLink />
@@ -1041,6 +1044,174 @@ export default function Configuracoes() {
         />
       )}
     </div>
+  );
+}
+
+function InfinitepayCard() {
+  const { data: status, isLoading } = useGetInfinitepayStatus();
+  const { data: config } = useGetConfiguracoes();
+  const updateConfig = useUpdateConfiguracoes();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [handle, setHandle] = useState("");
+  const [autoEmitir, setAutoEmitir] = useState(false);
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (config && !initialized.current) {
+      initialized.current = true;
+      setHandle(config.infinitepayHandle ?? "");
+      setAutoEmitir(config.infinitepayAutoEmitir ?? false);
+    }
+  }, [config]);
+
+  function handleSave() {
+    updateConfig.mutate(
+      { data: { infinitepayHandle: handle || undefined, infinitepayAutoEmitir: autoEmitir } },
+      {
+        onSuccess: () => {
+          toast({ title: "Configurações InfinitePay salvas" });
+          queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Erro ao salvar configurações InfinitePay", variant: "destructive" });
+        },
+      }
+    );
+  }
+
+  const configurado = status?.configurado ?? false;
+
+  const webhookUrl = (() => {
+    const domains = (window as { __REPLIT_DOMAINS__?: string }).__REPLIT_DOMAINS__;
+    if (domains) return `https://${domains.split(",")[0]}/api/infinitepay/webhook`;
+    return `${window.location.origin}/api/infinitepay/webhook`;
+  })();
+
+  function copiarWebhook() {
+    navigator.clipboard.writeText(webhookUrl).then(() => {
+      toast({ title: "URL do webhook copiada!" });
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CreditCard className="h-5 w-5 text-emerald-600" />
+          Integração InfinitePay
+        </CardTitle>
+        <CardDescription>
+          Links de pagamento com PIX (gratuito) e cartão de crédito (até 12x). Configure sua InfiniteTag para gerar links nas faturas.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {/* Status */}
+        <div className="rounded-lg border p-4 flex items-start gap-3">
+          {isLoading ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="h-4 w-4 rounded-full border-2 border-muted animate-spin border-t-primary" />
+              Verificando...
+            </div>
+          ) : configurado ? (
+            <>
+              <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-emerald-700">InfiniteTag configurada</p>
+                <p className="text-xs text-muted-foreground">
+                  Handle: <code className="bg-muted px-1 py-0.5 rounded text-xs">{status?.handle ?? handle}</code>
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <ShieldOff className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-amber-700">InfiniteTag não configurada</p>
+                <p className="text-xs text-muted-foreground">
+                  Configure a variável <code className="bg-muted px-1 rounded">INFINITEPAY_HANDLE</code> no servidor ou preencha o campo abaixo.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Handle (InfiniteTag) */}
+        <div className="space-y-2">
+          <label className="text-sm font-medium">InfiniteTag (handle)</label>
+          <Input
+            value={handle}
+            onChange={(e) => setHandle(e.target.value)}
+            placeholder="Ex: gasabbathprofissionalmoc"
+            className="font-mono"
+          />
+          <p className="text-xs text-muted-foreground">
+            Seu nome de usuário no app InfinitePay (sem o $). Usado para identificar sua conta ao gerar links de pagamento.
+          </p>
+        </div>
+
+        {/* Emissão automática */}
+        <div className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm">
+          <div className="space-y-0.5">
+            <p className="text-base font-medium">Emissão Automática</p>
+            <p className="text-sm text-muted-foreground">
+              Gera link de pagamento InfinitePay automaticamente ao criar uma nova fatura.
+            </p>
+          </div>
+          <Switch
+            checked={autoEmitir}
+            onCheckedChange={setAutoEmitir}
+          />
+        </div>
+
+        {/* Webhook */}
+        <div className="rounded-lg border p-4 space-y-3">
+          <div>
+            <p className="text-sm font-medium flex items-center gap-2">
+              <Zap className="h-4 w-4 text-emerald-600" />
+              Webhook de Baixa Automática
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Configure esta URL nas suas integrações InfinitePay para receber confirmações de pagamento automáticas.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-xs bg-muted px-3 py-2 rounded border truncate">{webhookUrl}</code>
+            <Button size="sm" variant="outline" onClick={copiarWebhook} className="gap-1.5 shrink-0">
+              <Copy className="h-3 w-3" />
+              Copiar
+            </Button>
+            <Button size="sm" variant="outline" asChild className="shrink-0">
+              <a href="https://www.infinitepay.io/checkout" target="_blank" rel="noopener noreferrer" className="gap-1.5">
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </Button>
+          </div>
+        </div>
+
+        {/* Como usar */}
+        <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground space-y-1">
+          <p className="font-medium text-foreground">Como funciona:</p>
+          <ol className="list-decimal list-inside space-y-1 text-xs">
+            <li>Preencha sua InfiniteTag acima e salve</li>
+            <li>Nas faturas, clique em "⋮ → Gerar link InfinitePay (PIX/Cartão)"</li>
+            <li>O link é copiado automaticamente — cole na mensagem WhatsApp</li>
+            <li>Quando o cliente pagar (PIX ou cartão), a fatura é baixada automaticamente via webhook</li>
+            <li>Com "Emissão Automática" ativo, o link é gerado na criação de cada fatura</li>
+          </ol>
+        </div>
+      </CardContent>
+      <CardFooter className="border-t bg-muted/50 px-6 py-4">
+        <Button
+          onClick={handleSave}
+          disabled={updateConfig.isPending}
+          className="ml-auto gap-2"
+        >
+          <Save className="h-4 w-4" />
+          {updateConfig.isPending ? "Salvando..." : "Salvar Configurações InfinitePay"}
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
 

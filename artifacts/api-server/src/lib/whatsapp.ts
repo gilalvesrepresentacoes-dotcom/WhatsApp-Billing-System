@@ -48,7 +48,7 @@ export function buildTemplateVars(
     // Fatura
     valor: formatMoeda(valor),
     descricao: fatura.descricao ?? "Fatura",
-    link: fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
+    link: fatura.infinitepayLink ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
     pedido: fatura.numeroPedido ?? "",
     nfe: fatura.numeroNfe ?? "",
     vendedor: fatura.vendedor ?? "",

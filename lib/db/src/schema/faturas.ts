@@ -67,6 +67,12 @@ export const faturasTable = pgTable("faturas", {
   coraBarcode: text("cora_barcode"),
   coraPixQrCode: text("cora_pix_qr_code"),
   coraStatus: text("cora_status"),
+
+  infinitepayLink: text("infinitepay_link"),
+  infinitepayOrderNsu: text("infinitepay_order_nsu"),
+  infinitepaySlug: text("infinitepay_slug"),
+  infinitepayStatus: text("infinitepay_status"),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

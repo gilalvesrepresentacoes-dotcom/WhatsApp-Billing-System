@@ -91,6 +91,14 @@ export interface Fatura {
   /** @nullable */
   coraStatus?: string | null;
   /** @nullable */
+  infinitepayLink?: string | null;
+  /** @nullable */
+  infinitepayOrderNsu?: string | null;
+  /** @nullable */
+  infinitepaySlug?: string | null;
+  /** @nullable */
+  infinitepayStatus?: string | null;
+  /** @nullable */
   pedidookPedidoId?: string | null;
   createdAt: string;
 }

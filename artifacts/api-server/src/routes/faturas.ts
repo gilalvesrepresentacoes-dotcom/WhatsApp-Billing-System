@@ -3,6 +3,7 @@ import { eq, and, or, inArray } from "drizzle-orm";
 import { requireAdmin, requireAuth } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
+import { emitirLinkInfinitepayParaFatura } from "./infinitepay";
 import {
   ListFaturasQueryParams,
   CreateFaturaBody,
@@ -153,6 +154,17 @@ router.post("/faturas", async (req, res): Promise<void> => {
       req.log.warn({ err, faturaId: fatura.id }, "Erro na auto-emissão Cora (não bloqueia criação)");
     }
   }
+
+  // Auto-emissão InfinitePay (assíncrona, sem bloquear a resposta)
+  try {
+    const [cfgCheck] = await db.select().from(configuracoesTable).limit(1);
+    const handleEnv = process.env["INFINITEPAY_HANDLE"] ?? cfgCheck?.infinitepayHandle;
+    if (handleEnv && cfgCheck?.infinitepayAutoEmitir) {
+      void emitirLinkInfinitepayParaFatura(fatura.id).catch((err) =>
+        req.log.warn({ err, faturaId: fatura.id }, "Erro na auto-emissão InfinitePay (não bloqueia criação)")
+      );
+    }
+  } catch (_e) { /* não bloqueia */ }
 
   res.status(201).json(await enrichFatura(fatura));
 });

@@ -13,11 +13,13 @@ import usuariosRouter from "./usuarios";
 import pixRouter from "./pix";
 import coraRouter from "./cora";
 import pedidookRouter from "./pedidook";
+import infinitepayRouter from "./infinitepay";
 
 const router: IRouter = Router();
 
 router.use(coraRouter);
 router.use(pedidookRouter);
+router.use(infinitepayRouter);
 router.use(pixRouter);
 router.use(authRouter);
 router.use(usuariosRouter);

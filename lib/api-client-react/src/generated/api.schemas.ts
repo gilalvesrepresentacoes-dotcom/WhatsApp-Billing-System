@@ -174,6 +174,14 @@ export interface Fatura {
   /** @nullable */
   coraStatus?: string | null;
   /** @nullable */
+  infinitepayLink?: string | null;
+  /** @nullable */
+  infinitepayOrderNsu?: string | null;
+  /** @nullable */
+  infinitepaySlug?: string | null;
+  /** @nullable */
+  infinitepayStatus?: string | null;
+  /** @nullable */
   pedidookPedidoId?: string | null;
   createdAt: string;
 }
@@ -422,6 +430,13 @@ export interface Configuracoes {
   coraAutoEmitir?: boolean;
   /** Ambiente da API Cora */
   coraAmbiente?: ConfiguracoesCoraAmbiente;
+  /**
+   * InfiniteTag (handle) da conta InfinitePay
+   * @nullable
+   */
+  infinitepayHandle?: string | null;
+  /** Gerar link InfinitePay automaticamente ao criar uma fatura */
+  infinitepayAutoEmitir?: boolean;
   updatedAt?: string;
 }
 
@@ -462,6 +477,33 @@ export interface ConfiguracoesUpdate {
   critFormalMinimo?: number;
   coraAutoEmitir?: boolean;
   coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
+  infinitepayHandle?: string;
+  infinitepayAutoEmitir?: boolean;
+}
+
+export interface InfinitepayStatus {
+  configurado: boolean;
+  /** @nullable */
+  handle?: string | null;
+}
+
+export interface InfinitepayWebhookInput {
+  invoice_slug?: string;
+  amount?: number;
+  paid_amount?: number;
+  installments?: number;
+  capture_method?: string;
+  transaction_nsu?: string;
+  order_nsu?: string;
+  receipt_url?: string;
+}
+
+export interface InfinitepayEmitirResult {
+  ok: boolean;
+  link: string;
+  orderNsu?: string;
+  /** @nullable */
+  slug?: string | null;
 }
 
 export interface CoraStatus {

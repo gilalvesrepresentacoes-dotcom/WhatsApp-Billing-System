@@ -82,5 +82,12 @@ export interface Configuracoes {
   coraAutoEmitir?: boolean;
   /** Ambiente da API Cora */
   coraAmbiente?: ConfiguracoesCoraAmbiente;
+  /**
+   * InfiniteTag (handle) da conta InfinitePay
+   * @nullable
+   */
+  infinitepayHandle?: string | null;
+  /** Gerar link InfinitePay automaticamente ao criar uma fatura */
+  infinitepayAutoEmitir?: boolean;
   updatedAt?: string;
 }

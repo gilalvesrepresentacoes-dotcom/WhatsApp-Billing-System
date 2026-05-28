@@ -111,6 +111,36 @@ Funcionalidades:
 - Mapeamento de status: pago/baixado/liquidado/quitado/recebido/concluido/entregue → pago | cancelado/vencido/inadimplente/devolvido → atrasado | faturado/aprovado/pendente/em andamento → pendente
 - **ATENÇÃO**: "Faturado" no PedidoOk = NF-e emitida, NÃO pago. Não mapear para "pago".
 
+## InfinitePay Integration
+
+Links de pagamento PIX (gratuito) + cartão de crédito (até 12x) com baixa automática via webhook.
+
+Env var required:
+- `INFINITEPAY_HANDLE` — InfiniteTag (handle/username) da conta InfinitePay (sem o $). Também pode ser salvo via Configurações UI no campo "InfiniteTag".
+
+Endpoints:
+- `GET /api/infinitepay/status` — verifica se o handle está configurado
+- `POST /api/infinitepay/faturas/:id/emitir` — gera link de pagamento para a fatura; salva em `infinitepay_link`, `infinitepay_order_nsu`, `infinitepay_slug` e atualiza `link_pagamento`
+- `POST /api/infinitepay/webhook` — webhook público para baixa automática (configure no painel InfinitePay)
+
+Funcionalidades:
+- Botão "Gerar link InfinitePay (PIX/Cartão)" no dropdown ⋮ de cada fatura
+- Link gerado é copiado automaticamente para o clipboard
+- Baixa automática: ao receber webhook, fatura é marcada como `pago` com `data_pagamento` e `infinitepay_status`
+- Emissão automática na criação de fatura (toggle "Emissão Automática" nas Configurações)
+- Link InfinitePay tem prioridade sobre `link_pagamento` em todas as mensagens WhatsApp (`{link}` nos templates)
+- Card "Integração InfinitePay" na página Configurações com URL do webhook para copiar
+
+DB fields adicionados em `faturas`:
+- `infinitepay_link` — URL do link de pagamento
+- `infinitepay_order_nsu` — NSU único para matching no webhook
+- `infinitepay_slug` — slug da fatura na InfinitePay
+- `infinitepay_status` — status ("emitido", capture_method do webhook)
+
+DB fields adicionados em `configuracoes`:
+- `infinitepay_handle` — InfiniteTag salva no banco (fallback ao env var)
+- `infinitepay_auto_emitir` — emissão automática ao criar fatura
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details

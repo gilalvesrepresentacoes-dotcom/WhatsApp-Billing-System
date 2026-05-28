@@ -410,6 +410,10 @@ export const ListFaturasResponseItem = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  infinitepayLink: zod.string().nullish(),
+  infinitepayOrderNsu: zod.string().nullish(),
+  infinitepaySlug: zod.string().nullish(),
+  infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
@@ -486,6 +490,10 @@ export const GetFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  infinitepayLink: zod.string().nullish(),
+  infinitepayOrderNsu: zod.string().nullish(),
+  infinitepaySlug: zod.string().nullish(),
+  infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
@@ -577,6 +585,10 @@ export const UpdateFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  infinitepayLink: zod.string().nullish(),
+  infinitepayOrderNsu: zod.string().nullish(),
+  infinitepaySlug: zod.string().nullish(),
+  infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
@@ -597,6 +609,46 @@ export const MarcarPagoLoteBody = zod.object({
 
 export const MarcarPagoLoteResponse = zod.object({
   atualizados: zod.number(),
+});
+
+/**
+ * @summary Verifica se a integração InfinitePay está configurada
+ */
+export const GetInfinitepayStatusResponse = zod.object({
+  configurado: zod.boolean(),
+  handle: zod.string().nullish(),
+});
+
+/**
+ * @summary Webhook InfinitePay para baixa automática de faturas
+ */
+export const InfinitepayWebhookBody = zod.object({
+  invoice_slug: zod.string().optional(),
+  amount: zod.number().optional(),
+  paid_amount: zod.number().optional(),
+  installments: zod.number().optional(),
+  capture_method: zod.string().optional(),
+  transaction_nsu: zod.string().optional(),
+  order_nsu: zod.string().optional(),
+  receipt_url: zod.string().optional(),
+});
+
+export const InfinitepayWebhookResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Gera link de pagamento InfinitePay para uma fatura
+ */
+export const InfinitepayEmitirLinkParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const InfinitepayEmitirLinkResponse = zod.object({
+  ok: zod.boolean(),
+  link: zod.string(),
+  orderNsu: zod.string().optional(),
+  slug: zod.string().nullish(),
 });
 
 /**
@@ -756,6 +808,10 @@ export const PagarFaturaResponse = zod.object({
   coraBarcode: zod.string().nullish(),
   coraPixQrCode: zod.string().nullish(),
   coraStatus: zod.string().nullish(),
+  infinitepayLink: zod.string().nullish(),
+  infinitepayOrderNsu: zod.string().nullish(),
+  infinitepaySlug: zod.string().nullish(),
+  infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
   createdAt: zod.string(),
 });
@@ -1031,6 +1087,14 @@ export const GetConfiguracoesResponse = zod.object({
     .enum(["producao", "stage"])
     .optional()
     .describe("Ambiente da API Cora"),
+  infinitepayHandle: zod
+    .string()
+    .nullish()
+    .describe("InfiniteTag (handle) da conta InfinitePay"),
+  infinitepayAutoEmitir: zod
+    .boolean()
+    .optional()
+    .describe("Gerar link InfinitePay automaticamente ao criar uma fatura"),
   updatedAt: zod.string().optional(),
 });
 
@@ -1066,6 +1130,8 @@ export const UpdateConfiguracoesBody = zod.object({
   critFormalMinimo: zod.number().optional(),
   coraAutoEmitir: zod.boolean().optional(),
   coraAmbiente: zod.enum(["producao", "stage"]).optional(),
+  infinitepayHandle: zod.string().optional(),
+  infinitepayAutoEmitir: zod.boolean().optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -1170,6 +1236,14 @@ export const UpdateConfiguracoesResponse = zod.object({
     .enum(["producao", "stage"])
     .optional()
     .describe("Ambiente da API Cora"),
+  infinitepayHandle: zod
+    .string()
+    .nullish()
+    .describe("InfiniteTag (handle) da conta InfinitePay"),
+  infinitepayAutoEmitir: zod
+    .boolean()
+    .optional()
+    .describe("Gerar link InfinitePay automaticamente ao criar uma fatura"),
   updatedAt: zod.string().optional(),
 });
 

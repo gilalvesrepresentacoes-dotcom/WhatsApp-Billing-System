@@ -16,6 +16,8 @@ import {
   useDeleteFatura,
   useGetCoraStatus,
   useSincronizarFaturaPedidook,
+  useGetInfinitepayStatus,
+  useInfinitepayEmitirLink,
   ListFaturasStatus,
   Fatura,
 } from "@workspace/api-client-react";
@@ -491,6 +493,8 @@ export default function Faturas() {
   const deleteFatura = useDeleteFatura();
   const sincronizarFatura = useSincronizarFaturaPedidook();
   const { data: coraStatus } = useGetCoraStatus();
+  const { data: infinitepayStatus } = useGetInfinitepayStatus();
+  const emitirLinkInfinitepay = useInfinitepayEmitirLink();
   const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
@@ -547,7 +551,7 @@ export default function Faturas() {
   }
 
   function handleCopiarLink(fatura: Fatura) {
-    const link = fatura.coraBoletoUrl ?? fatura.linkPagamento;
+    const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
     if (!link) {
       toast({ title: "Sem link disponível", description: "Esta fatura não possui link de pagamento.", variant: "destructive" });
       return;
@@ -557,6 +561,19 @@ export default function Faturas() {
     }).catch(() => {
       toast({ title: "Erro ao copiar", description: link, variant: "destructive" });
     });
+  }
+
+  async function handleEmitirLinkInfinitepay(fatura: Fatura) {
+    try {
+      const res = await emitirLinkInfinitepay.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      navigator.clipboard.writeText(res.link).catch(() => {});
+      toast({ title: "Link InfinitePay gerado!", description: "Link copiado para a área de transferência." });
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+        ?? (err instanceof Error ? err.message : "Erro ao gerar link");
+      toast({ title: "Erro ao gerar link InfinitePay", description: msg, variant: "destructive" });
+    }
   }
 
   const apiStatus: ListFaturasStatus | undefined = (() => {
@@ -1233,8 +1250,29 @@ export default function Faturas() {
 
                               <DropdownMenuItem onClick={() => handleCopiarLink(fatura)}>
                                 <Link2 className="h-3.5 w-3.5 mr-2" />
-                                Gerar link para pagamento
+                                Copiar link de pagamento
                               </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                onClick={() => handleEmitirLinkInfinitepay(fatura)}
+                                disabled={!infinitepayStatus?.configurado || fatura.status === "pago" || emitirLinkInfinitepay.isPending}
+                              >
+                                <Receipt className="h-3.5 w-3.5 mr-2" />
+                                {fatura.infinitepayLink
+                                  ? "Regenerar link InfinitePay"
+                                  : "Gerar link InfinitePay (PIX/Cartão)"}
+                              </DropdownMenuItem>
+
+                              {fatura.infinitepayLink && (
+                                <DropdownMenuItem asChild>
+                                  <a href={fatura.infinitepayLink} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                                    Abrir link InfinitePay
+                                  </a>
+                                </DropdownMenuItem>
+                              )}
+
+                              <DropdownMenuSeparator />
 
                               <DropdownMenuItem
                                 onClick={() => handleEmitirBoleto(fatura)}

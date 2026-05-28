@@ -36,4 +36,6 @@ export interface ConfiguracoesUpdate {
   critFormalMinimo?: number;
   coraAutoEmitir?: boolean;
   coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
+  infinitepayHandle?: string;
+  infinitepayAutoEmitir?: boolean;
 }

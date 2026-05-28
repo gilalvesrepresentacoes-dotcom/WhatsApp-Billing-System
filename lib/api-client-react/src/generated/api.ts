@@ -55,6 +55,9 @@ import type {
   ImportarExcelRequest,
   ImportarExcelResult,
   ImportarLiquidadasResult,
+  InfinitepayEmitirResult,
+  InfinitepayStatus,
+  InfinitepayWebhookInput,
   ListClientesParams,
   ListEnviosParams,
   ListFaturasParams,
@@ -2199,6 +2202,251 @@ export const useMarcarPagoLote = <
   TContext
 > => {
   return useMutation(getMarcarPagoLoteMutationOptions(options));
+};
+
+/**
+ * @summary Verifica se a integração InfinitePay está configurada
+ */
+export const getGetInfinitepayStatusUrl = () => {
+  return `/api/infinitepay/status`;
+};
+
+export const getInfinitepayStatus = async (
+  options?: RequestInit,
+): Promise<InfinitepayStatus> => {
+  return customFetch<InfinitepayStatus>(getGetInfinitepayStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInfinitepayStatusQueryKey = () => {
+  return [`/api/infinitepay/status`] as const;
+};
+
+export const getGetInfinitepayStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInfinitepayStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInfinitepayStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetInfinitepayStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getInfinitepayStatus>>
+  > = ({ signal }) => getInfinitepayStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInfinitepayStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInfinitepayStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInfinitepayStatus>>
+>;
+export type GetInfinitepayStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Verifica se a integração InfinitePay está configurada
+ */
+
+export function useGetInfinitepayStatus<
+  TData = Awaited<ReturnType<typeof getInfinitepayStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInfinitepayStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInfinitepayStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Webhook InfinitePay para baixa automática de faturas
+ */
+export const getInfinitepayWebhookUrl = () => {
+  return `/api/infinitepay/webhook`;
+};
+
+export const infinitepayWebhook = async (
+  infinitepayWebhookInput: InfinitepayWebhookInput,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getInfinitepayWebhookUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(infinitepayWebhookInput),
+  });
+};
+
+export const getInfinitepayWebhookMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayWebhook>>,
+    TError,
+    { data: BodyType<InfinitepayWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof infinitepayWebhook>>,
+  TError,
+  { data: BodyType<InfinitepayWebhookInput> },
+  TContext
+> => {
+  const mutationKey = ["infinitepayWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof infinitepayWebhook>>,
+    { data: BodyType<InfinitepayWebhookInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return infinitepayWebhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InfinitepayWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof infinitepayWebhook>>
+>;
+export type InfinitepayWebhookMutationBody = BodyType<InfinitepayWebhookInput>;
+export type InfinitepayWebhookMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Webhook InfinitePay para baixa automática de faturas
+ */
+export const useInfinitepayWebhook = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayWebhook>>,
+    TError,
+    { data: BodyType<InfinitepayWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof infinitepayWebhook>>,
+  TError,
+  { data: BodyType<InfinitepayWebhookInput> },
+  TContext
+> => {
+  return useMutation(getInfinitepayWebhookMutationOptions(options));
+};
+
+/**
+ * @summary Gera link de pagamento InfinitePay para uma fatura
+ */
+export const getInfinitepayEmitirLinkUrl = (id: number) => {
+  return `/api/infinitepay/faturas/${id}/emitir`;
+};
+
+export const infinitepayEmitirLink = async (
+  id: number,
+  options?: RequestInit,
+): Promise<InfinitepayEmitirResult> => {
+  return customFetch<InfinitepayEmitirResult>(getInfinitepayEmitirLinkUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getInfinitepayEmitirLinkMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayEmitirLink>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof infinitepayEmitirLink>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["infinitepayEmitirLink"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof infinitepayEmitirLink>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return infinitepayEmitirLink(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InfinitepayEmitirLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof infinitepayEmitirLink>>
+>;
+
+export type InfinitepayEmitirLinkMutationError = ErrorType<void>;
+
+/**
+ * @summary Gera link de pagamento InfinitePay para uma fatura
+ */
+export const useInfinitepayEmitirLink = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayEmitirLink>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof infinitepayEmitirLink>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getInfinitepayEmitirLinkMutationOptions(options));
 };
 
 /**
