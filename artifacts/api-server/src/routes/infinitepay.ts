@@ -79,6 +79,25 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
+// Redirecionador público: /api/infinitepay/pay/:id → link real do checkout
+router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!id || isNaN(id)) {
+    res.status(400).send("Link inválido");
+    return;
+  }
+  const [fatura] = await db
+    .select({ link: faturasTable.infinitepayLink })
+    .from(faturasTable)
+    .where(eq(faturasTable.id, id));
+
+  if (!fatura?.link) {
+    res.status(404).send("Link de pagamento não encontrado para esta fatura");
+    return;
+  }
+  res.redirect(302, fatura.link);
+});
+
 router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!id || isNaN(id)) {
@@ -113,6 +132,7 @@ router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Pr
   const domains = process.env["REPLIT_DOMAINS"]?.split(",")[0];
   const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
   const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
+  const shortLink = `${baseUrl}/api/infinitepay/pay/${id}`;
 
   try {
     const result = await emitirLinkInfinitepay(fatura, cliente, handle, webhookUrl);
@@ -124,12 +144,12 @@ router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Pr
         infinitepayOrderNsu: result.orderNsu,
         infinitepaySlug: result.slug ?? null,
         infinitepayStatus: "emitido",
-        linkPagamento: result.link,
+        linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, id));
 
-    req.log.info({ faturaId: id, link: result.link }, "Link InfinitePay gerado");
-    res.json({ ok: true, link: result.link, orderNsu: result.orderNsu, slug: result.slug ?? null });
+    req.log.info({ faturaId: id, link: result.link, shortLink }, "Link InfinitePay gerado");
+    res.json({ ok: true, link: shortLink, orderNsu: result.orderNsu, slug: result.slug ?? null });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err, faturaId: id }, "Erro ao gerar link InfinitePay");
@@ -158,6 +178,7 @@ export async function emitirLinkInfinitepayParaFatura(
   const domains = process.env["REPLIT_DOMAINS"]?.split(",")[0];
   const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
   const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
+  const shortLink = `${baseUrl}/api/infinitepay/pay/${faturaId}`;
 
   try {
     const result = await emitirLinkInfinitepay(fatura, cliente, handle, webhookUrl);
@@ -168,7 +189,7 @@ export async function emitirLinkInfinitepayParaFatura(
         infinitepayOrderNsu: result.orderNsu,
         infinitepaySlug: result.slug ?? null,
         infinitepayStatus: "emitido",
-        linkPagamento: result.link,
+        linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, faturaId));
   } catch (err) {
