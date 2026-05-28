@@ -18,9 +18,15 @@ export interface InfinitepayLinkResult {
   slug?: string;
 }
 
+function formatarTelefone(telefone: string): string {
+  const digits = telefone.replace(/\D/g, "");
+  if (digits.startsWith("55") && digits.length >= 12) return digits;
+  return `55${digits}`;
+}
+
 export async function emitirLinkInfinitepay(
   fatura: Fatura,
-  _cliente: Cliente,
+  cliente: Cliente,
   handle: string,
   webhookUrl: string,
   redirectUrl?: string
@@ -44,6 +50,22 @@ export async function emitirLinkInfinitepay(
     order_nsu: orderNsu,
     webhook_url: webhookUrl,
   };
+
+  // Inclui dados do cliente para pular a etapa de Contato no checkout
+  const customerData: Record<string, string> = {
+    name: cliente.nome,
+  };
+  if (cliente.telefone) {
+    customerData.phone = formatarTelefone(cliente.telefone);
+  }
+  if (cliente.email) {
+    customerData.email = cliente.email;
+  }
+  const documento = cliente.documento ?? cliente.cnpj ?? null;
+  if (documento) {
+    customerData.document = documento.replace(/\D/g, "");
+  }
+  payload.customer = customerData;
 
   if (redirectUrl) {
     payload.redirect_url = redirectUrl;
