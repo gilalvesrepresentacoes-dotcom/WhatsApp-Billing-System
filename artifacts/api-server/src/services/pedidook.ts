@@ -234,7 +234,9 @@ export async function fetchCobrancas(alteradoApos?: string): Promise<PedidookCob
 
   while (url) {
     const data = await httpsGet(url, headers) as PedidookCobrancaListResponse;
-    if (data.erros && data.erros.length > 0) break; // endpoint pode não existir em todas as contas
+    if (data.erros && data.erros.length > 0) {
+      throw new Error(`PedidoOk cobranças: ${JSON.stringify(data.erros)}`);
+    }
     results.push(...(data.cobrancas ?? []));
     url = data.href_proxima_pagina ?? null;
   }

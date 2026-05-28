@@ -186,7 +186,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
   const [clientes, pedidos, cobrancas] = await Promise.all([
     fetchClientes(alteradoApos).catch((e: Error) => { erros.push(`Clientes: ${e.message}`); return [] as PedidookCliente[]; }),
     fetchPedidos(alteradoApos).catch((e: Error) => { erros.push(`Pedidos: ${e.message}`); return [] as PedidookPedido[]; }),
-    fetchCobrancas(alteradoApos).catch(() => [] as PedidookCobranca[]), // opcional — silencia erro se conta não tiver módulo
+    fetchCobrancas(alteradoApos).catch((e: Error) => {
+      logger.warn({ err: e }, "Falha ao buscar cobranças PedidoOk — módulo financeiro pode não estar ativo na conta");
+      erros.push(`Cobranças: ${e.message}`);
+      return [] as PedidookCobranca[];
+    }),
   ]);
 
   // Guard de segurança: sync completo com 0 clientes E 0 pedidos = API fora do ar
@@ -213,6 +217,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
             descricao LIKE 'Parcela %'
             OR descricao LIKE 'Pedido #%'
             OR descricao LIKE 'Pedido PedidoOk%'
+            OR descricao LIKE 'Saldo em%'
+            OR descricao LIKE 'Parcelas Vencidas%'
           )
       `);
       const legadosRemovidos = typeof r2.rowCount === "number" ? r2.rowCount : 0;

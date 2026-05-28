@@ -128,6 +128,33 @@ setInterval(async () => {
   }
 }, PEDIDOOK_POLL_INTERVAL);
 
+// Sync completo diário às 3h — garante que pedidos pagos/cancelados no PedidoOk
+// sejam detectados mesmo que o incremental não os capture (pedidos antigos não
+// aparecem no filtro alterado_apos).
+const PEDIDOOK_FULL_SYNC_INTERVAL = 60 * 1000; // verificar a cada minuto
+let ultimoFullSyncDia = -1;
+
+setInterval(async () => {
+  if (!isPedidookConfigured()) return;
+  if (pedidookPolling) return;
+
+  const agora = new Date();
+  // Executa uma vez por dia às 3h da manhã (hora local do servidor)
+  if (agora.getHours() !== 3 || agora.getDate() === ultimoFullSyncDia) return;
+
+  ultimoFullSyncDia = agora.getDate();
+  pedidookPolling = true;
+  try {
+    logger.info("Iniciando sync completo diário PedidoOk (3h)");
+    const resultado = await executarSync(); // sem alteradoApos = sync completo
+    logger.info(resultado, "sync completo diário PedidoOk concluído");
+  } catch (e) {
+    logger.warn({ err: e }, "sync completo diário PedidoOk falhou");
+  } finally {
+    pedidookPolling = false;
+  }
+}, PEDIDOOK_FULL_SYNC_INTERVAL);
+
 // Scheduled backup: check every minute if it's time to create a backup
 setInterval(async () => {
   try {
