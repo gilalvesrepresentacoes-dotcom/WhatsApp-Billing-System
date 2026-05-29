@@ -9,10 +9,12 @@ import {
   fetchCobrancas,
   fetchPedidoById,
   fetchRaw,
+  httpsRequest,
   testarConexao,
   calcularValorPedido,
   mapPedidookStatus,
   normalizarCnpjCpf,
+  PEDIDOOK_BASE,
   type PedidookCliente,
   type PedidookPedido,
   type PedidookCobranca,
@@ -1116,6 +1118,48 @@ router.get("/pedidook/debug-pedido/:id", requireAdmin, async (req, res): Promise
     fetchRaw(`/pedidos/?numero=${id}`).catch((e: Error) => ({ errorQuery: e.message })),
   ]);
   res.json({ byPath, byQuery });
+});
+
+// ── Diagnóstico: testar acesso à loja B2B ─────────────────────────────────────
+// Busca o cliente no PedidoOk (GET) e tenta habilitar acesso à loja (PATCH).
+// Retorna as respostas brutas para diagnosticar quais campos são aceitos.
+router.post("/pedidook/test-loja-acesso/:pedidookClienteId", requireAdmin, async (req, res): Promise<void> => {
+  if (!isPedidookConfigured()) { res.status(400).json({ error: "PedidoOk não configurado" }); return; }
+
+  const pedidookId = req.params["pedidookClienteId"];
+  const { senha_teste = "Acesso@2025" } = req.body as { senha_teste?: string };
+
+  const headers = {
+    "token_pedidook": process.env["PEDIDOOK_API_TOKEN"] ?? "",
+    "token_parceiro": process.env["PEDIDOOK_TOKEN_PARCEIRO"] ?? "",
+  };
+
+  try {
+    // 1. GET — ver campos atuais do cliente
+    const getResp = await fetchRaw(`/clientes/${pedidookId}/`).catch((e: Error) => ({ getError: e.message }));
+
+    // 2. PATCH — tentar habilitar acesso à loja
+    const patchUrl = `${PEDIDOOK_BASE}/clientes/${pedidookId}/`;
+    const patchResp = await httpsRequest("PATCH", patchUrl, headers, {
+      acesso_loja: "S",
+      senha_loja: senha_teste,
+    }).catch((e: Error) => ({ patchError: e.message }));
+
+    // 3. PUT com campo alternativo (alguns sistemas usam "acesso_loja_online")
+    const patchResp2 = await httpsRequest("PATCH", patchUrl, headers, {
+      acesso_loja_online: "S",
+    }).catch((e: Error) => ({ patchError2: e.message }));
+
+    res.json({
+      pedidookClienteId: pedidookId,
+      get_response: getResp,
+      patch_acesso_loja: patchResp,
+      patch_acesso_loja_online: patchResp2,
+      instrucoes: "Verifique 'patch_acesso_loja.status' — 200/201 = campo aceito, 400/422 = campo inválido",
+    });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
 });
 
 export default router;

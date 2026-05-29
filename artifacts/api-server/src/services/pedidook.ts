@@ -1,6 +1,6 @@
 import https from "node:https";
 
-const PEDIDOOK_BASE = "https://api.pedidook.com.br/v1";
+export const PEDIDOOK_BASE = "https://api.pedidook.com.br/v1";
 
 export function isPedidookConfigured(): boolean {
   return !!(
@@ -39,6 +39,44 @@ function httpsGet(url: string, headers: Record<string, string>): Promise<unknown
     });
     req.on("error", reject);
     req.setTimeout(30000, () => { req.destroy(new Error("timeout")); });
+    req.end();
+  });
+}
+
+export function httpsRequest(
+  method: "POST" | "PATCH" | "PUT",
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+): Promise<{ status: number; data: unknown }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const bodyStr = JSON.stringify(body);
+    const reqHeaders = {
+      ...headers,
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(bodyStr).toString(),
+    };
+    const options = {
+      hostname: parsed.hostname,
+      path: parsed.pathname + parsed.search,
+      method,
+      headers: reqHeaders,
+    };
+    const req = https.request(options, (res) => {
+      let data = "";
+      res.on("data", (chunk: Buffer) => { data += chunk.toString(); });
+      res.on("end", () => {
+        try {
+          resolve({ status: res.statusCode ?? 0, data: JSON.parse(data) });
+        } catch {
+          resolve({ status: res.statusCode ?? 0, data });
+        }
+      });
+    });
+    req.on("error", reject);
+    req.setTimeout(30000, () => { req.destroy(new Error("timeout")); });
+    req.write(bodyStr);
     req.end();
   });
 }
