@@ -8,9 +8,11 @@ import {
   useListFaturas,
   useListHistoricoMensagens,
   useImportarExcel,
+  useHabilitarLojaCliente,
   getListClientesQueryKey,
   Cliente,
   type ImportarExcelResult,
+  type HabilitarLojaResult,
 } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
@@ -22,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock, UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, TableProperties, RefreshCw, ChevronDown } from "lucide-react";
+import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock, UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, TableProperties, RefreshCw, ChevronDown, Store, Copy, KeyRound, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
@@ -163,9 +165,12 @@ const TIPO_COLOR: Record<string, string> = {
   formal: "bg-red-100 text-red-700",
 };
 
-function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => void }) {
+function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente; onEdit: () => void; onClienteUpdated?: () => void }) {
   const { data: faturas, isLoading } = useListFaturas({ clienteId: cliente.id });
   const { data: historico, isLoading: historicoLoading } = useListHistoricoMensagens(cliente.id);
+  const habilitarLoja = useHabilitarLojaCliente();
+  const { toast } = useToast();
+  const [lojaDialog, setLojaDialog] = useState<HabilitarLojaResult | null>(null);
 
   const totals = useMemo(() => {
     const list = faturas ?? [];
@@ -188,8 +193,89 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
     cliente.cep,
   ].filter(Boolean).join(", ");
 
+  const handleHabilitarLoja = () => {
+    if (!cliente.pedidookClienteId) {
+      toast({ title: "Cliente não vinculado ao PedidoOk", description: "Sincronize o cliente com o PedidoOk primeiro.", variant: "destructive" });
+      return;
+    }
+    habilitarLoja.mutate(
+      { id: cliente.id, data: {} },
+      {
+        onSuccess: (result) => {
+          setLojaDialog(result);
+          onClienteUpdated?.();
+          toast({ title: "Acesso à loja habilitado!", description: `Senha gerada para ${result.clienteNome}` });
+        },
+        onError: (e: unknown) => {
+          const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? (e as Error)?.message ?? "Erro ao habilitar acesso";
+          toast({ title: "Falha ao habilitar acesso à loja", description: msg, variant: "destructive" });
+        },
+      }
+    );
+  };
+
+  const copiarTexto = (texto: string, label: string) => {
+    navigator.clipboard.writeText(texto).then(() => {
+      toast({ title: `${label} copiado!` });
+    });
+  };
+
   return (
     <div className="flex flex-col h-full">
+      {/* Dialog de credenciais da loja */}
+      <Dialog open={!!lojaDialog} onOpenChange={(open) => !open && setLojaDialog(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Store className="h-5 w-5 text-primary" />
+              Acesso à Loja Habilitado
+            </DialogTitle>
+          </DialogHeader>
+          {lojaDialog && (
+            <div className="space-y-4 py-2">
+              <p className="text-sm text-muted-foreground">
+                Envie as credenciais abaixo para <strong>{lojaDialog.clienteNome}</strong> acessar a loja B2B.
+              </p>
+              {lojaDialog.lojaUrl && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Link da loja</p>
+                  <div className="flex items-center gap-2 bg-muted/50 rounded-md px-3 py-2">
+                    <code className="text-sm flex-1 truncate">{lojaDialog.lojaUrl}</code>
+                    <button onClick={() => copiarTexto(lojaDialog.lojaUrl!, "Link")} className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <a href={lojaDialog.lojaUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              )}
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Senha de acesso</p>
+                <div className="flex items-center gap-2 bg-muted/50 rounded-md px-3 py-2">
+                  <code className="text-sm font-mono flex-1">{lojaDialog.senha}</code>
+                  <button onClick={() => copiarTexto(lojaDialog.senha, "Senha")} className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {lojaDialog.lojaUrl && (
+                <Button
+                  className="w-full gap-2"
+                  onClick={() => {
+                    const msg = `Olá ${lojaDialog.clienteNome.split(" ")[0]}! Seu acesso à nossa loja online foi habilitado 🛒\n\n🔗 Link: ${lojaDialog.lojaUrl}\n🔑 Senha: ${lojaDialog.senha}\n\nQualquer dúvida estamos à disposição!`;
+                    window.open(`https://wa.me/55${cliente.telefone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "_blank");
+                  }}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Enviar via WhatsApp
+                </Button>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <div className="pb-4 border-b space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -197,15 +283,41 @@ function ClienteDetail({ cliente, onEdit }: { cliente: Cliente; onEdit: () => vo
             {cliente.codigoExterno && (
               <p className="text-xs text-muted-foreground mt-0.5">Código: {cliente.codigoExterno}</p>
             )}
-            {totals.atrasadas > 0 && (
-              <Badge variant="destructive" className="mt-1 text-xs">
-                {totals.atrasadas} fatura{totals.atrasadas > 1 ? "s" : ""} atrasada{totals.atrasadas > 1 ? "s" : ""}
-              </Badge>
-            )}
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              {totals.atrasadas > 0 && (
+                <Badge variant="destructive" className="text-xs">
+                  {totals.atrasadas} fatura{totals.atrasadas > 1 ? "s" : ""} atrasada{totals.atrasadas > 1 ? "s" : ""}
+                </Badge>
+              )}
+              {cliente.lojaAcessoHabilitado && (
+                <Badge className="text-xs gap-1 bg-indigo-100 text-indigo-800 border-indigo-200">
+                  <Store className="h-2.5 w-2.5" /> Loja habilitada
+                </Badge>
+              )}
+            </div>
           </div>
-          <Button variant="outline" size="sm" onClick={onEdit}>
-            <Edit2 className="h-3.5 w-3.5 mr-1.5" /> Editar
-          </Button>
+          <div className="flex gap-1.5 shrink-0">
+            {cliente.pedidookClienteId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleHabilitarLoja}
+                disabled={habilitarLoja.isPending}
+                title={cliente.lojaAcessoHabilitado ? "Redefinir acesso à loja" : "Habilitar acesso à loja"}
+                className="gap-1.5"
+              >
+                {habilitarLoja.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Store className="h-3.5 w-3.5" />
+                )}
+                Loja
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={onEdit}>
+              <Edit2 className="h-3.5 w-3.5 mr-1.5" /> Editar
+            </Button>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-1.5 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">

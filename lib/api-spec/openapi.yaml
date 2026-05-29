@@ -1239,6 +1239,36 @@ paths:
         "503":
           description: Erro na API do PedidoOk
 
+  /pedidook/clientes/{id}/habilitar-loja:
+    post:
+      operationId: habilitarLojaCliente
+      tags: [pedidook]
+      summary: Habilita acesso à loja B2B PedidoOk para um cliente
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HabilitarLojaInput"
+      responses:
+        "200":
+          description: Acesso habilitado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HabilitarLojaResult"
+        "400":
+          description: Cliente sem vínculo PedidoOk ou integração não configurada
+        "404":
+          description: Cliente não encontrado
+        "502":
+          description: Erro na API do PedidoOk
+
   /pedidook/faturas/{id}/sync:
     post:
       operationId: sincronizarFaturaPedidook
@@ -1324,6 +1354,14 @@ components:
           type: ["string", "null"]
         consentimento:
           type: boolean
+        pedidookClienteId:
+          type: ["string", "null"]
+        lojaAcessoHabilitado:
+          type: boolean
+        lojaSenha:
+          type: ["string", "null"]
+        lojaAcessoHabilitadoEm:
+          type: ["string", "null"]
         createdAt:
           type: string
 
@@ -1788,6 +1826,9 @@ components:
         infinitepayAutoEmitir:
           type: boolean
           description: "Gerar link InfinitePay automaticamente ao criar uma fatura"
+        pedidookLojaUrl:
+          type: ["string", "null"]
+          description: "URL da loja B2B PedidoOk (ex: https://suaconta.pedidook.com.br)"
         updatedAt:
           type: string
 
@@ -1855,6 +1896,32 @@ components:
           type: string
         infinitepayAutoEmitir:
           type: boolean
+        pedidookLojaUrl:
+          type: string
+
+    HabilitarLojaInput:
+      type: object
+      properties:
+        senha:
+          type: string
+          description: "Senha para acesso à loja (gerada automaticamente se omitida)"
+
+    HabilitarLojaResult:
+      type: object
+      required: [ok, mensagem, senha, clienteId, clienteNome]
+      properties:
+        ok:
+          type: boolean
+        mensagem:
+          type: string
+        senha:
+          type: string
+        lojaUrl:
+          type: ["string", "null"]
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
 
     InfinitepayStatus:
       type: object

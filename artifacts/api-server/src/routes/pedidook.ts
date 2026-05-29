@@ -14,6 +14,7 @@ import {
   calcularValorPedido,
   mapPedidookStatus,
   normalizarCnpjCpf,
+  gerarSenhaAleatoria,
   PEDIDOOK_BASE,
   type PedidookCliente,
   type PedidookPedido,
@@ -1118,6 +1119,74 @@ router.get("/pedidook/debug-pedido/:id", requireAdmin, async (req, res): Promise
     fetchRaw(`/pedidos/?numero=${id}`).catch((e: Error) => ({ errorQuery: e.message })),
   ]);
   res.json({ byPath, byQuery });
+});
+
+// ── Habilitar acesso à loja B2B PedidoOk ─────────────────────────────────────
+router.post("/pedidook/clientes/:id/habilitar-loja", requireAdmin, async (req, res): Promise<void> => {
+  if (!isPedidookConfigured()) {
+    res.status(400).json({ error: "Integração PedidoOk não configurada" });
+    return;
+  }
+
+  const idParam = Array.isArray(req.params["id"]) ? req.params["id"][0] : req.params["id"];
+  const clienteId = parseInt(idParam ?? "", 10);
+  if (isNaN(clienteId)) { res.status(400).json({ error: "ID inválido" }); return; }
+
+  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, clienteId));
+  if (!cliente) { res.status(404).json({ error: "Cliente não encontrado" }); return; }
+  if (!cliente.pedidookClienteId) {
+    res.status(400).json({ error: "Este cliente não está vinculado ao PedidoOk" });
+    return;
+  }
+
+  const { senha: senhaInput } = req.body as { senha?: string };
+  const senha = senhaInput?.trim() || gerarSenhaAleatoria();
+
+  const patchUrl = `${PEDIDOOK_BASE}/clientes/${cliente.pedidookClienteId}/`;
+  const headers = {
+    "token_pedidook": process.env["PEDIDOOK_API_TOKEN"] ?? "",
+    "token_parceiro": process.env["PEDIDOOK_TOKEN_PARCEIRO"] ?? "",
+  };
+
+  let patchStatus = 0;
+  try {
+    const resp = await httpsRequest("PATCH", patchUrl, headers, {
+      acesso_loja: "S",
+      senha_loja: senha,
+    });
+    patchStatus = resp.status;
+  } catch (e) {
+    req.log.error({ err: e }, "Erro ao habilitar loja no PedidoOk");
+    res.status(502).json({ error: "Falha na comunicação com o PedidoOk: " + (e as Error).message });
+    return;
+  }
+
+  if (patchStatus !== 200 && patchStatus !== 201) {
+    res.status(502).json({ error: `PedidoOk retornou status ${patchStatus}` });
+    return;
+  }
+
+  // Busca URL da loja nas configurações
+  const [config] = await db.select({ pedidookLojaUrl: configuracoesTable.pedidookLojaUrl }).from(configuracoesTable);
+  const lojaUrl = config?.pedidookLojaUrl ?? null;
+
+  // Atualiza cliente no banco
+  await db.update(clientesTable)
+    .set({
+      lojaAcessoHabilitado: true,
+      lojaSenha: senha,
+      lojaAcessoHabilitadoEm: new Date(),
+    })
+    .where(eq(clientesTable.id, clienteId));
+
+  res.json({
+    ok: true,
+    mensagem: "Acesso à loja habilitado com sucesso",
+    senha,
+    lojaUrl,
+    clienteId,
+    clienteNome: cliente.nome,
+  });
 });
 
 // ── Diagnóstico: testar acesso à loja B2B ─────────────────────────────────────

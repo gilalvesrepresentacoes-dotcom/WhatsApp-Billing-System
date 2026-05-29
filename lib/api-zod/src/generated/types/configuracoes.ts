@@ -89,5 +89,10 @@ export interface Configuracoes {
   infinitepayHandle?: string | null;
   /** Gerar link InfinitePay automaticamente ao criar uma fatura */
   infinitepayAutoEmitir?: boolean;
+  /**
+   * URL da loja B2B PedidoOk (ex: https://suaconta.pedidook.com.br)
+   * @nullable
+   */
+  pedidookLojaUrl?: string | null;
   updatedAt?: string;
 }

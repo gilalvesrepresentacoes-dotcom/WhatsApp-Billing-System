@@ -119,11 +119,12 @@ router.post("/envios/fatura/:faturaId", async (req, res): Promise<void> => {
   const tipo = determinaTipoMensagem(diasAtraso, diasParaVencer) ?? "atraso_curto";
 
   let mensagem = "";
-  if (tipo === "preventiva") mensagem = mensagemPreventiva(fatura, cliente, nomeEmpresa, diasParaVencer, config?.templatePreventiva);
-  else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(fatura, cliente, nomeEmpresa, config?.templateDiaVencimento);
-  else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateAtrasoCurto);
-  else if (tipo === "negociacao") mensagem = mensagemNegociacao(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateNegociacao);
-  else if (tipo === "formal") mensagem = mensagemFormal(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateFormal);
+  const lojaUrl = config?.pedidookLojaUrl ?? null;
+  if (tipo === "preventiva") mensagem = mensagemPreventiva(fatura, cliente, nomeEmpresa, diasParaVencer, config?.templatePreventiva, lojaUrl);
+  else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(fatura, cliente, nomeEmpresa, config?.templateDiaVencimento, lojaUrl);
+  else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateAtrasoCurto, lojaUrl);
+  else if (tipo === "negociacao") mensagem = mensagemNegociacao(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateNegociacao, lojaUrl);
+  else if (tipo === "formal") mensagem = mensagemFormal(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateFormal, lojaUrl);
 
   const statusEnvio = await enviarMensagemWhatsApp(cliente.telefone, mensagem, {
     whatsappToken: config?.whatsappToken,

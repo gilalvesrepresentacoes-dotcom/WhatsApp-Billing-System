@@ -200,6 +200,10 @@ export const ListClientesResponseItem = zod.object({
   latitude: zod.string().nullish(),
   longitude: zod.string().nullish(),
   consentimento: zod.boolean().optional(),
+  pedidookClienteId: zod.string().nullish(),
+  lojaAcessoHabilitado: zod.boolean().optional(),
+  lojaSenha: zod.string().nullish(),
+  lojaAcessoHabilitadoEm: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListClientesResponse = zod.array(ListClientesResponseItem);
@@ -249,6 +253,10 @@ export const GetClienteResponse = zod.object({
   latitude: zod.string().nullish(),
   longitude: zod.string().nullish(),
   consentimento: zod.boolean().optional(),
+  pedidookClienteId: zod.string().nullish(),
+  lojaAcessoHabilitado: zod.boolean().optional(),
+  lojaSenha: zod.string().nullish(),
+  lojaAcessoHabilitadoEm: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -294,6 +302,10 @@ export const UpdateClienteResponse = zod.object({
   latitude: zod.string().nullish(),
   longitude: zod.string().nullish(),
   consentimento: zod.boolean().optional(),
+  pedidookClienteId: zod.string().nullish(),
+  lojaAcessoHabilitado: zod.boolean().optional(),
+  lojaSenha: zod.string().nullish(),
+  lojaAcessoHabilitadoEm: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -1095,6 +1107,12 @@ export const GetConfiguracoesResponse = zod.object({
     .boolean()
     .optional()
     .describe("Gerar link InfinitePay automaticamente ao criar uma fatura"),
+  pedidookLojaUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
+    ),
   updatedAt: zod.string().optional(),
 });
 
@@ -1132,6 +1150,7 @@ export const UpdateConfiguracoesBody = zod.object({
   coraAmbiente: zod.enum(["producao", "stage"]).optional(),
   infinitepayHandle: zod.string().optional(),
   infinitepayAutoEmitir: zod.boolean().optional(),
+  pedidookLojaUrl: zod.string().optional(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({
@@ -1244,6 +1263,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .boolean()
     .optional()
     .describe("Gerar link InfinitePay automaticamente ao criar uma fatura"),
+  pedidookLojaUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
+    ),
   updatedAt: zod.string().optional(),
 });
 
@@ -1515,6 +1540,29 @@ export const SincronizarPedidookIncrementalResponse = zod.object({
   faturasSincronizadas: zod.number(),
   erros: zod.array(zod.string()),
   duracaoMs: zod.number().optional(),
+});
+
+/**
+ * @summary Habilita acesso à loja B2B PedidoOk para um cliente
+ */
+export const HabilitarLojaClienteParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const HabilitarLojaClienteBody = zod.object({
+  senha: zod
+    .string()
+    .optional()
+    .describe("Senha para acesso à loja (gerada automaticamente se omitida)"),
+});
+
+export const HabilitarLojaClienteResponse = zod.object({
+  ok: zod.boolean(),
+  mensagem: zod.string(),
+  senha: zod.string(),
+  lojaUrl: zod.string().nullish(),
+  clienteId: zod.number(),
+  clienteNome: zod.string(),
 });
 
 /**

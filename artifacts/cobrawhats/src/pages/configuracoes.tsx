@@ -121,6 +121,15 @@ const VAR_GROUPS = [
       { key: "{empresa}", desc: "Nome da empresa remetente" },
     ],
   },
+  {
+    id: "loja",
+    label: "Loja B2B",
+    color: "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100",
+    vars: [
+      { key: "{loja_link}", desc: "Link da loja B2B do cliente" },
+      { key: "{loja_senha}", desc: "Senha de acesso à loja" },
+    ],
+  },
 ];
 
 const VAR_GROUPS_PIX = [
@@ -1490,10 +1499,32 @@ function CoraCard() {
 
 function PedidookCard() {
   const { data: status, isLoading } = useGetPedidookStatus();
+  const { data: configuracoes } = useGetConfiguracoes();
+  const updateConfig = useUpdateConfiguracoes();
   const sincronizar = useSincronizarPedidook();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [propagando, setPropagando] = useState(false);
+  const [lojaUrl, setLojaUrl] = useState("");
+
+  useEffect(() => {
+    if (configuracoes?.pedidookLojaUrl != null) {
+      setLojaUrl(configuracoes.pedidookLojaUrl ?? "");
+    }
+  }, [configuracoes?.pedidookLojaUrl]);
+
+  const handleSaveLojaUrl = () => {
+    updateConfig.mutate(
+      { data: { pedidookLojaUrl: lojaUrl.trim() || undefined } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
+          toast({ title: "URL da loja salva com sucesso." });
+        },
+        onError: () => toast({ title: "Erro ao salvar URL da loja", variant: "destructive" }),
+      }
+    );
+  };
 
   const handleSync = () => {
     sincronizar.mutate(undefined, {
@@ -1586,6 +1617,27 @@ function PedidookCard() {
           <p className="text-xs text-muted-foreground">
             Última sincronização: {new Date(status.ultimaSincronizacao).toLocaleString("pt-BR")}
           </p>
+        )}
+
+        {configurado && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">URL da Loja B2B</p>
+            <p className="text-xs text-muted-foreground">
+              Endereço da sua loja online no PedidoOk. Usado como <code className="bg-muted px-1 rounded">{"{loja_link}"}</code> nos templates.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                placeholder="https://suaconta.pedidook.com.br"
+                value={lojaUrl}
+                onChange={(e) => setLojaUrl(e.target.value)}
+                className="h-8 text-sm flex-1"
+              />
+              <Button size="sm" variant="outline" onClick={handleSaveLojaUrl} disabled={updateConfig.isPending} className="gap-1.5 shrink-0">
+                <Save className="h-3.5 w-3.5" />
+                Salvar
+              </Button>
+            </div>
+          </div>
         )}
 
         {!configurado && (

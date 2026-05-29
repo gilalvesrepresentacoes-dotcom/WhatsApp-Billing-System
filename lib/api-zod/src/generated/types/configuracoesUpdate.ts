@@ -38,4 +38,5 @@ export interface ConfiguracoesUpdate {
   coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
   infinitepayHandle?: string;
   infinitepayAutoEmitir?: boolean;
+  pedidookLojaUrl?: string;
 }

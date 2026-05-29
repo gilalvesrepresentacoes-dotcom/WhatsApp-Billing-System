@@ -48,6 +48,8 @@ import type {
   Fatura,
   FaturaInput,
   FaturaUpdate,
+  HabilitarLojaInput,
+  HabilitarLojaResult,
   HealthStatus,
   HistoricoMensagem,
   HistoricoMensagemInput,
@@ -5397,6 +5399,93 @@ export const useSincronizarPedidookIncremental = <
   TContext
 > => {
   return useMutation(getSincronizarPedidookIncrementalMutationOptions(options));
+};
+
+/**
+ * @summary Habilita acesso à loja B2B PedidoOk para um cliente
+ */
+export const getHabilitarLojaClienteUrl = (id: number) => {
+  return `/api/pedidook/clientes/${id}/habilitar-loja`;
+};
+
+export const habilitarLojaCliente = async (
+  id: number,
+  habilitarLojaInput: HabilitarLojaInput,
+  options?: RequestInit,
+): Promise<HabilitarLojaResult> => {
+  return customFetch<HabilitarLojaResult>(getHabilitarLojaClienteUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(habilitarLojaInput),
+  });
+};
+
+export const getHabilitarLojaClienteMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof habilitarLojaCliente>>,
+    TError,
+    { id: number; data: BodyType<HabilitarLojaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof habilitarLojaCliente>>,
+  TError,
+  { id: number; data: BodyType<HabilitarLojaInput> },
+  TContext
+> => {
+  const mutationKey = ["habilitarLojaCliente"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof habilitarLojaCliente>>,
+    { id: number; data: BodyType<HabilitarLojaInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return habilitarLojaCliente(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type HabilitarLojaClienteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof habilitarLojaCliente>>
+>;
+export type HabilitarLojaClienteMutationBody = BodyType<HabilitarLojaInput>;
+export type HabilitarLojaClienteMutationError = ErrorType<void>;
+
+/**
+ * @summary Habilita acesso à loja B2B PedidoOk para um cliente
+ */
+export const useHabilitarLojaCliente = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof habilitarLojaCliente>>,
+    TError,
+    { id: number; data: BodyType<HabilitarLojaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof habilitarLojaCliente>>,
+  TError,
+  { id: number; data: BodyType<HabilitarLojaInput> },
+  TContext
+> => {
+  return useMutation(getHabilitarLojaClienteMutationOptions(options));
 };
 
 /**

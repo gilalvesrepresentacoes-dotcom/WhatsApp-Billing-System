@@ -35,5 +35,12 @@ export interface Cliente {
   /** @nullable */
   longitude?: string | null;
   consentimento?: boolean;
+  /** @nullable */
+  pedidookClienteId?: string | null;
+  lojaAcessoHabilitado?: boolean;
+  /** @nullable */
+  lojaSenha?: string | null;
+  /** @nullable */
+  lojaAcessoHabilitadoEm?: string | null;
   createdAt: string;
 }

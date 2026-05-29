@@ -2,6 +2,20 @@ import https from "node:https";
 
 export const PEDIDOOK_BASE = "https://api.pedidook.com.br/v1";
 
+function gerarSenhaAleatoria(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const specials = "@#!";
+  let senha = "";
+  for (let i = 0; i < 6; i++) {
+    senha += chars[Math.floor(Math.random() * chars.length)];
+  }
+  senha += specials[Math.floor(Math.random() * specials.length)];
+  senha += Math.floor(Math.random() * 90 + 10).toString();
+  return senha;
+}
+
+export { gerarSenhaAleatoria };
+
 export function isPedidookConfigured(): boolean {
   return !!(
     process.env["PEDIDOOK_API_TOKEN"] &&

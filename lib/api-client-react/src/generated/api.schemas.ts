@@ -42,6 +42,13 @@ export interface Cliente {
   /** @nullable */
   longitude?: string | null;
   consentimento?: boolean;
+  /** @nullable */
+  pedidookClienteId?: string | null;
+  lojaAcessoHabilitado?: boolean;
+  /** @nullable */
+  lojaSenha?: string | null;
+  /** @nullable */
+  lojaAcessoHabilitadoEm?: string | null;
   createdAt: string;
 }
 
@@ -437,6 +444,11 @@ export interface Configuracoes {
   infinitepayHandle?: string | null;
   /** Gerar link InfinitePay automaticamente ao criar uma fatura */
   infinitepayAutoEmitir?: boolean;
+  /**
+   * URL da loja B2B PedidoOk (ex: https://suaconta.pedidook.com.br)
+   * @nullable
+   */
+  pedidookLojaUrl?: string | null;
   updatedAt?: string;
 }
 
@@ -479,6 +491,22 @@ export interface ConfiguracoesUpdate {
   coraAmbiente?: ConfiguracoesUpdateCoraAmbiente;
   infinitepayHandle?: string;
   infinitepayAutoEmitir?: boolean;
+  pedidookLojaUrl?: string;
+}
+
+export interface HabilitarLojaInput {
+  /** Senha para acesso à loja (gerada automaticamente se omitida) */
+  senha?: string;
+}
+
+export interface HabilitarLojaResult {
+  ok: boolean;
+  mensagem: string;
+  senha: string;
+  /** @nullable */
+  lojaUrl?: string | null;
+  clienteId: number;
+  clienteNome: string;
 }
 
 export interface InfinitepayStatus {

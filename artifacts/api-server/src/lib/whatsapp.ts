@@ -21,7 +21,8 @@ export function buildTemplateVars(
   cliente: Cliente,
   nomeEmpresa: string,
   diasAtraso: number,
-  diasParaVencer: number | null
+  diasParaVencer: number | null,
+  lojaUrl?: string | null
 ): Record<string, string> {
   const valor = parseFloat(fatura.valor);
   const multaRaw = fatura.multaR ? parseFloat(fatura.multaR) : 0;
@@ -74,6 +75,9 @@ export function buildTemplateVars(
     desconto: formatMoeda(valor - descontoNegociacao),
     parcela: formatMoeda(parcelaCalc),
     valorAtualizado: formatMoeda(valorAtualizado),
+    // Loja B2B
+    loja_link: lojaUrl ?? "",
+    loja_senha: cliente.lojaSenha ?? "",
   };
 }
 
@@ -82,9 +86,10 @@ export function mensagemPreventiva(
   cliente: Cliente,
   nomeEmpresa: string,
   diasParaVencer: number | null,
-  template?: string | null
+  template?: string | null,
+  lojaUrl?: string | null
 ): string {
-  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, 0, diasParaVencer);
+  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, 0, diasParaVencer, lojaUrl);
   if (template) return aplicarTemplate(template, vars);
   return `PREVISAO DE VENCIMENTO\n\nOla ${vars.nome},\n\nLembramos que sua fatura ${vars.descricao} no valor de ${vars.valor} vence em ${vars.vencimento}.\n\nPague antecipadamente:\n${vars.link}\n\nDica: Pagamento antecipado evita esquecimentos e multas.\n\n---\n${vars.empresa} - Cuidando do seu credito`;
 }
@@ -93,9 +98,10 @@ export function mensagemDiaVencimento(
   fatura: Fatura,
   cliente: Cliente,
   nomeEmpresa: string,
-  template?: string | null
+  template?: string | null,
+  lojaUrl?: string | null
 ): string {
-  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, 0, 0);
+  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, 0, 0, lojaUrl);
   if (template) return aplicarTemplate(template, vars);
   return `HOJE E O DIA DO VENCIMENTO\n\n${vars.nome}, sua fatura ${vars.descricao} de ${vars.valor} vence HOJE!\n\nPague agora:\n${vars.link}\n\nAgradecemos pela preferencia!\n\n---\n${vars.empresa}`;
 }
@@ -105,9 +111,10 @@ export function mensagemAtrasoCurto(
   cliente: Cliente,
   nomeEmpresa: string,
   diasAtraso: number,
-  template?: string | null
+  template?: string | null,
+  lojaUrl?: string | null
 ): string {
-  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null);
+  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null, lojaUrl);
   if (template) return aplicarTemplate(template, vars);
   return `FATURA EM ATRASO\n\n${vars.nome}, sua fatura ${vars.descricao} de ${vars.valor} esta ha ${vars.dias} dia(s) em atraso.\n\nRegularize agora:\n${vars.link}\n\nMulta atual: ${vars.multa} (${vars.multaPercent})\n\nSe ja pagou, desconsidere esta mensagem.\n\n---\n${vars.empresa} - Evite juros`;
 }
@@ -117,9 +124,10 @@ export function mensagemNegociacao(
   cliente: Cliente,
   nomeEmpresa: string,
   diasAtraso: number,
-  template?: string | null
+  template?: string | null,
+  lojaUrl?: string | null
 ): string {
-  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null);
+  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null, lojaUrl);
   if (template) return aplicarTemplate(template, vars);
   return `OPORTUNIDADE DE RENEGOCIACAO\n\n${vars.nome}, sua fatura ${vars.descricao} de ${vars.valor} esta ha ${vars.dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - ${vars.desconto}\nOPCAO 2: Parcelamento em 3x - ${vars.parcela}/mes\n\nRenegocie agora: ${vars.link}\n\n---\n${vars.empresa} - Boa fe sempre`;
 }
@@ -129,9 +137,10 @@ export function mensagemFormal(
   cliente: Cliente,
   nomeEmpresa: string,
   diasAtraso: number,
-  template?: string | null
+  template?: string | null,
+  lojaUrl?: string | null
 ): string {
-  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null);
+  const vars = buildTemplateVars(fatura, cliente, nomeEmpresa, diasAtraso, null, lojaUrl);
   if (template) return aplicarTemplate(template, vars);
   return `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) ${vars.nome},\n\nSua divida referente a ${vars.descricao} no valor original de ${vars.valor} esta ha ${vars.dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: ${vars.valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n${vars.empresa} - Recuperacao de Credito`;
 }
@@ -209,11 +218,12 @@ export async function processarCobrancasInterno(): Promise<{ enviados: number; e
     if (!tipo) continue;
 
     let mensagem = "";
-    if (tipo === "preventiva") mensagem = mensagemPreventiva(fatura, cliente, nomeEmpresa, diasParaVencer, config?.templatePreventiva);
-    else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(fatura, cliente, nomeEmpresa, config?.templateDiaVencimento);
-    else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateAtrasoCurto);
-    else if (tipo === "negociacao") mensagem = mensagemNegociacao(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateNegociacao);
-    else if (tipo === "formal") mensagem = mensagemFormal(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateFormal);
+    const lojaUrl = config?.pedidookLojaUrl ?? null;
+    if (tipo === "preventiva") mensagem = mensagemPreventiva(fatura, cliente, nomeEmpresa, diasParaVencer, config?.templatePreventiva, lojaUrl);
+    else if (tipo === "dia_vencimento") mensagem = mensagemDiaVencimento(fatura, cliente, nomeEmpresa, config?.templateDiaVencimento, lojaUrl);
+    else if (tipo === "atraso_curto") mensagem = mensagemAtrasoCurto(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateAtrasoCurto, lojaUrl);
+    else if (tipo === "negociacao") mensagem = mensagemNegociacao(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateNegociacao, lojaUrl);
+    else if (tipo === "formal") mensagem = mensagemFormal(fatura, cliente, nomeEmpresa, diasAtraso, config?.templateFormal, lojaUrl);
 
     const statusEnvio = await enviarMensagemWhatsApp(cliente.telefone, mensagem, {
       whatsappToken: config?.whatsappToken,

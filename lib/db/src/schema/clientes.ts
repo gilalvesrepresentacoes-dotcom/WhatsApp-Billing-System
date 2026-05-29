@@ -56,6 +56,10 @@ export const clientesTable = pgTable("clientes", {
   referenciasBancariasJson: text("referencias_bancarias_json"),
   referenciasComerciais: text("referencias_comerciais"),
 
+  lojaAcessoHabilitado: boolean("loja_acesso_habilitado").notNull().default(false),
+  lojaSenha: text("loja_senha"),
+  lojaAcessoHabilitadoEm: timestamp("loja_acesso_habilitado_em", { withTimezone: true }),
+
   consentimento: boolean("consentimento").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

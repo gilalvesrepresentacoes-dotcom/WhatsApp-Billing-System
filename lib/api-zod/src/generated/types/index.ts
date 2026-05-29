@@ -50,6 +50,8 @@ export * from "./faturaInput";
 export * from "./faturaStatus";
 export * from "./faturaUpdate";
 export * from "./faturaUpdateStatus";
+export * from "./habilitarLojaInput";
+export * from "./habilitarLojaResult";
 export * from "./healthStatus";
 export * from "./historicoMensagem";
 export * from "./historicoMensagemInput";
