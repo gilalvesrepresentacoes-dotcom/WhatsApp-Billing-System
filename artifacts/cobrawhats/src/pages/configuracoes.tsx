@@ -20,6 +20,7 @@ import {
   getGetPedidookStatusQueryKey,
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
+  getGetDashboardStatsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1530,6 +1531,9 @@ function PedidookCard() {
     sincronizar.mutate(undefined, {
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: getGetPedidookStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
         const msgs = [
           data.clientesSincronizados > 0 ? `${data.clientesSincronizados} clientes sincronizados` : null,
           data.faturasSincronizadas > 0 ? `${data.faturasSincronizadas} faturas sincronizadas` : null,
@@ -1564,6 +1568,9 @@ function PedidookCard() {
             : "Nenhuma fatura manual com status desatualizado encontrada.",
         });
         queryClient.invalidateQueries({ queryKey: getGetPedidookStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
       }
     } catch (e: unknown) {
       toast({ title: "Falha na propagação", description: (e as Error).message, variant: "destructive" });

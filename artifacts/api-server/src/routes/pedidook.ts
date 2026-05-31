@@ -1049,7 +1049,24 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
     const eParcela = /-p\d+$/.test(fatura.pedidookPedidoId);
     const valorCalculado = calcularValorPedido(p.itens);
     const vencimento = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? toDateBR(p.emissao) ?? fatura.vencimento;
-    const novoStatus = mapPedidookStatus(p.situacao);
+
+    // Determina status consultando cobranças do pedido (mais preciso que situação)
+    let novoStatus = mapPedidookStatus(p.situacao);
+    try {
+      const cobrancasData = await fetchRaw(`/cobrancas/?id_pedido=${basePedidoId}`) as { cobrancas?: PedidookCobranca[] };
+      const cobrancasDoPedido = (cobrancasData.cobrancas ?? []).filter(
+        (c) => !c.excluido && c.id_pedido === basePedidoId
+      );
+      if (cobrancasDoPedido.length > 0) {
+        const isPago = cobrancasDoPedido.some(
+          (c) => c.pagamento != null || ((c.valor_pago ?? 0) >= c.valor && c.valor > 0)
+        );
+        if (isPago) novoStatus = "pago";
+      }
+    } catch {
+      // Cobranças não disponíveis — usa status da situação do pedido (já definido acima)
+    }
+
     // Para parcelas, NÃO recalcular o valor com base nos itens do pedido completo
     const novoValor = eParcela ? fatura.valor : (valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor);
     const virouPago = novoStatus === "pago";
