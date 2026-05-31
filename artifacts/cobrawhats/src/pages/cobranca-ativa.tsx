@@ -199,6 +199,7 @@ export default function CobrancaAtiva() {
   } | null>(null);
   const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
   const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
+  const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
@@ -819,15 +820,43 @@ export default function CobrancaAtiva() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-3 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
-                            onClick={(e) => { e.stopPropagation(); setComposerFatura({ fatura, tipo, diasInfo: info }); }}
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            Mensagem
-                          </Button>
+                          <div className="flex justify-end items-center gap-1">
+                            {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title={copiadoLinkId === fatura.id ? "Copiado!" : "Copiar link de pagamento"}
+                                className={cn(
+                                  "h-8 w-8 p-0",
+                                  copiadoLinkId === fatura.id
+                                    ? "text-green-600"
+                                    : "text-muted-foreground hover:text-foreground"
+                                )}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                  if (link) {
+                                    navigator.clipboard.writeText(link);
+                                    setCopiadoLinkId(fatura.id);
+                                    setTimeout(() => setCopiadoLinkId(null), 2000);
+                                  }
+                                }}
+                              >
+                                {copiadoLinkId === fatura.id
+                                  ? <CheckCheck className="w-3.5 h-3.5" />
+                                  : <Copy className="w-3.5 h-3.5" />}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-3 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
+                              onClick={(e) => { e.stopPropagation(); setComposerFatura({ fatura, tipo, diasInfo: info }); }}
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              Mensagem
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

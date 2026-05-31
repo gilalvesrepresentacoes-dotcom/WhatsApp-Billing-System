@@ -36,7 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
@@ -714,6 +714,7 @@ export default function Faturas() {
   const { data: config } = useGetConfiguracoes();
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
   const [infinitepayComposerFatura, setInfinitepayComposerFatura] = useState<Fatura | null>(null);
+  const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
 
   const marcarPagoLote = useMarcarPagoLote();
   const enviarMensagem = useEnviarMensagemFatura();
@@ -1450,6 +1451,31 @@ export default function Faturas() {
                         {/* Ações — fixed */}
                         <TableCell className="px-2 py-1 text-right">
                           <div className="flex justify-end items-center gap-1">
+                            {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title={copiadoLinkId === fatura.id ? "Copiado!" : "Copiar link de pagamento"}
+                                className={cn(
+                                  "h-7 w-7 p-0",
+                                  copiadoLinkId === fatura.id
+                                    ? "text-green-600"
+                                    : "text-muted-foreground hover:text-foreground"
+                                )}
+                                onClick={() => {
+                                  const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                  if (link) {
+                                    navigator.clipboard.writeText(link);
+                                    setCopiadoLinkId(fatura.id);
+                                    setTimeout(() => setCopiadoLinkId(null), 2000);
+                                  }
+                                }}
+                              >
+                                {copiadoLinkId === fatura.id
+                                  ? <CheckCheck className="h-3.5 w-3.5" />
+                                  : <Copy className="h-3.5 w-3.5" />}
+                              </Button>
+                            )}
                             {!isPago && (
                               <Button
                                 variant="ghost"
