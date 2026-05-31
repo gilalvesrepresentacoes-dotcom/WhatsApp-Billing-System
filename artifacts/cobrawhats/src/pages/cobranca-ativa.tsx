@@ -976,16 +976,21 @@ export default function CobrancaAtiva() {
                         {/* Última Ação */}
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {(() => {
-                            const acao = ultimaAcaoMap.get(fatura.id);
-                            if (!acao) return <span className="opacity-40">—</span>;
+                            // Sessão (otimista) tem prioridade; fallback para dado do banco
+                            const sessao = ultimaAcaoMap.get(fatura.id);
+                            const emISO = sessao ? sessao.data.toISOString() : fatura.ultimaAcaoEm ?? null;
+                            const tipo = sessao ? sessao.tipo : fatura.ultimaAcaoTipo ? "mensagem" : null;
+                            if (!emISO) return <span className="opacity-40">—</span>;
+                            const dt = new Date(emISO);
+                            const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+                            const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                            const label = tipo === "link" ? "Link" : fatura.ultimaAcaoTipo
+                              ? fatura.ultimaAcaoTipo.replace(/_/g, " ")
+                              : "Mensagem";
                             return (
                               <div className="flex flex-col gap-0.5">
-                                <span className="font-medium text-foreground/70">
-                                  {acao.tipo === "link" ? "Link gerado" : "Mensagem"}
-                                </span>
-                                <span className="text-[10px]">
-                                  {acao.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                                </span>
+                                <span className="font-medium text-foreground/70 capitalize">{label}</span>
+                                <span className="text-[10px]">{dia} {hora}</span>
                               </div>
                             );
                           })()}

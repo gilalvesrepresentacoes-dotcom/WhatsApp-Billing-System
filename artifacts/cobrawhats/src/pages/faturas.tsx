@@ -1258,6 +1258,7 @@ export default function Faturas() {
                         </SortableColHeader>
                       ))}
                     </SortableContext>
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-xs font-semibold border-b border-border whitespace-nowrap">Última Ação</TableHead>
                     <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-right text-xs font-semibold border-b border-border">Ações</TableHead>
                   </TableRow>
 
@@ -1448,6 +1449,22 @@ export default function Faturas() {
                           </TableCell>
                         ))}
 
+                        {/* Última Ação — fixed */}
+                        <TableCell className="px-2 py-1 text-xs text-muted-foreground whitespace-nowrap">
+                          {fatura.ultimaAcaoEm ? (() => {
+                            const dt = new Date(fatura.ultimaAcaoEm);
+                            const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+                            const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                            const label = (fatura.ultimaAcaoTipo ?? "mensagem").replace(/_/g, " ");
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <span className="capitalize text-foreground/70">{label}</span>
+                                <span className="text-[10px]">{dia} {hora}</span>
+                              </div>
+                            );
+                          })() : <span className="opacity-40">—</span>}
+                        </TableCell>
+
                         {/* Ações — fixed */}
                         <TableCell className="px-2 py-1 text-right">
                           <div className="flex justify-end items-center gap-1">
@@ -1496,7 +1513,7 @@ export default function Faturas() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3 + visibleLayout.length} className="h-24 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={4 + visibleLayout.length} className="h-24 text-center text-sm text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <AlertTriangle className="h-7 w-7 opacity-20" />
                         <p>Nenhuma fatura encontrada.</p>

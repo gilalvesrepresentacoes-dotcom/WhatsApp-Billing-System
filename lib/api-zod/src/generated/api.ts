@@ -441,6 +441,8 @@ export const ListFaturasResponseItem = zod.object({
   infinitepaySlug: zod.string().nullish(),
   infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
+  ultimaAcaoEm: zod.string().nullish(),
+  ultimaAcaoTipo: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -521,6 +523,8 @@ export const GetFaturaResponse = zod.object({
   infinitepaySlug: zod.string().nullish(),
   infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
+  ultimaAcaoEm: zod.string().nullish(),
+  ultimaAcaoTipo: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -616,6 +620,8 @@ export const UpdateFaturaResponse = zod.object({
   infinitepaySlug: zod.string().nullish(),
   infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
+  ultimaAcaoEm: zod.string().nullish(),
+  ultimaAcaoTipo: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -857,6 +863,8 @@ export const PagarFaturaResponse = zod.object({
   infinitepaySlug: zod.string().nullish(),
   infinitepayStatus: zod.string().nullish(),
   pedidookPedidoId: zod.string().nullish(),
+  ultimaAcaoEm: zod.string().nullish(),
+  ultimaAcaoTipo: zod.string().nullish(),
   createdAt: zod.string(),
 });
 

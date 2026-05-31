@@ -1585,6 +1585,10 @@ components:
           type: ["string", "null"]
         pedidookPedidoId:
           type: ["string", "null"]
+        ultimaAcaoEm:
+          type: ["string", "null"]
+        ultimaAcaoTipo:
+          type: ["string", "null"]
         createdAt:
           type: string
 

@@ -100,5 +100,9 @@ export interface Fatura {
   infinitepayStatus?: string | null;
   /** @nullable */
   pedidookPedidoId?: string | null;
+  /** @nullable */
+  ultimaAcaoEm?: string | null;
+  /** @nullable */
+  ultimaAcaoTipo?: string | null;
   createdAt: string;
 }

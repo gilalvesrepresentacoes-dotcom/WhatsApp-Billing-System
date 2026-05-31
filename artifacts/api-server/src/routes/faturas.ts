@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { eq, and, or, inArray } from "drizzle-orm";
+import { eq, and, or, inArray, desc } from "drizzle-orm";
 import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
-import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
+import { db, faturasTable, clientesTable, configuracoesTable, enviosTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
 import { emitirLinkInfinitepayParaFatura } from "./infinitepay";
@@ -35,7 +35,12 @@ function calcDiasParaVencer(vencimento: string): number | null {
   return diff >= 0 ? Math.floor(diff / (1000 * 60 * 60 * 24)) : null;
 }
 
-async function enrichFatura(f: typeof faturasTable.$inferSelect) {
+type UltimaAcaoMap = Map<number, { tipoMensagem: string; criadoEm: Date }>;
+
+async function enrichFatura(
+  f: typeof faturasTable.$inferSelect,
+  ultimaAcaoMap?: UltimaAcaoMap,
+) {
   const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, f.clienteId));
 
   // Status calculado dinamicamente: "pago" vem do banco; os demais são derivados da data
@@ -45,6 +50,20 @@ async function enrichFatura(f: typeof faturasTable.$inferSelect) {
 
   const diasAtraso = status !== "pago" ? calcDiasAtraso(f.vencimento) : 0;
   const diasParaVencer = status !== "pago" ? calcDiasParaVencer(f.vencimento) : null;
+
+  // Última ação: usa o mapa pré-carregado (batch) ou faz query individual
+  let ultimaAcao: { tipoMensagem: string; criadoEm: Date } | undefined;
+  if (ultimaAcaoMap) {
+    ultimaAcao = ultimaAcaoMap.get(f.id);
+  } else {
+    const [envio] = await db
+      .select({ tipoMensagem: enviosTable.tipoMensagem, criadoEm: enviosTable.criadoEm })
+      .from(enviosTable)
+      .where(eq(enviosTable.faturaId, f.id))
+      .orderBy(desc(enviosTable.criadoEm))
+      .limit(1);
+    ultimaAcao = envio;
+  }
 
   return {
     ...f,
@@ -64,11 +83,27 @@ async function enrichFatura(f: typeof faturasTable.$inferSelect) {
     diasParaVencer,
     dataPagamento: f.dataPagamento ? f.dataPagamento.toISOString() : null,
     createdAt: f.createdAt.toISOString(),
+    ultimaAcaoEm: ultimaAcao ? ultimaAcao.criadoEm.toISOString() : null,
+    ultimaAcaoTipo: ultimaAcao ? ultimaAcao.tipoMensagem : null,
   };
 }
 
 async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
-  return Promise.all(rows.map(enrichFatura));
+  if (rows.length === 0) return [];
+  // Busca último envio por fatura em uma única query
+  const ids = rows.map((r) => r.id);
+  const envios = await db
+    .select({ faturaId: enviosTable.faturaId, tipoMensagem: enviosTable.tipoMensagem, criadoEm: enviosTable.criadoEm })
+    .from(enviosTable)
+    .where(inArray(enviosTable.faturaId, ids))
+    .orderBy(desc(enviosTable.criadoEm));
+  const ultimaAcaoMap: UltimaAcaoMap = new Map();
+  for (const e of envios) {
+    if (!ultimaAcaoMap.has(e.faturaId)) {
+      ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
+    }
+  }
+  return Promise.all(rows.map((r) => enrichFatura(r, ultimaAcaoMap)));
 }
 
 router.get("/faturas", async (req, res): Promise<void> => {
