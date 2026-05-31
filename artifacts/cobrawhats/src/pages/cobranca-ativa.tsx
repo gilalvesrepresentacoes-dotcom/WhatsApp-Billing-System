@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
+  TableScrollWrapper,
   TableCell,
   TableHead,
   TableHeader,
@@ -458,7 +459,9 @@ export default function CobrancaAtiva() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0">
+    <div className="flex-1 min-h-0 flex flex-col gap-4 animate-in fade-in duration-500">
+      {/* Cabeçalho fixo — título + cards */}
+      <div className="shrink-0 flex flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Cobrança Ativa</h2>
@@ -504,9 +507,10 @@ export default function CobrancaAtiva() {
           );
         })}
       </div>
+      </div>{/* fim shrink-0 */}
 
-      {/* Filter + search */}
-      <Card>
+      {/* Card com tabela — expande e rola internamente */}
+      <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 pt-4 pb-3 flex flex-col sm:flex-row gap-2 border-b">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -604,25 +608,25 @@ export default function CobrancaAtiva() {
           </div>
         )}
 
-        <CardContent className="p-0">
-          <div className="rounded-b-lg overflow-hidden">
+        <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+          <TableScrollWrapper className="flex-1 min-h-0">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-8 px-2">
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 w-8 px-2 border-b border-border">
                     <Checkbox
                       checked={allSelected}
                       onCheckedChange={toggleSelectAll}
                       aria-label="Selecionar todas"
                     />
                   </TableHead>
-                  <TableHead className="w-7 px-1" />
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead>Tipo Sugerido</TableHead>
-                  <TableHead className="text-right">Ação</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 w-7 px-1 border-b border-border" />
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Cliente</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Valor</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Vencimento</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Situação</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Tipo Sugerido</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border text-right">Ação</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -893,7 +897,7 @@ export default function CobrancaAtiva() {
                 )}
               </TableBody>
             </Table>
-          </div>
+          </TableScrollWrapper>
         </CardContent>
       </Card>
 
