@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
@@ -221,6 +221,26 @@ export default function CobrancaAtiva() {
     mensagem: string;
   } | null>(null);
   const [confirmarRegistroOpen, setConfirmarRegistroOpen] = useState(false);
+
+  // ESC navega de volta quando nenhum dialog está aberto
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const anyDialogOpen =
+        !!linkAgrupadoDialog ||
+        !!mensagemSemLinkDialog ||
+        confirmarRegistroOpen ||
+        !!composerFatura ||
+        !!selectedFatura ||
+        !!editFatura ||
+        !!excluirFatura;
+      if (!anyDialogOpen) {
+        window.history.back();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [linkAgrupadoDialog, mensagemSemLinkDialog, confirmarRegistroOpen, composerFatura, selectedFatura, editFatura, excluirFatura]);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
