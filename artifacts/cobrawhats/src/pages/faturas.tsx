@@ -1203,16 +1203,11 @@ export default function Faturas() {
                           previewFatura?.id === fatura.id && "ring-1 ring-inset ring-primary/40"
                         )}
                         onClick={(e) => {
-                          if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
+                          if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"], [data-radix-popper-content-wrapper]')) return;
                           if (clickTimerRef.current) {
                             clearTimeout(clickTimerRef.current);
                             clickTimerRef.current = null;
-                            return;
                           }
-                          clickTimerRef.current = setTimeout(() => {
-                            clickTimerRef.current = null;
-                            setPreviewFatura(fatura);
-                          }, 220);
                         }}
                         onDoubleClick={(e) => {
                           if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
@@ -1220,7 +1215,7 @@ export default function Faturas() {
                             clearTimeout(clickTimerRef.current);
                             clickTimerRef.current = null;
                           }
-                          setEditFatura(fatura);
+                          setPreviewFatura(fatura);
                         }}
                       >
                         {/* Checkbox — fixed */}
