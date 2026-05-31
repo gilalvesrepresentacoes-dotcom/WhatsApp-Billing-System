@@ -1033,7 +1033,13 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
   }
 
   try {
-    const p = await fetchPedidoById(Number(fatura.pedidookPedidoId));
+    // Para parcelas, pedidookPedidoId é "68634902-p1" — extrair só o ID base antes do "-p"
+    const basePedidoId = Number(fatura.pedidookPedidoId.replace(/-p\d+$/, ""));
+    if (isNaN(basePedidoId)) {
+      res.status(400).json({ error: `ID do pedido PedidoOk inválido: ${fatura.pedidookPedidoId}` });
+      return;
+    }
+    const p = await fetchPedidoById(basePedidoId);
     if (!p) {
       res.status(404).json({ error: `Pedido ${fatura.pedidookPedidoId} não encontrado no PedidoOk` });
       return;
