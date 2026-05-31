@@ -167,6 +167,37 @@ const VAR_GROUPS_PIX = [
   },
 ];
 
+const VAR_GROUPS_AGRUPADO = [
+  {
+    id: "agr_cliente",
+    label: "Cliente",
+    color: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100",
+    vars: [
+      { key: "{nome}", desc: "Nome completo do cliente" },
+      { key: "{primeiroNome}", desc: "Primeiro nome do cliente" },
+    ],
+  },
+  {
+    id: "agr_faturas",
+    label: "Faturas / Totais",
+    color: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+    vars: [
+      { key: "{lista_faturas}", desc: "Lista formatada das faturas selecionadas" },
+      { key: "{total}", desc: "Valor total de todas as faturas (R$)" },
+      { key: "{quantidade}", desc: "Quantidade de faturas selecionadas" },
+      { key: "{link}", desc: "Link InfinitePay gerado para pagamento agrupado" },
+    ],
+  },
+  {
+    id: "agr_empresa",
+    label: "Empresa",
+    color: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+    vars: [
+      { key: "{empresa}", desc: "Nome da empresa remetente" },
+    ],
+  },
+];
+
 const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateCondicaoPagamento: `*Olá, {primeiroNome}*\n\nO vencimento de sua compra *Pedido N° {pedido} valor total de R$ {valorTotal}* emitido em {emissao} foi programado para:\n\n*CONDIÇÃO DE PAGAMENTO:*\n\n{lista_parcelas}\n\nBom trabalho para você!\n\nFique por dentro das nossas novidades no Instagram:\n👉 @sabbathprofissionalmoc\n—\n{empresa}`,
   templateAvisoVencimento: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {numeroPedidoParcela}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\nCheckout de Pagamentos👇Pix toque copie.\n{link}`,
@@ -176,12 +207,16 @@ const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateNegociacao: `OPORTUNIDADE DE RENEGOCIACAO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - {desconto}\nOPCAO 2: Parcelamento em 3x - {parcela}/mes\n\nRenegocie agora: {link}\n\n---\n{empresa} - Boa fe sempre`,
   templateFormal: `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) {nome},\n\nSua divida referente a {descricao} no valor original de {valor} esta ha {dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: {valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n{empresa} - Recuperacao de Credito`,
   templatePix: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {referente}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n{link}`,
+  templateCobrancaAgrupada: `*Olá, {primeiroNome}* 👋\n\nIdentificamos *{quantidade} fatura(s)* em aberto no seu cadastro:\n\n{lista_faturas}\n\n💰 *Total: {total}*\n\nPague tudo de uma vez com Pix ou cartão:\n{link}\n\n---\n{empresa}`,
 };
 
 const EXEMPLO_VARS: Record<string, string> = {
   primeiroNome: "João",
   valorTotal: "3.750,00",
   lista_parcelas: "2085-1/3   15/05/2026   R$ 1.250,00\n2085-2/3   15/06/2026   R$ 1.250,00\n2085-3/3   15/07/2026   R$ 1.250,00",
+  lista_faturas: "• Fatura #101 — Pedido 2085 — R$ 1.250,00 (venc. 01/04/2026 — 30 dias)\n• Fatura #102 — Mensalidade Maio — R$ 500,00 (venc. 10/05/2026 — 21 dias)",
+  total: "R$ 1.750,00",
+  quantidade: "2",
   numeroPedidoParcela: "2085-1/3",
   referente: "Referente Ao Pedido 2085 - Parcela 1/4",
   pedido: "2085",
@@ -230,6 +265,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
   templateNegociacao: "Negociação",
   templateFormal: "Formal",
   templatePix: "PIX Extrator",
+  templateCobrancaAgrupada: "Cobrança Agrupada",
 };
 
 const TEMPLATE_COLORS: Record<string, string> = {
@@ -241,6 +277,7 @@ const TEMPLATE_COLORS: Record<string, string> = {
   templateNegociacao: "bg-purple-100 text-purple-800",
   templateFormal: "bg-red-100 text-red-800",
   templatePix: "bg-green-100 text-green-800",
+  templateCobrancaAgrupada: "bg-violet-100 text-violet-800",
 };
 
 const TEMPLATE_BORDER_COLORS: Record<string, string> = {
@@ -252,6 +289,7 @@ const TEMPLATE_BORDER_COLORS: Record<string, string> = {
   templateNegociacao: "border-purple-200 hover:border-purple-400 hover:bg-purple-50",
   templateFormal: "border-red-200 hover:border-red-400 hover:bg-red-50",
   templatePix: "border-green-200 hover:border-green-400 hover:bg-green-50",
+  templateCobrancaAgrupada: "border-violet-200 hover:border-violet-400 hover:bg-violet-50",
 };
 
 const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
@@ -263,6 +301,7 @@ const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
   templateNegociacao: "Oferece desconto ou parcelamento para recuperar dívidas",
   templateFormal: "Tom jurídico para cobranças com risco de negativação",
   templatePix: "Mensagem enviada ao abrir 'WhatsApp' no Extrator PIX com link de pagamento",
+  templateCobrancaAgrupada: "Enviada ao usar 'Link Agrupado' InfinitePay para múltiplas faturas do mesmo cliente",
 };
 
 const configSchema = z.object({
@@ -282,6 +321,7 @@ const configSchema = z.object({
   templateFormal: z.string().optional().or(z.literal("")),
   templatePix: z.string().optional().or(z.literal("")),
   templatePixPersonalizado: z.boolean(),
+  templateCobrancaAgrupada: z.string().optional().or(z.literal("")),
   backupAtivo: z.boolean(),
   backupHorario: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   backupRetencaoDias: z.coerce.number().int().min(1).max(365),
@@ -295,7 +335,7 @@ const configSchema = z.object({
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
-type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal" | "templatePix";
+type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal" | "templatePix" | "templateCobrancaAgrupada";
 
 function VarGroupPicker({ onInsert, groups = VAR_GROUPS }: { onInsert: (v: string) => void; groups?: typeof VAR_GROUPS }) {
   const [openGroup, setOpenGroup] = useState<string | null>(groups[0]?.id ?? null);
@@ -376,7 +416,11 @@ function TemplateEditor({
 
       <VarGroupPicker
         onInsert={insertAtCursor}
-        groups={fieldKey === "templatePix" ? VAR_GROUPS_PIX : VAR_GROUPS}
+        groups={
+          fieldKey === "templatePix" ? VAR_GROUPS_PIX
+          : fieldKey === "templateCobrancaAgrupada" ? VAR_GROUPS_AGRUPADO
+          : VAR_GROUPS
+        }
       />
 
       <Textarea
@@ -412,6 +456,7 @@ export default function Configuracoes() {
     "templateNegociacao",
     "templateFormal",
     "templatePix",
+    "templateCobrancaAgrupada",
   ];
 
   function handlePickerSelect(key: TemplateKey) {
@@ -438,6 +483,7 @@ export default function Configuracoes() {
       templateFormal: "",
       templatePix: "",
       templatePixPersonalizado: false,
+      templateCobrancaAgrupada: "",
       backupAtivo: true,
       backupHorario: "06:00",
       backupRetencaoDias: 30,
@@ -471,6 +517,7 @@ export default function Configuracoes() {
         templateFormal: config.templateFormal || "",
         templatePix: config.templatePix || "",
         templatePixPersonalizado: config.templatePixPersonalizado ?? false,
+        templateCobrancaAgrupada: config.templateCobrancaAgrupada || "",
         backupAtivo: config.backupAtivo ?? true,
         backupHorario: config.backupHorario ?? "06:00",
         backupRetencaoDias: config.backupRetencaoDias ?? 30,
@@ -496,6 +543,7 @@ export default function Configuracoes() {
       templateNegociacao: values.templateNegociacao || undefined,
       templateFormal: values.templateFormal || undefined,
       templatePix: values.templatePix || undefined,
+      templateCobrancaAgrupada: values.templateCobrancaAgrupada || undefined,
     };
     updateConfig.mutate(
       { data },
@@ -541,6 +589,7 @@ export default function Configuracoes() {
     "templateNegociacao",
     "templateFormal",
     "templatePix",
+    "templateCobrancaAgrupada",
   ];
 
   return (

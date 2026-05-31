@@ -61,6 +61,11 @@ export interface Configuracoes {
   templatePix?: string | null;
   /** Whether to use the custom PIX template (true) or the default one (false) */
   templatePixPersonalizado?: boolean;
+  /**
+   * Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}
+   * @nullable
+   */
+  templateCobrancaAgrupada?: string | null;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;

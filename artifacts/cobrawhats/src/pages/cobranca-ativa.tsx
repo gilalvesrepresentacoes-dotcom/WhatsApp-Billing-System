@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
@@ -13,11 +13,19 @@ import {
   useSincronizarFaturaPedidook,
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
+  useInfinitepayAgrupadoLink,
   getListFaturasQueryKey,
   getGetDashboardStatsQueryKey,
   type Fatura,
 } from "@workspace/api-client-react";
-import { type TipoMensagem, determinaTipoMensagem, type CriteriosCobranca } from "@/lib/mensagens";
+import {
+  type TipoMensagem,
+  determinaTipoMensagem,
+  type CriteriosCobranca,
+  gerarMensagemCobrancaAgrupada,
+  resolverTemplateAgrupado,
+  type FaturaAgrupada,
+} from "@/lib/mensagens";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
@@ -58,6 +66,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
   MessageCircle,
   Zap,
   Search,
@@ -78,6 +95,9 @@ import {
   User,
   Trash2,
   X,
+  Layers,
+  Copy,
+  CheckCheck,
 } from "lucide-react";
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
@@ -170,12 +190,22 @@ export default function CobrancaAtiva() {
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [loteProgress, setLoteProgress] = useState<{ label: string; total: number; done: number } | null>(null);
+  const [linkAgrupadoDialog, setLinkAgrupadoDialog] = useState<{
+    mensagem: string;
+    link: string;
+    telefone: string | null;
+    clienteNome: string;
+    total: number;
+  } | null>(null);
+  const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
+  const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
   const deleteFatura = useDeleteFatura();
   const sincronizarFatura = useSincronizarFaturaPedidook();
   const emitirLinkInfinitepay = useInfinitepayEmitirLink();
+  const emitirLinkAgrupado = useInfinitepayAgrupadoLink();
 
   const crit: CriteriosCobranca | undefined = config ? {
     critPreventivaDe:  config.critPreventivaDe,
@@ -219,6 +249,20 @@ export default function CobrancaAtiva() {
     return m;
   }, [sugestoes]);
 
+  // Verifica se todas as faturas selecionadas são do mesmo cliente
+  const selectedFaturasItems = useMemo(() => {
+    return filtradas.filter((s) => selectedIds.has(s.fatura.id));
+  }, [filtradas, selectedIds]);
+
+  const selectedClienteIds = useMemo(() => {
+    return [...new Set(selectedFaturasItems.map((s) => s.fatura.clienteId))];
+  }, [selectedFaturasItems]);
+
+  const podeGerarAgrupado =
+    infinitepayStatus?.configurado &&
+    selectedIds.size >= 2 &&
+    selectedClienteIds.length === 1;
+
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -235,6 +279,49 @@ export default function CobrancaAtiva() {
       setSelectedIds(new Set(filtradas.map((s) => s.fatura.id)));
     }
   };
+
+  const handleLinkAgrupado = useCallback(async () => {
+    const ids = Array.from(selectedIds);
+    const faturasItens = filtradas.filter((s) => selectedIds.has(s.fatura.id));
+
+    setLoteProgress({ label: "Gerando link agrupado InfinitePay", total: 1, done: 0 });
+    try {
+      const res = await emitirLinkAgrupado.mutateAsync({ data: { faturaIds: ids } });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      setLoteProgress(null);
+
+      const clienteNome = res.clienteNome ?? faturasItens[0]?.fatura.clienteNome ?? "Cliente";
+      const telefone = faturasItens[0]?.fatura.clienteTelefone ?? null;
+
+      const faturasAgrupadas: FaturaAgrupada[] = faturasItens.map((s) => ({
+        descricao: s.fatura.descricao ?? `Fatura #${s.fatura.id}`,
+        valor: Number(s.fatura.valor),
+        vencimento: s.fatura.vencimento,
+        numeroPedido: s.fatura.numeroPedido ?? null,
+        parcelaAtual: s.fatura.parcelaAtual ?? null,
+        parcelaTotal: s.fatura.parcelaTotal ?? null,
+        diasAtraso: s.fatura.diasAtraso,
+      }));
+
+      const templatePersonalizado = config?.templateCobrancaAgrupada;
+      const mensagem = templatePersonalizado
+        ? resolverTemplateAgrupado(templatePersonalizado, clienteNome, faturasAgrupadas, res.link, nomeEmpresa)
+        : gerarMensagemCobrancaAgrupada(clienteNome, faturasAgrupadas, res.link, nomeEmpresa);
+
+      navigator.clipboard.writeText(res.link).catch(() => {});
+      setLinkAgrupadoDialog({
+        mensagem,
+        link: res.link,
+        telefone,
+        clienteNome,
+        total: res.total,
+      });
+    } catch (err: unknown) {
+      setLoteProgress(null);
+      const msg = err instanceof Error ? err.message : "Erro ao gerar link agrupado";
+      toast({ title: "Erro ao gerar link agrupado", description: msg, variant: "destructive" });
+    }
+  }, [selectedIds, filtradas, emitirLinkAgrupado, queryClient, config, nomeEmpresa, toast]);
 
   async function handleEmitirLinkInfinitepayLote() {
     const ids = Array.from(selectedIds);
@@ -483,6 +570,17 @@ export default function CobrancaAtiva() {
             <span className="text-sm font-medium text-primary mr-1">
               {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
             </span>
+            {podeGerarAgrupado && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleLinkAgrupado}
+                disabled={emitirLinkAgrupado.isPending}
+                className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
+              >
+                <Layers className="h-3.5 w-3.5" /> Link Agrupado
+              </Button>
+            )}
             {infinitepayStatus?.configurado && (
               <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
                 <Receipt className="h-3.5 w-3.5" /> InfinitePay
@@ -769,6 +867,89 @@ export default function CobrancaAtiva() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Dialog Link Agrupado InfinitePay */}
+      {linkAgrupadoDialog && (
+        <Dialog open onOpenChange={(open) => { if (!open) { setLinkAgrupadoDialog(null); setLinkAgrupadoCopiado(false); setMensagemAgrupadaCopiada(false); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Layers className="h-5 w-5 text-violet-600" />
+                Link Agrupado InfinitePay
+              </DialogTitle>
+              <DialogDescription>
+                Link único gerado para <strong>{linkAgrupadoDialog.clienteNome}</strong> — total {formatCurrency(linkAgrupadoDialog.total)}. Link copiado automaticamente.
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* Link */}
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Link de Pagamento</p>
+              <div className="flex gap-2">
+                <input
+                  readOnly
+                  value={linkAgrupadoDialog.link}
+                  className="flex-1 h-8 rounded-md border bg-muted/40 px-3 text-xs font-mono text-ellipsis overflow-hidden"
+                />
+                <Button
+                  size="sm"
+                  variant={linkAgrupadoCopiado ? "default" : "outline"}
+                  className="h-8 gap-1.5 shrink-0"
+                  onClick={() => {
+                    navigator.clipboard.writeText(linkAgrupadoDialog.link);
+                    setLinkAgrupadoCopiado(true);
+                    setTimeout(() => setLinkAgrupadoCopiado(false), 2000);
+                  }}
+                >
+                  {linkAgrupadoCopiado ? <CheckCheck className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {linkAgrupadoCopiado ? "Copiado" : "Copiar"}
+                </Button>
+              </div>
+            </div>
+
+            {/* Mensagem WhatsApp */}
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mensagem WhatsApp</p>
+              <Textarea
+                readOnly
+                value={linkAgrupadoDialog.mensagem}
+                rows={10}
+                className="font-mono text-xs resize-none bg-muted/40"
+              />
+            </div>
+
+            <DialogFooter className="gap-2 flex-col sm:flex-row">
+              <Button
+                variant={mensagemAgrupadaCopiada ? "default" : "outline"}
+                className="gap-2"
+                onClick={() => {
+                  navigator.clipboard.writeText(linkAgrupadoDialog.mensagem);
+                  setMensagemAgrupadaCopiada(true);
+                  setTimeout(() => setMensagemAgrupadaCopiada(false), 2000);
+                }}
+              >
+                {mensagemAgrupadaCopiada ? <CheckCheck className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {mensagemAgrupadaCopiada ? "Copiado!" : "Copiar mensagem"}
+              </Button>
+              {linkAgrupadoDialog.telefone && (
+                <Button
+                  className="gap-2 bg-green-600 hover:bg-green-700"
+                  asChild
+                >
+                  <a
+                    href={`https://wa.me/${linkAgrupadoDialog.telefone.replace(/\D/g, "")}?text=${encodeURIComponent(linkAgrupadoDialog.mensagem)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Abrir WhatsApp
+                  </a>
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {composerFatura && (
         <FaturaComposerDialog

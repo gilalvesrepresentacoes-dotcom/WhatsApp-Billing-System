@@ -118,6 +118,86 @@ export async function emitirLinkInfinitepay(
   };
 }
 
+export interface FaturaItemAgrupado {
+  id: number;
+  descricao: string | null;
+  valor: string;
+}
+
+export async function emitirLinkAgrupadoInfinitepay(
+  faturas: FaturaItemAgrupado[],
+  cliente: Cliente,
+  handle: string,
+  webhookUrl: string
+): Promise<InfinitepayLinkResult & { total: number }> {
+  const total = faturas.reduce((s, f) => s + parseFloat(f.valor), 0);
+  const ids = faturas.map((f) => f.id).join("_");
+  const orderNsu = `grupo-${ids}-${Date.now()}`;
+
+  const items = faturas.map((f) => ({
+    quantity: 1,
+    price: Math.round(parseFloat(f.valor) * 100),
+    description: f.descricao ? f.descricao.slice(0, 100) : `Fatura #${f.id}`,
+  }));
+
+  const payload: Record<string, unknown> = {
+    handle,
+    items,
+    order_nsu: orderNsu,
+    webhook_url: webhookUrl,
+  };
+
+  const customerData: Record<string, string> = { name: cliente.nome };
+  const telDigits = cliente.telefone?.replace(/\D/g, "");
+  if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
+    customerData.phone_number = `+55${telDigits.startsWith("55") ? telDigits.slice(2) : telDigits}`;
+  }
+  if (cliente.email) customerData.email = cliente.email;
+  const documento = cliente.documento ?? cliente.cnpj ?? null;
+  if (documento) customerData.document = documento.replace(/\D/g, "");
+  payload.customer = customerData;
+
+  const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
+  const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
+  if (cep) {
+    const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
+    if (numero) addressData.number = numero;
+    payload.address = addressData;
+  }
+
+  const resp = await fetch(`${API_BASE}/links`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => "");
+    logger.error({ status: resp.status, body }, "Erro InfinitePay ao emitir link agrupado");
+    throw new Error(`InfinitePay retornou ${resp.status}: ${body}`);
+  }
+
+  const data = (await resp.json()) as {
+    link?: string;
+    url?: string;
+    payment_link?: string;
+    slug?: string;
+    order_nsu?: string;
+  };
+
+  const link = data.link ?? data.url ?? data.payment_link;
+  if (!link) {
+    throw new Error("InfinitePay não retornou o link de pagamento");
+  }
+
+  return {
+    link,
+    orderNsu: data.order_nsu ?? orderNsu,
+    slug: data.slug,
+    total,
+  };
+}
+
 export async function consultarPagamentoInfinitepay(
   handle: string,
   orderNsu: string,

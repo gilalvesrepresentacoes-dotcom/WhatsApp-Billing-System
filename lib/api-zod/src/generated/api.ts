@@ -678,6 +678,24 @@ export const InfinitepayEmitirLinkResponse = zod.object({
 });
 
 /**
+ * @summary Gera link InfinitePay agrupado para múltiplas faturas do mesmo cliente
+ */
+export const InfinitepayAgrupadoLinkBody = zod.object({
+  faturaIds: zod
+    .array(zod.number())
+    .describe("IDs das faturas a agrupar (devem ser do mesmo cliente)"),
+});
+
+export const InfinitepayAgrupadoLinkResponse = zod.object({
+  ok: zod.boolean(),
+  link: zod.string().describe("Link de pagamento agrupado"),
+  orderNsu: zod.string().optional(),
+  total: zod.number().describe("Valor total agrupado"),
+  clienteNome: zod.string().optional(),
+  faturaIds: zod.array(zod.number()).optional(),
+});
+
+/**
  * @summary Verifica se a integração Cora está configurada
  */
 export const GetCoraStatusResponse = zod.object({
@@ -1074,6 +1092,12 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "Whether to use the custom PIX template (true) or the default one (false)",
     ),
+  templateCobrancaAgrupada: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}",
+    ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -1150,6 +1174,7 @@ export const UpdateConfiguracoesBody = zod.object({
   templateFormal: zod.string().optional(),
   templatePix: zod.string().optional(),
   templatePixPersonalizado: zod.boolean().optional(),
+  templateCobrancaAgrupada: zod.string().optional(),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
   backupRetencaoDias: zod.number().optional(),
@@ -1229,6 +1254,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .optional()
     .describe(
       "Whether to use the custom PIX template (true) or the default one (false)",
+    ),
+  templateCobrancaAgrupada: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}",
     ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),

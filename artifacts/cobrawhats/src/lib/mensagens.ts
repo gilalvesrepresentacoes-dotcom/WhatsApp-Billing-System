@@ -271,6 +271,68 @@ export function resolverTemplatePix(
   return template.replace(/\{(\w+)\}/g, (_, key) => map[key] ?? `{${key}}`);
 }
 
+export interface FaturaAgrupada {
+  descricao: string;
+  valor: number;
+  vencimento: string;
+  numeroPedido?: string | null;
+  parcelaAtual?: number | null;
+  parcelaTotal?: number | null;
+  diasAtraso?: number;
+}
+
+export function gerarMensagemCobrancaAgrupada(
+  nome: string,
+  faturas: FaturaAgrupada[],
+  link: string,
+  nomeEmpresa = "Minha Empresa"
+): string {
+  const primeiroNome = nome.split(" ")[0];
+  const total = faturas.reduce((s, f) => s + f.valor, 0);
+
+  const listaFaturas = faturas
+    .map((f) => {
+      const pedido = f.numeroPedido ?? f.descricao;
+      const parcelaStr = f.parcelaAtual && f.parcelaTotal && f.parcelaTotal > 1
+        ? ` Parcela ${f.parcelaAtual}/${f.parcelaTotal}`
+        : "";
+      return `📦 Pedido ${pedido}${parcelaStr}   ${formatDataPtBR(f.vencimento)}   ${formatMoeda(f.valor)}`;
+    })
+    .join("\n");
+
+  return `-- COBRANÇAS EM ATRASO --\n\nOlá\n${nome}\n\nIdentificamos ${faturas.length} fatura${faturas.length > 1 ? "s" : ""} em atraso no seu cadastro:\n\n${listaFaturas}\n\n💰 *Total: ${formatMoeda(total)}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\nCheckout de Pagamento 👇 Pix Toque Copie\n${link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n${nomeEmpresa}`;
+}
+
+export function resolverTemplateAgrupado(
+  template: string,
+  nome: string,
+  faturas: FaturaAgrupada[],
+  link: string,
+  nomeEmpresa: string
+): string {
+  const primeiroNome = nome.split(" ")[0];
+  const total = faturas.reduce((s, f) => s + f.valor, 0);
+  const listaFaturas = faturas
+    .map((f) => {
+      const pedido = f.numeroPedido ?? f.descricao;
+      const parcelaStr = f.parcelaAtual && f.parcelaTotal && f.parcelaTotal > 1
+        ? ` Parcela ${f.parcelaAtual}/${f.parcelaTotal}`
+        : "";
+      return `📦 Pedido ${pedido}${parcelaStr}   ${formatDataPtBR(f.vencimento)}   ${formatMoeda(f.valor)}`;
+    })
+    .join("\n");
+  const vars: Record<string, string> = {
+    nome,
+    primeiroNome,
+    empresa: nomeEmpresa,
+    lista_faturas: listaFaturas,
+    total: formatMoeda(total),
+    link,
+    quantidade: String(faturas.length),
+  };
+  return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
+}
+
 export function gerarMensagemParaCliente(nome: string, telefone: string, nomeEmpresa = "Minha Empresa"): string {
   return `LEMBRETE DE COBRANCA\n\nOla ${nome},\n\nEntramos em contato para informar que existem faturas em aberto vinculadas ao seu cadastro.\n\nPor favor, acesse o portal do cliente ou entre em contato conosco para regularizar sua situacao e evitar multas e juros.\n\nAgradecemos sua atencao.\n\n---\n${nomeEmpresa}`;
 }

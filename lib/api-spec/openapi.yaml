@@ -600,6 +600,29 @@ paths:
         "502":
           description: Erro na API InfinitePay
 
+  /infinitepay/agrupado:
+    post:
+      operationId: infinitepayAgrupadoLink
+      tags: [faturas]
+      summary: Gera link InfinitePay agrupado para múltiplas faturas do mesmo cliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfinitepayAgrupadoInput"
+      responses:
+        "200":
+          description: Link agrupado gerado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InfinitepayAgrupadoResult"
+        "400":
+          description: IDs inválidos ou faturas de clientes diferentes
+        "502":
+          description: Erro na API InfinitePay
+
   /cora/status:
     get:
       operationId: getCoraStatus
@@ -1809,6 +1832,9 @@ components:
         templatePixPersonalizado:
           type: boolean
           description: "Whether to use the custom PIX template (true) or the default one (false)"
+        templateCobrancaAgrupada:
+          type: ["string", "null"]
+          description: "Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}"
         backupAtivo:
           type: boolean
         backupHorario:
@@ -1890,6 +1916,8 @@ components:
           type: string
         templatePixPersonalizado:
           type: boolean
+        templateCobrancaAgrupada:
+          type: string
         backupAtivo:
           type: boolean
         backupHorario:
@@ -1987,6 +2015,37 @@ components:
           type: string
         slug:
           type: ["string", "null"]
+
+    InfinitepayAgrupadoInput:
+      type: object
+      required: [faturaIds]
+      properties:
+        faturaIds:
+          type: array
+          items:
+            type: integer
+          description: IDs das faturas a agrupar (devem ser do mesmo cliente)
+
+    InfinitepayAgrupadoResult:
+      type: object
+      required: [ok, link, total]
+      properties:
+        ok:
+          type: boolean
+        link:
+          type: string
+          description: Link de pagamento agrupado
+        orderNsu:
+          type: string
+        total:
+          type: number
+          description: Valor total agrupado
+        clienteNome:
+          type: string
+        faturaIds:
+          type: array
+          items:
+            type: integer
 
     CoraStatus:
       type: object

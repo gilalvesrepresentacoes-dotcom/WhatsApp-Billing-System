@@ -24,6 +24,7 @@ export interface ConfiguracoesUpdate {
   templateFormal?: string;
   templatePix?: string;
   templatePixPersonalizado?: boolean;
+  templateCobrancaAgrupada?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;

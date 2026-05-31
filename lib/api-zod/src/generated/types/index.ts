@@ -61,6 +61,8 @@ export * from "./importacaoHistorico";
 export * from "./importarExcelRequest";
 export * from "./importarExcelResult";
 export * from "./importarLiquidadasResult";
+export * from "./infinitepayAgrupadoInput";
+export * from "./infinitepayAgrupadoResult";
 export * from "./infinitepayEmitirResult";
 export * from "./infinitepayStatus";
 export * from "./infinitepayWebhookInput";

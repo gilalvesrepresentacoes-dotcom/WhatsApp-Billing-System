@@ -416,6 +416,11 @@ export interface Configuracoes {
   templatePix?: string | null;
   /** Whether to use the custom PIX template (true) or the default one (false) */
   templatePixPersonalizado?: boolean;
+  /**
+   * Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}
+   * @nullable
+   */
+  templateCobrancaAgrupada?: string | null;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
@@ -477,6 +482,7 @@ export interface ConfiguracoesUpdate {
   templateFormal?: string;
   templatePix?: string;
   templatePixPersonalizado?: boolean;
+  templateCobrancaAgrupada?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
   backupRetencaoDias?: number;
@@ -532,6 +538,22 @@ export interface InfinitepayEmitirResult {
   orderNsu?: string;
   /** @nullable */
   slug?: string | null;
+}
+
+export interface InfinitepayAgrupadoInput {
+  /** IDs das faturas a agrupar (devem ser do mesmo cliente) */
+  faturaIds: number[];
+}
+
+export interface InfinitepayAgrupadoResult {
+  ok: boolean;
+  /** Link de pagamento agrupado */
+  link: string;
+  orderNsu?: string;
+  /** Valor total agrupado */
+  total: number;
+  clienteNome?: string;
+  faturaIds?: number[];
 }
 
 export interface CoraStatus {

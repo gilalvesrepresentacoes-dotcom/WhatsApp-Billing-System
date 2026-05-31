@@ -57,6 +57,8 @@ import type {
   ImportarExcelRequest,
   ImportarExcelResult,
   ImportarLiquidadasResult,
+  InfinitepayAgrupadoInput,
+  InfinitepayAgrupadoResult,
   InfinitepayEmitirResult,
   InfinitepayStatus,
   InfinitepayWebhookInput,
@@ -2536,6 +2538,96 @@ export const useInfinitepayEmitirLink = <
   TContext
 > => {
   return useMutation(getInfinitepayEmitirLinkMutationOptions(options));
+};
+
+/**
+ * @summary Gera link InfinitePay agrupado para múltiplas faturas do mesmo cliente
+ */
+export const getInfinitepayAgrupadoLinkUrl = () => {
+  return `/api/infinitepay/agrupado`;
+};
+
+export const infinitepayAgrupadoLink = async (
+  infinitepayAgrupadoInput: InfinitepayAgrupadoInput,
+  options?: RequestInit,
+): Promise<InfinitepayAgrupadoResult> => {
+  return customFetch<InfinitepayAgrupadoResult>(
+    getInfinitepayAgrupadoLinkUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(infinitepayAgrupadoInput),
+    },
+  );
+};
+
+export const getInfinitepayAgrupadoLinkMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayAgrupadoLink>>,
+    TError,
+    { data: BodyType<InfinitepayAgrupadoInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof infinitepayAgrupadoLink>>,
+  TError,
+  { data: BodyType<InfinitepayAgrupadoInput> },
+  TContext
+> => {
+  const mutationKey = ["infinitepayAgrupadoLink"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof infinitepayAgrupadoLink>>,
+    { data: BodyType<InfinitepayAgrupadoInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return infinitepayAgrupadoLink(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InfinitepayAgrupadoLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof infinitepayAgrupadoLink>>
+>;
+export type InfinitepayAgrupadoLinkMutationBody =
+  BodyType<InfinitepayAgrupadoInput>;
+export type InfinitepayAgrupadoLinkMutationError = ErrorType<void>;
+
+/**
+ * @summary Gera link InfinitePay agrupado para múltiplas faturas do mesmo cliente
+ */
+export const useInfinitepayAgrupadoLink = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof infinitepayAgrupadoLink>>,
+    TError,
+    { data: BodyType<InfinitepayAgrupadoInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof infinitepayAgrupadoLink>>,
+  TError,
+  { data: BodyType<InfinitepayAgrupadoInput> },
+  TContext
+> => {
+  return useMutation(getInfinitepayAgrupadoLinkMutationOptions(options));
 };
 
 /**
