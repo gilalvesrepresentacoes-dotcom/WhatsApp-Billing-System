@@ -283,7 +283,7 @@ export interface FaturaAgrupada {
 
 /** Template padrão de cobrança agrupada — formato exibido em Mensagem Agrupada */
 export const TEMPLATE_COBRANCA_AGRUPADA_PADRAO =
-  `-- COBRANÇAS EM ATRASO --\n\nOlá\n{nome}\n\nIdentificamos {quantidade} fatura{plural} em atraso no seu cadastro:\n\n{lista_faturas}\n\n🔥 *Total: {total}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\nCheckout de Pagamento 👇 Pix Toque Copie\n{link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n{empresa}`;
+  `*-- COBRANÇAS EM ATRASO --*\n\nOlá\n{nome}\n\nIdentificamos {quantidade} fatura{plural} em atraso no seu cadastro:\n\n{lista_faturas}\n\n🔥 *Total: {total}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\n*Checkout de Pagamento 👇 Pix Toque Copie*\n{link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n{empresa}`;
 
 export function resolverTemplateAgrupado(
   template: string,
