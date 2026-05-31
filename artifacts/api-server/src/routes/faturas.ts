@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, inArray, desc } from "drizzle-orm";
+import { eq, and, or, inArray, desc, isNull, isNotNull } from "drizzle-orm";
 import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable, enviosTable, pixExtracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
@@ -113,15 +113,57 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
     }
   }
 
-  // Busca extração PIX vinculada por fatura em uma única query
-  const pixExtracoes = await db
-    .select({ faturaId: pixExtracoesTable.faturaId, shortCode: pixExtracoesTable.shortCode })
-    .from(pixExtracoesTable)
-    .where(inArray(pixExtracoesTable.faturaId, ids));
+  // Busca extrações PIX — vínculo explícito por faturaId OU auto-match por clienteId+valor+vencimento
+  const clienteIds = [...new Set(rows.map((r) => r.clienteId))];
+  const [pixPorFaturaId, pixAutoMatch] = await Promise.all([
+    db.select({ faturaId: pixExtracoesTable.faturaId, shortCode: pixExtracoesTable.shortCode })
+      .from(pixExtracoesTable)
+      .where(and(isNotNull(pixExtracoesTable.faturaId), inArray(pixExtracoesTable.faturaId, ids))),
+    clienteIds.length > 0
+      ? db.select({
+          clienteId: pixExtracoesTable.clienteId,
+          shortCode: pixExtracoesTable.shortCode,
+          valor: pixExtracoesTable.valor,
+          vencimento: pixExtracoesTable.vencimento,
+        })
+        .from(pixExtracoesTable)
+        .where(and(
+          isNull(pixExtracoesTable.faturaId),
+          isNotNull(pixExtracoesTable.clienteId),
+          isNotNull(pixExtracoesTable.shortCode),
+          inArray(pixExtracoesTable.clienteId, clienteIds),
+        ))
+      : Promise.resolve([]),
+  ]);
+
   const pixLinkMap = new Map<number, string>();
-  for (const p of pixExtracoes) {
+  // Vínculo explícito tem prioridade
+  for (const p of pixPorFaturaId) {
     if (p.faturaId && p.shortCode && !pixLinkMap.has(p.faturaId)) {
       pixLinkMap.set(p.faturaId, `${getBaseUrl()}/api/px/${p.shortCode}`);
+    }
+  }
+  // Auto-match: agrupa candidatos por clienteId
+  const autoByCliente = new Map<number, Array<{ shortCode: string; valor: string | null; vencimento: string | null }>>();
+  for (const p of pixAutoMatch) {
+    if (!p.clienteId || !p.shortCode) continue;
+    const list = autoByCliente.get(p.clienteId) ?? [];
+    list.push({ shortCode: p.shortCode, valor: p.valor, vencimento: p.vencimento });
+    autoByCliente.set(p.clienteId, list);
+  }
+  for (const row of rows) {
+    if (pixLinkMap.has(row.id)) continue;
+    const candidates = autoByCliente.get(row.clienteId);
+    if (!candidates) continue;
+    const match = candidates.find(
+      (c) =>
+        c.valor != null &&
+        c.vencimento != null &&
+        Math.abs(parseFloat(c.valor) - parseFloat(row.valor)) < 0.01 &&
+        c.vencimento === row.vencimento,
+    );
+    if (match) {
+      pixLinkMap.set(row.id, `${getBaseUrl()}/api/px/${match.shortCode}`);
     }
   }
 
