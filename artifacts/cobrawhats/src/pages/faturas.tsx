@@ -905,7 +905,7 @@ export default function Faturas() {
     setNovaFaturaOpen(true);
   };
 
-  const totalTableWidth = 32 + 28 + visibleLayout.reduce((s, c) => s + c.width, 0) + 160;
+  const totalTableWidth = 32 + 28 + visibleLayout.reduce((s, c) => s + c.width, 0) + 140 + 160;
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -1236,6 +1236,7 @@ export default function Faturas() {
                 {visibleLayout.map((col) => (
                   <col key={col.id} style={{ width: col.width }} />
                 ))}
+                <col style={{ width: 140 }} />
                 <col style={{ width: 160 }} />
               </colgroup>
 
