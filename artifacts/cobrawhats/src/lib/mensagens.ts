@@ -281,27 +281,9 @@ export interface FaturaAgrupada {
   diasAtraso?: number;
 }
 
-export function gerarMensagemCobrancaAgrupada(
-  nome: string,
-  faturas: FaturaAgrupada[],
-  link: string,
-  nomeEmpresa = "Minha Empresa"
-): string {
-  const primeiroNome = nome.split(" ")[0];
-  const total = faturas.reduce((s, f) => s + f.valor, 0);
-
-  const listaFaturas = faturas
-    .map((f) => {
-      const pedido = f.numeroPedido ?? f.descricao;
-      const parcelaStr = f.parcelaAtual && f.parcelaTotal && f.parcelaTotal > 1
-        ? ` Parcela ${f.parcelaAtual}/${f.parcelaTotal}`
-        : "";
-      return `📦 Pedido ${pedido}${parcelaStr}   ${formatDataPtBR(f.vencimento)}   ${formatMoeda(f.valor)}`;
-    })
-    .join("\n");
-
-  return `-- COBRANÇAS EM ATRASO --\n\nOlá\n${nome}\n\nIdentificamos ${faturas.length} fatura${faturas.length > 1 ? "s" : ""} em atraso no seu cadastro:\n\n${listaFaturas}\n\n💰 *Total: ${formatMoeda(total)}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\nCheckout de Pagamento 👇 Pix Toque Copie\n${link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n${nomeEmpresa}`;
-}
+/** Template padrão de cobrança agrupada — formato exibido em Mensagem Agrupada */
+export const TEMPLATE_COBRANCA_AGRUPADA_PADRAO =
+  `-- COBRANÇAS EM ATRASO --\n\nOlá\n{nome}\n\nIdentificamos {quantidade} fatura{plural} em atraso no seu cadastro:\n\n{lista_faturas}\n\n🔥 *Total: {total}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\nCheckout de Pagamento 👇 Pix Toque Copie\n{link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n{empresa}`;
 
 export function resolverTemplateAgrupado(
   template: string,
@@ -318,7 +300,7 @@ export function resolverTemplateAgrupado(
       const parcelaStr = f.parcelaAtual && f.parcelaTotal && f.parcelaTotal > 1
         ? ` Parcela ${f.parcelaAtual}/${f.parcelaTotal}`
         : "";
-      return `📦 Pedido ${pedido}${parcelaStr}   ${formatDataPtBR(f.vencimento)}   ${formatMoeda(f.valor)}`;
+      return `🧱 Pedido ${pedido}${parcelaStr}   ${formatDataPtBR(f.vencimento)}   ${formatMoeda(f.valor)}`;
     })
     .join("\n");
   const vars: Record<string, string> = {
@@ -329,8 +311,18 @@ export function resolverTemplateAgrupado(
     total: formatMoeda(total),
     link,
     quantidade: String(faturas.length),
+    plural: faturas.length > 1 ? "s" : "",
   };
   return template.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? `{${key}}`);
+}
+
+export function gerarMensagemCobrancaAgrupada(
+  nome: string,
+  faturas: FaturaAgrupada[],
+  link: string,
+  nomeEmpresa = "Minha Empresa"
+): string {
+  return resolverTemplateAgrupado(TEMPLATE_COBRANCA_AGRUPADA_PADRAO, nome, faturas, link, nomeEmpresa);
 }
 
 export function gerarMensagemParaCliente(nome: string, telefone: string, nomeEmpresa = "Minha Empresa"): string {

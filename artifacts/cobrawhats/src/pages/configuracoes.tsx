@@ -207,16 +207,17 @@ const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateNegociacao: `OPORTUNIDADE DE RENEGOCIACAO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - {desconto}\nOPCAO 2: Parcelamento em 3x - {parcela}/mes\n\nRenegocie agora: {link}\n\n---\n{empresa} - Boa fe sempre`,
   templateFormal: `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) {nome},\n\nSua divida referente a {descricao} no valor original de {valor} esta ha {dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: {valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n{empresa} - Recuperacao de Credito`,
   templatePix: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {referente}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n{link}`,
-  templateCobrancaAgrupada: `*Olá, {primeiroNome}* 👋\n\nIdentificamos *{quantidade} fatura(s)* em aberto no seu cadastro:\n\n{lista_faturas}\n\n💰 *Total: {total}*\n\nPague tudo de uma vez com Pix ou cartão:\n{link}\n\n---\n{empresa}`,
+  templateCobrancaAgrupada: `-- COBRANÇAS EM ATRASO --\n\nOlá\n{nome}\n\nIdentificamos {quantidade} fatura{plural} em atraso no seu cadastro:\n\n{lista_faturas}\n\n🔥 *Total: {total}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\nCheckout de Pagamento 👇 Pix Toque Copie\n{link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n{empresa}`,
 };
 
 const EXEMPLO_VARS: Record<string, string> = {
   primeiroNome: "João",
   valorTotal: "3.750,00",
   lista_parcelas: "2085-1/3   15/05/2026   R$ 1.250,00\n2085-2/3   15/06/2026   R$ 1.250,00\n2085-3/3   15/07/2026   R$ 1.250,00",
-  lista_faturas: "• Fatura #101 — Pedido 2085 — R$ 1.250,00 (venc. 01/04/2026 — 30 dias)\n• Fatura #102 — Mensalidade Maio — R$ 500,00 (venc. 10/05/2026 — 21 dias)",
+  lista_faturas: "🧱 Pedido 2085   01/04/2026   R$ 1.250,00\n🧱 Pedido 2086   10/05/2026   R$ 500,00",
   total: "R$ 1.750,00",
   quantidade: "2",
+  plural: "s",
   numeroPedidoParcela: "2085-1/3",
   referente: "Referente Ao Pedido 2085 - Parcela 1/4",
   pedido: "2085",
