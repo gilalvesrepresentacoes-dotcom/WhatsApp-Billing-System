@@ -274,10 +274,12 @@ router.post("/infinitepay/agrupado", requireAuth, async (req, res): Promise<void
         .where(eq(faturasTable.id, f.id));
     }
 
-    req.log.info({ faturaIds: ids, link: result.link, total: result.total }, "Link InfinitePay agrupado gerado");
+    // Retorna o link curto da primeira fatura (mesmo formato dos links individuais)
+    const shortLink = `${baseUrl}/api/infinitepay/pay/${faturasAll[0].id}`;
+    req.log.info({ faturaIds: ids, link: result.link, shortLink, total: result.total }, "Link InfinitePay agrupado gerado");
     res.json({
       ok: true,
-      link: result.link,
+      link: shortLink,
       orderNsu: result.orderNsu,
       total: result.total,
       clienteNome: cliente.nome,
