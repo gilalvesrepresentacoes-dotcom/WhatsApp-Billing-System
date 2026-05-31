@@ -18,6 +18,7 @@ import {
   useSincronizarFaturaPedidook,
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
+  getGetDashboardStatsQueryKey,
   ListFaturasStatus,
   Fatura,
 } from "@workspace/api-client-react";
@@ -540,7 +541,8 @@ export default function Faturas() {
     setSyncingFaturaId(fatura.id);
     try {
       const res = await sincronizarFatura.mutateAsync({ id: fatura.id });
-      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      await queryClient.refetchQueries({ queryKey: getListFaturasQueryKey(), type: "active" });
+      queryClient.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
       toast({ title: "Fatura sincronizada", description: res.mensagem });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao sincronizar fatura";
