@@ -140,6 +140,7 @@ router.post("/faturas", async (req, res): Promise<void> => {
           clienteNome: cliente?.nome ?? "Desconhecido",
           clienteDocumento: cliente?.documento ?? cliente?.cnpj,
           clienteEmail: cliente?.email,
+          descricao: fatura.descricao,
         });
         // Criar link PIX público (sem OTP) a partir do QR code da Cora
         let linkPagamentoFinal: string | null = resultado.boletoUrl ?? fatura.linkPagamento;

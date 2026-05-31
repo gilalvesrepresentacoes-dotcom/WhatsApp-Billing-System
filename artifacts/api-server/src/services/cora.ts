@@ -200,6 +200,7 @@ export interface EmitirBoletoInput {
   clienteNome: string;
   clienteDocumento?: string | null;
   clienteEmail?: string | null;
+  descricao?: string | null;
 }
 
 export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoiceResult> {
@@ -216,11 +217,14 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
   if (docDigits) customer["document"] = { identity: docDigits, type: docType };
   if (input.clienteEmail) customer["email"] = input.clienteEmail;
 
+  const serviceName = input.descricao?.trim() || `Fatura #${input.faturaId}`;
+
   const body = JSON.stringify({
     code: String(input.faturaId),
     amount: Math.round(input.valor * 100),
     due_date: input.vencimento,
     customer,
+    services: [{ name: serviceName, amount: Math.round(input.valor * 100) }],
   });
 
   const res = await httpsRequest(host, "/v2/invoices", "POST", body, {

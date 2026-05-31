@@ -58,6 +58,7 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
       clienteNome: cliente?.nome ?? "Desconhecido",
       clienteDocumento: cliente?.documento ?? cliente?.cnpj,
       clienteEmail: cliente?.email,
+      descricao: fatura.descricao,
     });
 
     // Criar link PIX público (sem OTP) a partir do QR code da Cora
