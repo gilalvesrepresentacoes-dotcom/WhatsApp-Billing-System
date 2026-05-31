@@ -782,8 +782,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
             pedidookIdVendedor: sql`excluded.pedidook_id_vendedor`,
             pedidookValorFrete: sql`excluded.pedidook_valor_frete`,
             pedidookTipoDesconto: sql`excluded.pedidook_tipo_desconto`,
-            descontoR: sql`excluded.desconto_r`,
-            acrescimoR: sql`excluded.acrescimo_r`,
+            // Preserva valor editado manualmente pelo usuário; PedidoOk só preenche se ainda for NULL no banco
+            descontoR: sql`COALESCE(faturas.desconto_r, excluded.desconto_r)`,
+            acrescimoR: sql`COALESCE(faturas.acrescimo_r, excluded.acrescimo_r)`,
             pedidookCondicaoPagamento: sql`excluded.pedidook_condicao_pagamento`,
             pedidookBaseVencimento: sql`excluded.pedidook_base_vencimento`,
             pedidookTransportadora: sql`excluded.pedidook_transportadora`,
@@ -1096,8 +1097,9 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       pedidookIdVendedor: p.id_vendedor != null ? String(p.id_vendedor) : null,
       pedidookValorFrete: p.valor_frete != null ? String(p.valor_frete) : null,
       pedidookTipoDesconto: p.tipo_desconto_acrescimo ?? null,
-      descontoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo !== "acrescimo" ? String(p.valor_desconto_acrescimo) : null,
-      acrescimoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo === "acrescimo" ? String(p.valor_desconto_acrescimo) : null,
+      // Só atualiza se o usuário não tiver editado manualmente (valor atual é null no banco)
+      ...(fatura.descontoR == null ? { descontoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo !== "acrescimo" ? String(p.valor_desconto_acrescimo) : null } : {}),
+      ...(fatura.acrescimoR == null ? { acrescimoR: p.valor_desconto_acrescimo != null && p.tipo_desconto_acrescimo === "acrescimo" ? String(p.valor_desconto_acrescimo) : null } : {}),
       pedidookCondicaoPagamento: p.condicao_pagamento ? JSON.stringify(p.condicao_pagamento) : null,
       pedidookBaseVencimento: p.base_vencimento ?? null,
       pedidookTransportadora: p.transportadora ?? null,
