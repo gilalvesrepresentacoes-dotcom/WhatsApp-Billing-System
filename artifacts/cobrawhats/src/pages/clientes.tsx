@@ -401,7 +401,7 @@ function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente
           ) : faturas && faturas.length > 0 ? (
             <div className="space-y-2">
               {[...faturas].sort((a, b) => {
-                const order = { pago: 0, pendente: 1, atrasado: 2 } as Record<string, number>;
+                const order = { pago: 0, atrasado: 1, pendente: 2 } as Record<string, number>;
                 const diff = (order[a.status] ?? 1) - (order[b.status] ?? 1);
                 if (diff !== 0) return diff;
                 return (a.vencimento ?? "").localeCompare(b.vencimento ?? "");
