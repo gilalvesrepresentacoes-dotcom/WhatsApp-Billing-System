@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
   type ParcelaInfo,
+  type FaturaAgrupada,
   gerarMensagemParaFatura,
   gerarMensagemAvisoVencimento,
   gerarMensagemPreventiva,
@@ -20,8 +21,10 @@ import {
   gerarMensagemNegociacao,
   gerarMensagemFormal,
   gerarMensagemCondicaoPagamento,
+  gerarMensagemCobrancaAgrupada,
   resolverTemplate,
   resolverTemplatePix,
+  resolverTemplateAgrupado,
   DEFAULT_TEMPLATE_PIX,
   formatMoeda,
   formatDataPtBR,
@@ -61,7 +64,7 @@ async function copiarTexto(texto: string): Promise<boolean> {
   } catch { return false; }
 }
 
-type ExtendedTipo = TipoMensagem | "pix";
+type ExtendedTipo = TipoMensagem | "pix" | "agrupada";
 
 const TIPOS: ExtendedTipo[] = [
   "condicao_pagamento",
@@ -72,6 +75,7 @@ const TIPOS: ExtendedTipo[] = [
   "negociacao",
   "formal",
   "pix",
+  "agrupada",
 ];
 
 const TIPO_LABELS: Record<ExtendedTipo, string> = {
@@ -83,6 +87,7 @@ const TIPO_LABELS: Record<ExtendedTipo, string> = {
   negociacao: "Negociação",
   formal: "Formal",
   pix: "Boleto/CNAB",
+  agrupada: "Cobrança Agrupada",
 };
 
 const TIPO_COLORS: Record<ExtendedTipo, string> = {
@@ -94,6 +99,7 @@ const TIPO_COLORS: Record<ExtendedTipo, string> = {
   negociacao:         "border-green-600   bg-white text-green-800   hover:bg-green-100  hover:border-green-700",
   formal:             "border-green-700   bg-white text-green-900   hover:bg-green-100  hover:border-green-800",
   pix:                "border-blue-400    bg-white text-blue-700   hover:bg-blue-50    hover:border-blue-500",
+  agrupada:           "border-orange-400  bg-white text-orange-700  hover:bg-orange-50  hover:border-orange-500",
 };
 
 const TIPO_SELECTED: Record<ExtendedTipo, string> = {
@@ -105,6 +111,7 @@ const TIPO_SELECTED: Record<ExtendedTipo, string> = {
   negociacao:         "bg-green-800   border-green-800   text-white",
   formal:             "bg-green-900   border-green-900   text-white",
   pix:                "bg-blue-600    border-blue-600    text-white",
+  agrupada:           "bg-orange-500  border-orange-500  text-white",
 };
 
 function gerarPorTipoFallback(
@@ -211,6 +218,26 @@ export function FaturaComposerDialog({
 
   const empresa = config?.nomeEmpresa ?? nomeEmpresa;
 
+  /** Gera mensagem de cobrança agrupada com todas as faturas não pagas do cliente */
+  function calcAgrupadaMsg(): { texto: string; usouTemplate: boolean } {
+    const link = fatura.infinitepayLink ?? fatura.linkPagamento ?? "";
+    const faturasNaoPagas = (todasFaturas ?? []).filter((f) => f.status !== "pago");
+    const faturasAgrupadas: FaturaAgrupada[] = (faturasNaoPagas.length > 0 ? faturasNaoPagas : [fatura]).map((f) => ({
+      descricao: f.descricao ?? f.numeroPedido ?? `#${f.id}`,
+      valor: f.valor,
+      vencimento: f.vencimento,
+      numeroPedido: f.numeroPedido,
+      parcelaAtual: f.parcelaAtual,
+      parcelaTotal: f.parcelaTotal,
+      diasAtraso: f.diasAtraso ?? undefined,
+    }));
+    const templatePersonalizado = config?.templateCobrancaAgrupada;
+    const texto = templatePersonalizado
+      ? resolverTemplateAgrupado(templatePersonalizado, fatura.clienteNome, faturasAgrupadas, link, empresa)
+      : gerarMensagemCobrancaAgrupada(fatura.clienteNome, faturasAgrupadas, link, empresa);
+    return { texto, usouTemplate: !!templatePersonalizado };
+  }
+
   /** Gera mensagem no formato PIX (extrator) a partir dos dados da fatura */
   function calcPixMsg(): { texto: string; usouTemplate: boolean } {
     const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
@@ -248,7 +275,9 @@ export function FaturaComposerDialog({
   function calcMsg(tipo: ExtendedTipo): { texto: string; usouTemplate: boolean } {
     let result: { texto: string; usouTemplate: boolean };
 
-    if (tipo === "pix") {
+    if (tipo === "agrupada") {
+      result = calcAgrupadaMsg();
+    } else if (tipo === "pix") {
       result = calcPixMsg();
     } else {
       const chave = TIPO_TEMPLATE_KEY[tipo] as keyof typeof config;
@@ -313,6 +342,16 @@ export function FaturaComposerDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parcelasDoPedido, open]);
 
+  // Regenera cobrança agrupada ao carregar faturas do cliente
+  useEffect(() => {
+    if (!open || tipoSelecionado !== "agrupada") return;
+    const { texto, usouTemplate: ut } = calcAgrupadaMsg();
+    setMensagem(texto);
+    setMensagemGerada(texto);
+    setUsouTemplate(ut);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todasFaturas, open]);
+
   // Regenera ao carregar configurações (templates podem ter chegado depois do dialog abrir)
   // Não inclui `open` nas deps: a inicialização já é feita no efeito acima.
   // Sem `open`, o efeito roda apenas quando config chega/muda com o dialog já aberto,
@@ -357,7 +396,7 @@ export function FaturaComposerDialog({
           faturaId: fatura.id,
           clienteNome: fatura.clienteNome,
           telefone: fatura.clienteTelefone ?? "",
-          tipoMensagem: tipoSelecionado === "pix" ? "aviso_vencimento" : tipoSelecionado,
+          tipoMensagem: tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado,
           mensagem,
           status: "simulado",
         },
@@ -391,7 +430,7 @@ export function FaturaComposerDialog({
         id: fatura.clienteId,
         data: {
           faturaId: fatura.id,
-          tipoMensagem: tipoSelecionado === "pix" ? "aviso_vencimento" : tipoSelecionado,
+          tipoMensagem: tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado,
           mensagem,
         },
       },
