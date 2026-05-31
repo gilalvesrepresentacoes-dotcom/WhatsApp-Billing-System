@@ -240,7 +240,7 @@ export function FaturaComposerDialog({
 
   /** Gera mensagem no formato PIX (extrator) a partir dos dados da fatura */
   function calcPixMsg(): { texto: string; usouTemplate: boolean } {
-    const link = fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
     const templateSalvo = config?.templatePixPersonalizado && config?.templatePix
       ? config.templatePix
       : null;

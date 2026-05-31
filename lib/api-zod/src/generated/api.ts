@@ -443,6 +443,12 @@ export const ListFaturasResponseItem = zod.object({
   pedidookPedidoId: zod.string().nullish(),
   ultimaAcaoEm: zod.string().nullish(),
   ultimaAcaoTipo: zod.string().nullish(),
+  pixExtracaoLink: zod
+    .string()
+    .nullish()
+    .describe(
+      "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
+    ),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -525,6 +531,12 @@ export const GetFaturaResponse = zod.object({
   pedidookPedidoId: zod.string().nullish(),
   ultimaAcaoEm: zod.string().nullish(),
   ultimaAcaoTipo: zod.string().nullish(),
+  pixExtracaoLink: zod
+    .string()
+    .nullish()
+    .describe(
+      "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
+    ),
   createdAt: zod.string(),
 });
 
@@ -622,6 +634,12 @@ export const UpdateFaturaResponse = zod.object({
   pedidookPedidoId: zod.string().nullish(),
   ultimaAcaoEm: zod.string().nullish(),
   ultimaAcaoTipo: zod.string().nullish(),
+  pixExtracaoLink: zod
+    .string()
+    .nullish()
+    .describe(
+      "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
+    ),
   createdAt: zod.string(),
 });
 
@@ -865,6 +883,12 @@ export const PagarFaturaResponse = zod.object({
   pedidookPedidoId: zod.string().nullish(),
   ultimaAcaoEm: zod.string().nullish(),
   ultimaAcaoTipo: zod.string().nullish(),
+  pixExtracaoLink: zod
+    .string()
+    .nullish()
+    .describe(
+      "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
+    ),
   createdAt: zod.string(),
 });
 

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq, and, or, inArray, desc } from "drizzle-orm";
 import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
-import { db, faturasTable, clientesTable, configuracoesTable, enviosTable } from "@workspace/db";
+import { db, faturasTable, clientesTable, configuracoesTable, enviosTable, pixExtracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
 import { emitirLinkInfinitepayParaFatura } from "./infinitepay";
@@ -88,10 +88,19 @@ async function enrichFatura(
   };
 }
 
+function getBaseUrl(): string {
+  const domains = process.env["REPLIT_DOMAINS"] ?? "";
+  const primaryDomain = domains.split(",")[0]?.trim();
+  return primaryDomain
+    ? `https://${primaryDomain}`
+    : `http://localhost:${process.env["PORT"] ?? "8080"}`;
+}
+
 async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   if (rows.length === 0) return [];
-  // Busca último envio por fatura em uma única query
   const ids = rows.map((r) => r.id);
+
+  // Busca último envio por fatura em uma única query
   const envios = await db
     .select({ faturaId: enviosTable.faturaId, tipoMensagem: enviosTable.tipoMensagem, criadoEm: enviosTable.criadoEm })
     .from(enviosTable)
@@ -103,7 +112,23 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
       ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
     }
   }
-  return Promise.all(rows.map((r) => enrichFatura(r, ultimaAcaoMap)));
+
+  // Busca extração PIX vinculada por fatura em uma única query
+  const pixExtracoes = await db
+    .select({ faturaId: pixExtracoesTable.faturaId, shortCode: pixExtracoesTable.shortCode })
+    .from(pixExtracoesTable)
+    .where(inArray(pixExtracoesTable.faturaId, ids));
+  const pixLinkMap = new Map<number, string>();
+  for (const p of pixExtracoes) {
+    if (p.faturaId && p.shortCode && !pixLinkMap.has(p.faturaId)) {
+      pixLinkMap.set(p.faturaId, `${getBaseUrl()}/api/px/${p.shortCode}`);
+    }
+  }
+
+  return Promise.all(rows.map(async (r) => {
+    const base = await enrichFatura(r, ultimaAcaoMap);
+    return { ...base, pixExtracaoLink: pixLinkMap.get(r.id) ?? null };
+  }));
 }
 
 router.get("/faturas", async (req, res): Promise<void> => {

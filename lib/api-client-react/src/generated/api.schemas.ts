@@ -194,6 +194,11 @@ export interface Fatura {
   ultimaAcaoEm?: string | null;
   /** @nullable */
   ultimaAcaoTipo?: string | null;
+  /**
+   * Link público da extração PIX vinculada a esta fatura (via extrator PIX)
+   * @nullable
+   */
+  pixExtracaoLink?: string | null;
   createdAt: string;
 }
 

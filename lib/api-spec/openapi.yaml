@@ -1589,6 +1589,9 @@ components:
           type: ["string", "null"]
         ultimaAcaoTipo:
           type: ["string", "null"]
+        pixExtracaoLink:
+          type: ["string", "null"]
+          description: Link público da extração PIX vinculada a esta fatura (via extrator PIX)
         createdAt:
           type: string
 
