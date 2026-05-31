@@ -1045,10 +1045,13 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       return;
     }
 
+    // Faturas parceladas (sufixo -pN) mantêm seu valor e descrição originais
+    const eParcela = /-p\d+$/.test(fatura.pedidookPedidoId);
     const valorCalculado = calcularValorPedido(p.itens);
     const vencimento = toDateBR(p.faturamento) ?? toDateBR(p.previsao_entrega) ?? toDateBR(p.emissao) ?? fatura.vencimento;
     const novoStatus = mapPedidookStatus(p.situacao);
-    const novoValor = valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor;
+    // Para parcelas, NÃO recalcular o valor com base nos itens do pedido completo
+    const novoValor = eParcela ? fatura.valor : (valorCalculado > 0 ? valorCalculado.toFixed(2) : fatura.valor);
     const virouPago = novoStatus === "pago";
 
     await db.update(faturasTable).set({
@@ -1064,7 +1067,8 @@ router.post("/pedidook/faturas/:id/sync", requireAdmin, async (req, res): Promis
       emissao: toDateBR(p.emissao) ?? fatura.emissao,
       numeroPedido: p.numero != null ? String(p.numero) : fatura.numeroPedido,
       pedidookPedidoNumero: p.numero != null ? String(p.numero) : fatura.pedidookPedidoNumero,
-      descricao: p.numero != null ? `Pedido #${p.numero}` : fatura.descricao,
+      // Para parcelas, manter a descrição original (ex: "Pedido #2107 - Parcela 1/4")
+      descricao: eParcela ? fatura.descricao : (p.numero != null ? `Pedido #${p.numero}` : fatura.descricao),
       formaPagamento: p.forma_pagamento ?? fatura.formaPagamento,
       observacao: p.observacao_cliente ?? fatura.observacao,
       pedidookSituacao: p.situacao ?? null,
