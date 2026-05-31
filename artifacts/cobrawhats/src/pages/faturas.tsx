@@ -1450,19 +1450,19 @@ export default function Faturas() {
                         ))}
 
                         {/* Última Ação — fixed */}
-                        <TableCell className="px-2 py-1 text-xs text-muted-foreground whitespace-nowrap">
+                        <TableCell className="px-3 py-1 text-xs text-muted-foreground whitespace-nowrap min-w-[110px]">
                           {fatura.ultimaAcaoEm ? (() => {
                             const dt = new Date(fatura.ultimaAcaoEm);
                             const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
                             const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
                             const label = (fatura.ultimaAcaoTipo ?? "mensagem").replace(/_/g, " ");
                             return (
-                              <div className="flex flex-col gap-0.5">
-                                <span className="capitalize text-foreground/70">{label}</span>
-                                <span className="text-[10px]">{dia} {hora}</span>
+                              <div className="flex flex-col gap-1">
+                                <span className="capitalize font-medium text-foreground/80 leading-none">{label}</span>
+                                <span className="text-[10px] text-muted-foreground/70 leading-none tabular-nums">{dia} {hora}</span>
                               </div>
                             );
-                          })() : <span className="opacity-40">—</span>}
+                          })() : <span className="opacity-30 select-none">—</span>}
                         </TableCell>
 
                         {/* Ações — fixed */}
