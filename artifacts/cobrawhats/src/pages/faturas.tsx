@@ -1258,8 +1258,8 @@ export default function Faturas() {
                         </SortableColHeader>
                       ))}
                     </SortableContext>
-                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-xs font-semibold border-b border-border whitespace-nowrap">Última Ação</TableHead>
-                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-right text-xs font-semibold border-b border-border">Ações</TableHead>
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-3 text-xs font-semibold border-b border-border whitespace-nowrap" style={{ width: 130, minWidth: 130 }}>Última Ação</TableHead>
+                    <TableHead className="sticky top-0 z-20 bg-muted/90 px-2 text-right text-xs font-semibold border-b border-border border-l" style={{ minWidth: 130 }}>Ações</TableHead>
                   </TableRow>
 
                 </TableHeader>
@@ -1450,23 +1450,23 @@ export default function Faturas() {
                         ))}
 
                         {/* Última Ação — fixed */}
-                        <TableCell className="px-3 py-1 text-xs text-muted-foreground whitespace-nowrap min-w-[110px]">
+                        <TableCell className="px-3 py-1.5 text-xs text-muted-foreground whitespace-nowrap" style={{ width: 130, minWidth: 130 }}>
                           {fatura.ultimaAcaoEm ? (() => {
                             const dt = new Date(fatura.ultimaAcaoEm);
                             const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
                             const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
                             const label = (fatura.ultimaAcaoTipo ?? "mensagem").replace(/_/g, " ");
                             return (
-                              <div className="flex flex-col gap-1">
-                                <span className="capitalize font-medium text-foreground/80 leading-none">{label}</span>
-                                <span className="text-[10px] text-muted-foreground/70 leading-none tabular-nums">{dia} {hora}</span>
+                              <div className="flex flex-col gap-1.5">
+                                <span className="capitalize font-semibold text-xs text-foreground/75 leading-none">{label}</span>
+                                <span className="text-[11px] text-muted-foreground leading-none tabular-nums">{dia} · {hora}</span>
                               </div>
                             );
                           })() : <span className="opacity-30 select-none">—</span>}
                         </TableCell>
 
                         {/* Ações — fixed */}
-                        <TableCell className="px-2 py-1 text-right">
+                        <TableCell className="px-2 py-1 text-right border-l border-border/40">
                           <div className="flex justify-end items-center gap-1">
                             {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
                               <Button
