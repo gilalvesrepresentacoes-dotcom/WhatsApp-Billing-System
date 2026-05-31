@@ -1,10 +1,27 @@
 import { useState, useMemo } from "react";
-import { useListFaturas, useGetConfiguracoes, type Fatura } from "@workspace/api-client-react";
+import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useListFaturas,
+  useGetConfiguracoes,
+  useCoraEmitirBoleto,
+  useCoraConsultarBoleto,
+  useDeleteFatura,
+  useGetCoraStatus,
+  useSincronizarFaturaPedidook,
+  useGetInfinitepayStatus,
+  useInfinitepayEmitirLink,
+  getListFaturasQueryKey,
+  getGetDashboardStatsQueryKey,
+  type Fatura,
+} from "@workspace/api-client-react";
 import { type TipoMensagem, determinaTipoMensagem, type CriteriosCobranca } from "@/lib/mensagens";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
+import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +36,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   MessageCircle,
   Zap,
   Search,
@@ -28,6 +65,16 @@ import {
   ShieldAlert,
   Gavel,
   RefreshCw,
+  MoreVertical,
+  Pencil,
+  Link2,
+  Receipt,
+  RotateCcw,
+  ExternalLink,
+  FileText,
+  Download,
+  User,
+  Trash2,
 } from "lucide-react";
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
@@ -92,7 +139,7 @@ function sugerirTipo(f: Fatura, crit?: CriteriosCobranca): TipoMensagem | null {
   return tipo as TipoMensagem;
 }
 
-function diasInfo(f: Fatura, tipo: TipoMensagem): string {
+function calcDiasInfo(f: Fatura, tipo: TipoMensagem): string {
   if (tipo === "preventiva" && f.diasParaVencer != null) return `vence em ${f.diasParaVencer} dia(s)`;
   if (tipo === "dia_vencimento") return "vence hoje";
   if (f.diasAtraso > 0) return `${f.diasAtraso} dia(s) em atraso`;
@@ -102,12 +149,27 @@ function diasInfo(f: Fatura, tipo: TipoMensagem): string {
 export default function CobrancaAtiva() {
   const { data: faturas, isLoading } = useListFaturas();
   const { data: config } = useGetConfiguracoes();
+  const { data: coraStatus } = useGetCoraStatus();
+  const { data: infinitepayStatus } = useGetInfinitepayStatus();
   const nomeEmpresa = config?.nomeEmpresa ?? "Minha Empresa";
+
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<TipoMensagem | "todos">("todos");
   const [composerFatura, setComposerFatura] = useState<FaturaComSugestao | null>(null);
   const [selectedFatura, setSelectedFatura] = useState<Fatura | null>(null);
+  const [editFatura, setEditFatura] = useState<Fatura | null>(null);
+  const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
+  const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
+
+  const emitirBoleto = useCoraEmitirBoleto();
+  const consultarBoleto = useCoraConsultarBoleto();
+  const deleteFatura = useDeleteFatura();
+  const sincronizarFatura = useSincronizarFaturaPedidook();
+  const emitirLinkInfinitepay = useInfinitepayEmitirLink();
 
   const crit: CriteriosCobranca | undefined = config ? {
     critPreventivaDe:  config.critPreventivaDe,
@@ -126,7 +188,7 @@ export default function CobrancaAtiva() {
       if (f.status === "pago") continue;
       const tipo = sugerirTipo(f, crit);
       if (!tipo) continue;
-      lista.push({ fatura: f, tipo, diasInfo: diasInfo(f, tipo) });
+      lista.push({ fatura: f, tipo, diasInfo: calcDiasInfo(f, tipo) });
     }
     lista.sort((a, b) => (PRIORIDADE[b.tipo] ?? 0) - (PRIORIDADE[a.tipo] ?? 0));
     return lista;
@@ -150,6 +212,82 @@ export default function CobrancaAtiva() {
     }
     return m;
   }, [sugestoes]);
+
+  function handleCopiarLink(fatura: Fatura) {
+    const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+    if (!link) {
+      toast({ title: "Sem link disponível", description: "Esta fatura não possui link de pagamento.", variant: "destructive" });
+      return;
+    }
+    navigator.clipboard.writeText(link);
+    toast({ title: "Link copiado!", description: link });
+  }
+
+  async function handleEmitirBoleto(fatura: Fatura) {
+    try {
+      await emitirBoleto.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Boleto Cora emitido com sucesso!" });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao emitir boleto";
+      toast({ title: "Erro ao emitir boleto", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleConsultarBoleto(fatura: Fatura) {
+    try {
+      const res = await consultarBoleto.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      toast({ title: "Status do boleto consultado", description: `Status Cora: ${res.status}` });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao consultar boleto";
+      toast({ title: "Erro ao consultar boleto", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleExcluirFatura(fatura: Fatura) {
+    try {
+      await deleteFatura.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      setExcluirFatura(null);
+      toast({ title: "Fatura excluída." });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao excluir fatura";
+      toast({ title: "Erro ao excluir fatura", description: msg, variant: "destructive" });
+    }
+  }
+
+  async function handleSincronizarFatura(fatura: Fatura) {
+    if (!fatura.pedidookPedidoId) return;
+    setSyncingFaturaId(fatura.id);
+    try {
+      const res = await sincronizarFatura.mutateAsync({ id: fatura.id });
+      await queryClient.refetchQueries({ queryKey: getListFaturasQueryKey(), type: "active" });
+      queryClient.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
+      toast({ title: "Fatura sincronizada", description: res.mensagem });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao sincronizar fatura";
+      toast({ title: "Erro ao sincronizar", description: msg, variant: "destructive" });
+    } finally {
+      setSyncingFaturaId(null);
+    }
+  }
+
+  async function handleEmitirLinkInfinitepay(fatura: Fatura) {
+    try {
+      const res = await emitirLinkInfinitepay.mutateAsync({ id: fatura.id });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      if (res.link) {
+        navigator.clipboard.writeText(res.link);
+        toast({ title: "Link InfinitePay gerado e copiado!", description: res.link });
+      } else {
+        toast({ title: "Link InfinitePay gerado!" });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao gerar link";
+      toast({ title: "Erro ao gerar link InfinitePay", description: msg, variant: "destructive" });
+    }
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0">
@@ -248,6 +386,7 @@ export default function CobrancaAtiva() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-7 px-1" />
                   <TableHead>Cliente</TableHead>
                   <TableHead>Valor</TableHead>
                   <TableHead>Vencimento</TableHead>
@@ -260,6 +399,7 @@ export default function CobrancaAtiva() {
                 {isLoading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell className="w-7" />
                       <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
@@ -280,8 +420,136 @@ export default function CobrancaAtiva() {
                           isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/20"
                         )}
                         style={{ animationDelay: `${i * 20}ms`, animationFillMode: "both" }}
-                        onClick={() => setSelectedFatura(fatura)}
+                        onDoubleClick={(e) => {
+                          if ((e.target as HTMLElement).closest("button, input, a")) return;
+                          setSelectedFatura(fatura);
+                        }}
                       >
+                        {/* Três pontinhos */}
+                        <TableCell className="px-1 py-1 w-7">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                title="Mais ações"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-56">
+                              <DropdownMenuItem onClick={() => setEditFatura(fatura)}>
+                                <Pencil className="h-3.5 w-3.5 mr-2" />
+                                Editar
+                              </DropdownMenuItem>
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem onClick={() => handleCopiarLink(fatura)}>
+                                <Link2 className="h-3.5 w-3.5 mr-2" />
+                                Copiar link de pagamento
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                onClick={() => handleEmitirLinkInfinitepay(fatura)}
+                                disabled={!infinitepayStatus?.configurado || emitirLinkInfinitepay.isPending}
+                              >
+                                <Receipt className="h-3.5 w-3.5 mr-2" />
+                                {fatura.infinitepayLink
+                                  ? "Regenerar link InfinitePay"
+                                  : "Gerar link InfinitePay (PIX/Cartão)"}
+                              </DropdownMenuItem>
+
+                              {fatura.infinitepayLink && (
+                                <DropdownMenuItem asChild>
+                                  <a href={fatura.infinitepayLink} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                                    Abrir link InfinitePay
+                                  </a>
+                                </DropdownMenuItem>
+                              )}
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem
+                                onClick={() => handleEmitirBoleto(fatura)}
+                                disabled={!coraStatus?.configurado || !!fatura.coraInvoiceId || emitirBoleto.isPending}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                                Registrar boleto banco Cora
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                onClick={() => handleConsultarBoleto(fatura)}
+                                disabled={!coraStatus?.configurado || !fatura.coraInvoiceId || consultarBoleto.isPending}
+                              >
+                                <Search className="h-3.5 w-3.5 mr-2" />
+                                Consultar status do boleto
+                              </DropdownMenuItem>
+
+                              {fatura.coraBoletoUrl && (
+                                <DropdownMenuSub>
+                                  <DropdownMenuSubTrigger>
+                                    <FileText className="h-3.5 w-3.5 mr-2" />
+                                    Boleto
+                                  </DropdownMenuSubTrigger>
+                                  <DropdownMenuSubContent className="w-44">
+                                    <DropdownMenuItem asChild>
+                                      <a href={fatura.coraBoletoUrl} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                                        Visualizar
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a href={fatura.coraBoletoUrl} download>
+                                        <Download className="h-3.5 w-3.5 mr-2" />
+                                        Download
+                                      </a>
+                                    </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                              )}
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem onClick={() => navigate(`/clientes?id=${fatura.clienteId}`)}>
+                                <User className="h-3.5 w-3.5 mr-2" />
+                                Cadastro do cliente
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem onClick={() => navigate(`/faturas?busca=${encodeURIComponent(fatura.clienteNome ?? "")}`)}>
+                                <FileText className="h-3.5 w-3.5 mr-2" />
+                                Faturas do cliente
+                              </DropdownMenuItem>
+
+                              {fatura.pedidookPedidoId && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleSincronizarFatura(fatura)}
+                                    disabled={syncingFaturaId === fatura.id}
+                                  >
+                                    <RefreshCw className={cn("h-3.5 w-3.5 mr-2", syncingFaturaId === fatura.id && "animate-spin")} />
+                                    {syncingFaturaId === fatura.id ? "Sincronizando..." : "Sincronizar com PedidoOk"}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => setExcluirFatura(fatura)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 mr-2" />
+                                Excluir
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+
                         <TableCell className="font-medium">{fatura.clienteNome}</TableCell>
                         <TableCell className="font-mono tabular-nums">
                           {formatCurrency(fatura.valor)}
@@ -326,7 +594,7 @@ export default function CobrancaAtiva() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-40 text-center">
+                    <TableCell colSpan={7} className="h-40 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground">
                         {sugestoes.length === 0 && !isLoading ? (
                           <>
@@ -374,6 +642,36 @@ export default function CobrancaAtiva() {
         fatura={selectedFatura}
         onClose={() => setSelectedFatura(null)}
       />
+
+      {editFatura && (
+        <FaturaEditDialog
+          open={!!editFatura}
+          onOpenChange={(open) => { if (!open) setEditFatura(null); }}
+          fatura={editFatura}
+        />
+      )}
+
+      <AlertDialog open={!!excluirFatura} onOpenChange={(open) => { if (!open) setExcluirFatura(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir fatura?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. A fatura de <strong>{excluirFatura?.clienteNome}</strong> no valor de{" "}
+              <strong>{excluirFatura ? formatCurrency(excluirFatura.valor) : ""}</strong> será removida permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive hover:bg-destructive/90"
+              onClick={() => excluirFatura && handleExcluirFatura(excluirFatura)}
+              disabled={deleteFatura.isPending}
+            >
+              {deleteFatura.isPending ? "Excluindo..." : "Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
