@@ -990,23 +990,40 @@ export default function CobrancaAtiva() {
                         {/* Última Ação */}
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {(() => {
-                            // Sessão (otimista) tem prioridade; fallback para dado do banco
                             const sessao = ultimaAcaoMap.get(fatura.id);
                             const emISO = sessao ? sessao.data.toISOString() : fatura.ultimaAcaoEm ?? null;
-                            const tipo = sessao ? sessao.tipo : fatura.ultimaAcaoTipo ? "mensagem" : null;
-                            if (!emISO) return <span className="opacity-40">—</span>;
-                            const dt = new Date(emISO);
-                            const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-                            const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-                            const label = tipo === "link" ? "Link" : fatura.ultimaAcaoTipo
-                              ? fatura.ultimaAcaoTipo.replace(/_/g, " ")
-                              : "Mensagem";
-                            return (
-                              <div className="flex flex-col gap-0.5">
-                                <span className="font-medium text-foreground/70 capitalize">{label}</span>
-                                <span className="text-[10px]">{dia} {hora}</span>
-                              </div>
-                            );
+                            const tipoAcao = sessao ? sessao.tipo : fatura.ultimaAcaoTipo ? "mensagem" : null;
+
+                            if (emISO) {
+                              const dt = new Date(emISO);
+                              const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+                              const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                              const label = tipoAcao === "link" ? "Link" : fatura.ultimaAcaoTipo
+                                ? fatura.ultimaAcaoTipo.replace(/_/g, " ")
+                                : "Mensagem";
+                              return (
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="font-medium text-foreground/70 capitalize">{label}</span>
+                                  <span className="text-[10px]">{dia} {hora}</span>
+                                </div>
+                              );
+                            }
+
+                            // Sem envio registrado — mas pode ter link gerado
+                            const linkDisp = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                            if (linkDisp) {
+                              return (
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="text-emerald-700 font-medium flex items-center gap-1">
+                                    <Link2 className="h-3 w-3" />
+                                    {fatura.infinitepayLink ? "InfinitePay" : fatura.coraBoletoUrl ? "Boleto Cora" : "Link"}
+                                  </span>
+                                  <span className="text-[10px] opacity-60">disponível · sem envio</span>
+                                </div>
+                              );
+                            }
+
+                            return <span className="opacity-40">—</span>;
                           })()}
                         </TableCell>
 

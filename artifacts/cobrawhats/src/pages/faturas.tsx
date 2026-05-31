@@ -1499,11 +1499,18 @@ export default function Faturas() {
                                 size="sm"
                                 onClick={() => setComposerFatura(fatura)}
                                 data-testid={`button-mensagem-${fatura.id}`}
-                                title="Compor e enviar mensagem WhatsApp"
-                                className="h-7 px-2 gap-1 text-xs text-green-700 hover:text-green-800 hover:bg-green-50"
+                                title={fatura.ultimaAcaoEm ? "Reenviar mensagem (já enviada antes)" : "Compor e enviar mensagem WhatsApp"}
+                                className={cn(
+                                  "h-7 px-2 gap-1 text-xs",
+                                  fatura.ultimaAcaoEm
+                                    ? "text-blue-700 hover:text-blue-800 hover:bg-blue-50"
+                                    : "text-green-700 hover:text-green-800 hover:bg-green-50"
+                                )}
                               >
-                                <MessageCircle className="h-3.5 w-3.5" />
-                                Mensagem
+                                {fatura.ultimaAcaoEm
+                                  ? <RotateCcw className="h-3.5 w-3.5" />
+                                  : <MessageCircle className="h-3.5 w-3.5" />}
+                                {fatura.ultimaAcaoEm ? "Reenviar" : "Mensagem"}
                               </Button>
                             )}
                           </div>

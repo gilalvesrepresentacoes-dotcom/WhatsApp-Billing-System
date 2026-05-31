@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import {
   useListFaturas,
   useListEnvios,
@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send, Receipt, Ban, ExternalLink, RefreshCw } from "lucide-react";
+import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send, Receipt, Ban, ExternalLink, RefreshCw, Link2, CheckCheck, Clock } from "lucide-react";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 
@@ -203,6 +203,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [reenviadoId, setReenviadoId] = useState<number | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<number | null>(null);
 
   const faturasDoCliente = (todasFaturas ?? []).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const totalPendente = faturasDoCliente.filter((f) => f.status !== "pago").reduce((s, f) => s + f.valor, 0);
@@ -210,6 +211,11 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
   const historicoDoCliente = (envios ?? [])
     .filter((e) => e.clienteNome.toLowerCase() === fatura.clienteNome.toLowerCase())
     .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+
+  // Mapa de fatura.id → último envio para cruzar informações no painel de vencimentos
+  const ultimoEnvioPorFatura = useCallback((faturaId: number) =>
+    historicoDoCliente.find((e) => e.faturaId === faturaId)
+  , [historicoDoCliente]);
 
   async function handleCopiar(mensagem: string) {
     try {
@@ -293,6 +299,9 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                 {faturasDoCliente.map((f) => {
                   const isAtual = f.id === fatura.id;
                   const isPago = f.status === "pago";
+                  const linkDisponivel = f.infinitepayLink ?? f.coraBoletoUrl ?? f.linkPagamento;
+                  const ultimoEnvio = ultimoEnvioPorFatura(f.id);
+                  const temHistorico = !!ultimoEnvio;
                   return (
                     <div
                       key={f.id}
@@ -302,52 +311,96 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                       onDoubleClick={() => setEditFatura(f)}
                       onKeyDown={(e) => { if (e.key === "Enter") setEditFatura(f); }}
                       className={cn(
-                        "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border px-3 py-2.5 text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                        "rounded-lg border px-3 py-2.5 text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                         isAtual
                           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
                           : "border-border bg-muted/20 hover:bg-muted/40"
                       )}
                     >
-                      {/* Data */}
-                      <div className="flex items-center gap-1.5 shrink-0 min-w-[100px]">
-                        <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
+                      <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3">
+                        {/* Data */}
+                        <div className="flex items-center gap-1.5 shrink-0 min-w-[100px]">
+                          <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <span className="font-medium tabular-nums whitespace-nowrap">{formatDate(f.vencimento)}</span>
+                        </div>
+
+                        {/* Pedido + Descrição */}
+                        <div className="min-w-0">
+                          {f.numeroPedido && (
+                            <p className="text-xs text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
+                          )}
+                          {f.nossoNumero && (
+                            <p className="text-xs text-muted-foreground truncate">Nosso Nº: {f.nossoNumero}</p>
+                          )}
+                          <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
+                        </div>
+
+                        {/* Valor + Status */}
+                        <div className="shrink-0 text-right space-y-1">
+                          <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
+                          <StatusBadge status={f.status} />
+                        </div>
+
+                        {/* Ação */}
+                        <div className="shrink-0 border-l border-border/60 pl-3 flex flex-col gap-1.5 items-end">
+                          {!isPago && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className={cn(
+                                "h-8 px-3 gap-1.5 text-xs shadow-sm",
+                                temHistorico
+                                  ? "text-blue-700 border-blue-200 hover:bg-blue-50 hover:text-blue-800 hover:border-blue-300"
+                                  : "text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300"
+                              )}
+                              onClick={(e) => { e.stopPropagation(); setComposerFatura(f); }}
+                              title={temHistorico ? "Reenviar mensagem (já foi enviada antes)" : "Compor mensagem"}
+                            >
+                              {temHistorico ? <RefreshCw className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" />}
+                              {temHistorico ? "Reenviar" : "Mensagem"}
+                            </Button>
+                          )}
+                          {linkDisponivel && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={cn(
+                                "h-6 px-2 gap-1 text-[10px]",
+                                copiedLinkId === f.id ? "text-green-600" : "text-muted-foreground hover:text-foreground"
+                              )}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigator.clipboard.writeText(linkDisponivel);
+                                setCopiedLinkId(f.id);
+                                setTimeout(() => setCopiedLinkId(null), 2000);
+                              }}
+                              title="Copiar link de pagamento"
+                            >
+                              {copiedLinkId === f.id ? <CheckCheck className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
+                              {copiedLinkId === f.id ? "Copiado!" : "Link"}
+                            </Button>
+                          )}
+                        </div>
                       </div>
 
-                      {/* Pedido + Descrição + Nosso Número */}
-                      <div className="min-w-0">
-                        {f.numeroPedido && (
-                          <p className="text-xs text-muted-foreground truncate">Pedido: {f.numeroPedido}</p>
-                        )}
-                        {f.nossoNumero && (
-                          <p className="text-xs text-muted-foreground truncate">Nosso Nº: {f.nossoNumero}</p>
-                        )}
-                        <p className="truncate text-muted-foreground">{f.descricao || "—"}</p>
-                      </div>
-
-                      {/* Valor + Status */}
-                      <div className="shrink-0 text-right space-y-1">
-                        <p className="font-semibold tabular-nums">{formatCurrency(f.valor)}</p>
-                        <StatusBadge status={f.status} />
-                      </div>
-
-                      {/* Botão Mensagem */}
-                      <div className="shrink-0 border-l border-border/60 pl-3">
-                        {!isPago ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-9 px-3 gap-1.5 text-sm text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
-                            onClick={() => setComposerFatura(f)}
-                            title="Compor mensagem para esta fatura"
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                            Mensagem
-                          </Button>
-                        ) : (
-                          <div className="w-[100px]" />
-                        )}
-                      </div>
+                      {/* Linha de contexto: último envio ou link gerado */}
+                      {(temHistorico || linkDisponivel) && (
+                        <div className="mt-1.5 pt-1.5 border-t border-border/40 flex items-center gap-3 flex-wrap">
+                          {temHistorico && (
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              Último envio: <strong className="capitalize">{ultimoEnvio!.tipoMensagem.replace(/_/g, " ")}</strong>{" "}
+                              em {new Date(ultimoEnvio!.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          )}
+                          {linkDisponivel && (
+                            <span className="flex items-center gap-1 text-[10px] text-emerald-700">
+                              <Link2 className="h-3 w-3" />
+                              {f.infinitepayLink ? "Link InfinitePay" : f.coraBoletoUrl ? "Boleto Cora" : "Link"} disponível
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
