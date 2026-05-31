@@ -14,9 +14,11 @@ import {
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
   useInfinitepayAgrupadoLink,
+  useCreateEnvio,
   getListFaturasQueryKey,
   getGetDashboardStatsQueryKey,
   type Fatura,
+  type EnvioCreate,
 } from "@workspace/api-client-react";
 import {
   type TipoMensagem,
@@ -99,6 +101,8 @@ import {
   Layers,
   Copy,
   CheckCheck,
+  MessageSquare,
+  CalendarClock,
 } from "lucide-react";
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
@@ -201,10 +205,27 @@ export default function CobrancaAtiva() {
   const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
   const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
   const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
+  const [ultimaAcaoMap, setUltimaAcaoMap] = useState<Map<number, { tipo: "link" | "mensagem"; data: Date }>>(new Map());
+  const [mensagemSemLinkDialog, setMensagemSemLinkDialog] = useState<{
+    mensagem: string;
+    telefone: string | null;
+    clienteNome: string;
+    total: number;
+  } | null>(null);
+  const [mensagemSemLinkCopiada, setMensagemSemLinkCopiada] = useState(false);
+  const [registroEnvioCtx, setRegistroEnvioCtx] = useState<{
+    faturaIds: number[];
+    tiposMensagem: Map<number, TipoMensagem>;
+    telefonesMap: Map<number, string>;
+    clienteNomesMap: Map<number, string>;
+    mensagem: string;
+  } | null>(null);
+  const [confirmarRegistroOpen, setConfirmarRegistroOpen] = useState(false);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
   const deleteFatura = useDeleteFatura();
+  const criarEnvio = useCreateEnvio();
   const sincronizarFatura = useSincronizarFaturaPedidook();
   const emitirLinkInfinitepay = useInfinitepayEmitirLink();
   const emitirLinkAgrupado = useInfinitepayAgrupadoLink();
@@ -311,6 +332,20 @@ export default function CobrancaAtiva() {
         : gerarMensagemCobrancaAgrupada(clienteNome, faturasAgrupadas, res.link, nomeEmpresa);
 
       navigator.clipboard.writeText(res.link).catch(() => {});
+
+      setUltimaAcaoMap(prev => {
+        const next = new Map(prev);
+        ids.forEach(id => next.set(id, { tipo: "link", data: new Date() }));
+        return next;
+      });
+      setRegistroEnvioCtx({
+        faturaIds: ids,
+        tiposMensagem: new Map(faturasItens.map(s => [s.fatura.id, s.tipo])),
+        telefonesMap: new Map(faturasItens.map(s => [s.fatura.id, s.fatura.clienteTelefone ?? ""])),
+        clienteNomesMap: new Map(faturasItens.map(s => [s.fatura.id, s.fatura.clienteNome ?? ""])),
+        mensagem,
+      });
+
       setLinkAgrupadoDialog({
         mensagem,
         link: res.link,
@@ -324,6 +359,75 @@ export default function CobrancaAtiva() {
       toast({ title: "Erro ao gerar link agrupado", description: msg, variant: "destructive" });
     }
   }, [selectedIds, filtradas, emitirLinkAgrupado, queryClient, config, nomeEmpresa, toast]);
+
+  const handleMensagemAgrupada = useCallback(() => {
+    const ids = Array.from(selectedIds);
+    const faturasItens = filtradas.filter((s) => selectedIds.has(s.fatura.id));
+
+    const clienteNome = faturasItens[0]?.fatura.clienteNome ?? "Cliente";
+    const telefone = faturasItens[0]?.fatura.clienteTelefone ?? null;
+    const total = faturasItens.reduce((s, { fatura }) => s + Number(fatura.valor), 0);
+    const linkExistente = faturasItens[0]?.fatura.infinitepayLink ??
+      faturasItens[0]?.fatura.linkPagamento ?? "";
+
+    const faturasAgrupadas: FaturaAgrupada[] = faturasItens.map((s) => ({
+      descricao: s.fatura.descricao ?? `Fatura #${s.fatura.id}`,
+      valor: Number(s.fatura.valor),
+      vencimento: s.fatura.vencimento,
+      numeroPedido: s.fatura.numeroPedido ?? null,
+      parcelaAtual: s.fatura.parcelaAtual ?? null,
+      parcelaTotal: s.fatura.parcelaTotal ?? null,
+      diasAtraso: s.fatura.diasAtraso,
+    }));
+
+    const templatePersonalizado = config?.templateCobrancaAgrupada;
+    const mensagem = templatePersonalizado
+      ? resolverTemplateAgrupado(templatePersonalizado, clienteNome, faturasAgrupadas, linkExistente, nomeEmpresa)
+      : gerarMensagemCobrancaAgrupada(clienteNome, faturasAgrupadas, linkExistente, nomeEmpresa);
+
+    navigator.clipboard.writeText(mensagem).catch(() => {});
+
+    setUltimaAcaoMap(prev => {
+      const next = new Map(prev);
+      ids.forEach(id => next.set(id, { tipo: "mensagem", data: new Date() }));
+      return next;
+    });
+    setRegistroEnvioCtx({
+      faturaIds: ids,
+      tiposMensagem: new Map(faturasItens.map(s => [s.fatura.id, s.tipo])),
+      telefonesMap: new Map(faturasItens.map(s => [s.fatura.id, s.fatura.clienteTelefone ?? ""])),
+      clienteNomesMap: new Map(faturasItens.map(s => [s.fatura.id, s.fatura.clienteNome ?? ""])),
+      mensagem,
+    });
+
+    setMensagemSemLinkDialog({ mensagem, telefone, clienteNome, total });
+  }, [selectedIds, filtradas, config, nomeEmpresa]);
+
+  async function handleRegistrarEnvios() {
+    if (!registroEnvioCtx) return;
+    const { faturaIds, tiposMensagem, telefonesMap, clienteNomesMap, mensagem } = registroEnvioCtx;
+    try {
+      await Promise.all(
+        faturaIds.map(id =>
+          criarEnvio.mutateAsync({
+            data: {
+              faturaId: id,
+              clienteNome: clienteNomesMap.get(id) ?? "",
+              telefone: telefonesMap.get(id) ?? "",
+              tipoMensagem: tiposMensagem.get(id) ?? "formal",
+              mensagem,
+              status: "simulado",
+            } as EnvioCreate,
+          })
+        )
+      );
+      toast({ title: `${faturaIds.length} envio(s) registrado(s) no histórico.` });
+    } catch {
+      toast({ title: "Erro ao registrar envios", variant: "destructive" });
+    }
+    setConfirmarRegistroOpen(false);
+    setRegistroEnvioCtx(null);
+  }
 
   async function handleEmitirLinkInfinitepayLote() {
     const ids = Array.from(selectedIds);
@@ -576,15 +680,25 @@ export default function CobrancaAtiva() {
               {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
             </span>
             {podeGerarAgrupado && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleLinkAgrupado}
-                disabled={emitirLinkAgrupado.isPending}
-                className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
-              >
-                <Layers className="h-3.5 w-3.5" /> Link Agrupado
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleLinkAgrupado}
+                  disabled={emitirLinkAgrupado.isPending}
+                  className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
+                >
+                  <Layers className="h-3.5 w-3.5" /> Link Agrupado
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleMensagemAgrupada}
+                  className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" /> Mensagem Agrupada
+                </Button>
+              </>
             )}
             {infinitepayStatus?.configurado && (
               <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
@@ -626,6 +740,9 @@ export default function CobrancaAtiva() {
                   <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Vencimento</TableHead>
                   <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Situação</TableHead>
                   <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border">Tipo Sugerido</TableHead>
+                  <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border text-xs whitespace-nowrap">
+                    <span className="flex items-center gap-1"><CalendarClock className="h-3 w-3" />Última Ação</span>
+                  </TableHead>
                   <TableHead className="sticky top-0 z-20 bg-muted/90 border-b border-border text-right">Ação</TableHead>
                 </TableRow>
               </TableHeader>
@@ -640,6 +757,7 @@ export default function CobrancaAtiva() {
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-6 w-28 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-3 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-28 ml-auto" /></TableCell>
                     </TableRow>
                   ))
@@ -795,7 +913,19 @@ export default function CobrancaAtiva() {
                           </DropdownMenu>
                         </TableCell>
 
-                        <TableCell className="font-medium">{fatura.clienteNome}</TableCell>
+                        <TableCell className="font-medium">
+                          <div>{fatura.clienteNome}</div>
+                          {(fatura.numeroPedido || (fatura.parcelaAtual && fatura.parcelaTotal)) && (
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              {[
+                                fatura.numeroPedido && `Pedido ${fatura.numeroPedido}`,
+                                fatura.parcelaAtual && fatura.parcelaTotal
+                                  ? `Parcela ${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+                                  : null,
+                              ].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell className="font-mono tabular-nums">
                           {formatCurrency(fatura.valor)}
                         </TableCell>
@@ -823,6 +953,24 @@ export default function CobrancaAtiva() {
                             {TIPO_LABELS[tipo]}
                           </Badge>
                         </TableCell>
+                        {/* Última Ação */}
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {(() => {
+                            const acao = ultimaAcaoMap.get(fatura.id);
+                            if (!acao) return <span className="opacity-40">—</span>;
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <span className="font-medium text-foreground/70">
+                                  {acao.tipo === "link" ? "Link gerado" : "Mensagem"}
+                                </span>
+                                <span className="text-[10px]">
+                                  {acao.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                                </span>
+                              </div>
+                            );
+                          })()}
+                        </TableCell>
+
                         <TableCell className="text-right">
                           <div className="flex justify-end items-center gap-1">
                             {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
@@ -867,7 +1015,7 @@ export default function CobrancaAtiva() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-40 text-center">
+                    <TableCell colSpan={8} className="h-40 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground">
                         {sugestoes.length === 0 && !isLoading ? (
                           <>
@@ -951,6 +1099,18 @@ export default function CobrancaAtiva() {
               />
             </div>
 
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+              <p className="text-sm text-muted-foreground">Registrar envio no histórico?</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 shrink-0"
+                onClick={() => setConfirmarRegistroOpen(true)}
+              >
+                <CalendarClock className="h-3.5 w-3.5" /> Registrar Envio
+              </Button>
+            </div>
+
             <DialogFooter className="gap-2 flex-col sm:flex-row">
               <Button
                 variant={mensagemAgrupadaCopiada ? "default" : "outline"}
@@ -983,6 +1143,92 @@ export default function CobrancaAtiva() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Dialog Mensagem Agrupada (sem link) */}
+      {mensagemSemLinkDialog && (
+        <Dialog open onOpenChange={(open) => { if (!open) { setMensagemSemLinkDialog(null); setMensagemSemLinkCopiada(false); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-violet-600" />
+                Mensagem Agrupada
+              </DialogTitle>
+              <DialogDescription>
+                Mensagem gerada para <strong>{mensagemSemLinkDialog.clienteNome}</strong> — total {formatCurrency(mensagemSemLinkDialog.total)}. Copiada automaticamente para o clipboard.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mensagem WhatsApp</p>
+              <Textarea
+                readOnly
+                value={mensagemSemLinkDialog.mensagem}
+                rows={12}
+                className="font-mono text-xs resize-none bg-muted/40"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+              <p className="text-sm text-muted-foreground">Registrar envio no histórico?</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 shrink-0"
+                onClick={() => setConfirmarRegistroOpen(true)}
+              >
+                <CalendarClock className="h-3.5 w-3.5" /> Registrar Envio
+              </Button>
+            </div>
+
+            <DialogFooter className="gap-2 flex-col sm:flex-row">
+              <Button
+                variant={mensagemSemLinkCopiada ? "default" : "outline"}
+                className="gap-2"
+                onClick={() => {
+                  navigator.clipboard.writeText(mensagemSemLinkDialog.mensagem);
+                  setMensagemSemLinkCopiada(true);
+                  setTimeout(() => setMensagemSemLinkCopiada(false), 2000);
+                }}
+              >
+                {mensagemSemLinkCopiada ? <CheckCheck className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {mensagemSemLinkCopiada ? "Copiado!" : "Copiar mensagem"}
+              </Button>
+              {mensagemSemLinkDialog.telefone && (
+                <Button className="gap-2 bg-green-600 hover:bg-green-700" asChild>
+                  <a
+                    href={`https://wa.me/${mensagemSemLinkDialog.telefone.replace(/\D/g, "")}?text=${encodeURIComponent(mensagemSemLinkDialog.mensagem)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Abrir WhatsApp
+                  </a>
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* AlertDialog confirmação de registro de envio */}
+      <AlertDialog open={confirmarRegistroOpen} onOpenChange={setConfirmarRegistroOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Registrar no histórico de envios?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja registrar {registroEnvioCtx?.faturaIds.length ?? 0} envio{(registroEnvioCtx?.faturaIds.length ?? 0) !== 1 ? "s" : ""} como <em>simulado</em> no histórico? Isso permite acompanhar as cobranças realizadas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setConfirmarRegistroOpen(false); setRegistroEnvioCtx(null); }}>
+              Não
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleRegistrarEnvios}>
+              Sim, registrar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {composerFatura && (
         <FaturaComposerDialog
