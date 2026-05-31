@@ -695,50 +695,64 @@ export default function CobrancaAtiva() {
 
         {/* Bulk action bar */}
         {selectedIds.size > 0 && !loteProgress && (
-          <div className="px-6 py-2.5 bg-primary/5 border-t flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium text-primary mr-1">
-              {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
-            </span>
-            {podeGerarAgrupado && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleLinkAgrupado}
-                  disabled={emitirLinkAgrupado.isPending}
-                  className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
-                >
-                  <Layers className="h-3.5 w-3.5" /> Link Agrupado
+          <div className="px-6 py-2.5 bg-primary/5 border-t flex items-center gap-2 flex-wrap justify-between">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium text-primary mr-1">
+                {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
+              </span>
+              {podeGerarAgrupado && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleLinkAgrupado}
+                    disabled={emitirLinkAgrupado.isPending}
+                    className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
+                  >
+                    <Layers className="h-3.5 w-3.5" /> Link Agrupado
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleMensagemAgrupada}
+                    className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" /> Mensagem Agrupada
+                  </Button>
+                </>
+              )}
+              {infinitepayStatus?.configurado && (
+                <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
+                  <Receipt className="h-3.5 w-3.5" /> InfinitePay
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleMensagemAgrupada}
-                  className="h-8 gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-400"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" /> Mensagem Agrupada
+              )}
+              {coraStatus?.configurado && (
+                <Button size="sm" variant="outline" onClick={handleEmitirBoletoLote} className="h-8 gap-1.5">
+                  <RotateCcw className="h-3.5 w-3.5" /> Boleto Cora
                 </Button>
-              </>
-            )}
-            {infinitepayStatus?.configurado && (
-              <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
-                <Receipt className="h-3.5 w-3.5" /> InfinitePay
+              )}
+              <Button size="sm" variant="outline" onClick={handleSincronizarLote} className="h-8 gap-1.5">
+                <RefreshCw className="h-3.5 w-3.5" /> PedidoOk
               </Button>
-            )}
-            {coraStatus?.configurado && (
-              <Button size="sm" variant="outline" onClick={handleEmitirBoletoLote} className="h-8 gap-1.5">
-                <RotateCcw className="h-3.5 w-3.5" /> Boleto Cora
+              <Button size="sm" variant="outline" onClick={() => setExcluirLote(true)} className="h-8 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/5">
+                <Trash2 className="h-3.5 w-3.5" /> Excluir
               </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={handleSincronizarLote} className="h-8 gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5" /> PedidoOk
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setExcluirLote(true)} className="h-8 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/5">
-              <Trash2 className="h-3.5 w-3.5" /> Excluir
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} className="h-8 text-muted-foreground ml-1">
-              <X className="h-3.5 w-3.5 mr-1" /> Desmarcar
-            </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} className="h-8 text-muted-foreground ml-1">
+                <X className="h-3.5 w-3.5 mr-1" /> Desmarcar
+              </Button>
+            </div>
+
+            {/* Total selecionado */}
+            <div className="flex items-center gap-2 shrink-0 ml-2">
+              <div className="flex flex-col items-end bg-primary/10 border border-primary/20 rounded-lg px-4 py-1.5">
+                <span className="text-[10px] font-medium text-primary/70 uppercase tracking-wide leading-none mb-0.5">Total selecionado</span>
+                <span className="text-base font-bold text-primary tabular-nums">
+                  {formatCurrency(
+                    selectedFaturasItems.reduce((acc: number, { fatura }) => acc + fatura.valor, 0)
+                  )}
+                </span>
+              </div>
+            </div>
           </div>
         )}
 
