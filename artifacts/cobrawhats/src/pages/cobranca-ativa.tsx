@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListFaturas,
@@ -75,6 +76,7 @@ import {
   Download,
   User,
   Trash2,
+  X,
 } from "lucide-react";
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
@@ -163,7 +165,10 @@ export default function CobrancaAtiva() {
   const [selectedFatura, setSelectedFatura] = useState<Fatura | null>(null);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
+  const [excluirLote, setExcluirLote] = useState(false);
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [loteProgress, setLoteProgress] = useState<{ label: string; total: number; done: number } | null>(null);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
@@ -212,6 +217,80 @@ export default function CobrancaAtiva() {
     }
     return m;
   }, [sugestoes]);
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const allSelected = filtradas.length > 0 && filtradas.every((s) => selectedIds.has(s.fatura.id));
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtradas.map((s) => s.fatura.id)));
+    }
+  };
+
+  async function handleEmitirLinkInfinitepayLote() {
+    const ids = Array.from(selectedIds);
+    setLoteProgress({ label: "Gerando links InfinitePay", total: ids.length, done: 0 });
+    let ok = 0;
+    for (const id of ids) {
+      try { await emitirLinkInfinitepay.mutateAsync({ id }); ok++; } catch { /* ignora */ }
+      setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
+    }
+    await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+    setLoteProgress(null);
+    toast({ title: "Links InfinitePay gerados", description: `${ok} de ${ids.length} gerados com sucesso.` });
+  }
+
+  async function handleEmitirBoletoLote() {
+    const ids = Array.from(selectedIds);
+    setLoteProgress({ label: "Registrando boletos Cora", total: ids.length, done: 0 });
+    let ok = 0;
+    for (const id of ids) {
+      try { await emitirBoleto.mutateAsync({ id }); ok++; } catch { /* ignora */ }
+      setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
+    }
+    await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+    setLoteProgress(null);
+    toast({ title: "Boletos Cora registrados", description: `${ok} de ${ids.length} registrados com sucesso.` });
+  }
+
+  async function handleSincronizarLote() {
+    const selecionadas = filtradas.filter((s) => selectedIds.has(s.fatura.id) && s.fatura.pedidookPedidoId);
+    if (selecionadas.length === 0) {
+      toast({ title: "Nenhuma fatura vinculada ao PedidoOk na seleção.", variant: "destructive" }); return;
+    }
+    setLoteProgress({ label: "Sincronizando com PedidoOk", total: selecionadas.length, done: 0 });
+    let ok = 0;
+    for (const { fatura } of selecionadas) {
+      try { await sincronizarFatura.mutateAsync({ id: fatura.id }); ok++; } catch { /* ignora */ }
+      setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
+    }
+    await queryClient.refetchQueries({ queryKey: getListFaturasQueryKey(), type: "active" });
+    setLoteProgress(null);
+    toast({ title: "Sincronização concluída", description: `${ok} de ${selecionadas.length} sincronizadas.` });
+  }
+
+  async function handleExcluirLote() {
+    const ids = Array.from(selectedIds);
+    setExcluirLote(false);
+    setLoteProgress({ label: "Excluindo faturas", total: ids.length, done: 0 });
+    let ok = 0;
+    for (const id of ids) {
+      try { await deleteFatura.mutateAsync({ id }); ok++; } catch { /* ignora */ }
+      setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
+    }
+    await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+    setSelectedIds(new Set());
+    setLoteProgress(null);
+    toast({ title: "Faturas excluídas", description: `${ok} de ${ids.length} excluídas com sucesso.` });
+  }
 
   function handleCopiarLink(fatura: Fatura) {
     const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
@@ -381,11 +460,62 @@ export default function CobrancaAtiva() {
           </div>
         </div>
 
+        {/* Progress bar de operação em lote */}
+        {loteProgress && (
+          <div className="px-6 py-2.5 bg-amber-50 border-t flex items-center gap-3">
+            <RefreshCw className="h-4 w-4 animate-spin text-amber-600 shrink-0" />
+            <span className="text-sm font-medium text-amber-800">
+              {loteProgress.label}: {loteProgress.done}/{loteProgress.total}
+            </span>
+            <div className="flex-1 bg-amber-200 rounded-full h-1.5 max-w-48">
+              <div
+                className="bg-amber-600 h-1.5 rounded-full transition-all"
+                style={{ width: `${(loteProgress.done / loteProgress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Bulk action bar */}
+        {selectedIds.size > 0 && !loteProgress && (
+          <div className="px-6 py-2.5 bg-primary/5 border-t flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-medium text-primary mr-1">
+              {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}
+            </span>
+            {infinitepayStatus?.configurado && (
+              <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
+                <Receipt className="h-3.5 w-3.5" /> InfinitePay
+              </Button>
+            )}
+            {coraStatus?.configurado && (
+              <Button size="sm" variant="outline" onClick={handleEmitirBoletoLote} className="h-8 gap-1.5">
+                <RotateCcw className="h-3.5 w-3.5" /> Boleto Cora
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={handleSincronizarLote} className="h-8 gap-1.5">
+              <RefreshCw className="h-3.5 w-3.5" /> PedidoOk
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setExcluirLote(true)} className="h-8 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/5">
+              <Trash2 className="h-3.5 w-3.5" /> Excluir
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())} className="h-8 text-muted-foreground ml-1">
+              <X className="h-3.5 w-3.5 mr-1" /> Desmarcar
+            </Button>
+          </div>
+        )}
+
         <CardContent className="p-0">
           <div className="rounded-b-lg overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8 px-2">
+                    <Checkbox
+                      checked={allSelected}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Selecionar todas"
+                    />
+                  </TableHead>
                   <TableHead className="w-7 px-1" />
                   <TableHead>Cliente</TableHead>
                   <TableHead>Valor</TableHead>
@@ -399,6 +529,7 @@ export default function CobrancaAtiva() {
                 {isLoading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell className="w-8 px-2"><div className="w-4" /></TableCell>
                       <TableCell className="w-7" />
                       <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
@@ -412,12 +543,14 @@ export default function CobrancaAtiva() {
                   filtradas.map(({ fatura, tipo, diasInfo: info }, i) => {
                     const Icon = TIPO_ICON[tipo] ?? AlertCircle;
                     const isSelected = selectedFatura?.id === fatura.id;
+                    const isBulkSelected = selectedIds.has(fatura.id);
                     return (
                       <TableRow
                         key={fatura.id}
                         className={cn(
                           "animate-in fade-in slide-in-from-bottom-1 cursor-pointer",
-                          isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/20"
+                          isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/20",
+                          isBulkSelected && "bg-primary/5"
                         )}
                         style={{ animationDelay: `${i * 20}ms`, animationFillMode: "both" }}
                         onDoubleClick={(e) => {
@@ -425,6 +558,14 @@ export default function CobrancaAtiva() {
                           setSelectedFatura(fatura);
                         }}
                       >
+                        {/* Checkbox — bulk select */}
+                        <TableCell className="px-2 py-1 w-8">
+                          <Checkbox
+                            checked={isBulkSelected}
+                            onCheckedChange={() => toggleSelect(fatura.id)}
+                            aria-label={`Selecionar fatura ${fatura.id}`}
+                          />
+                        </TableCell>
                         {/* Três pontinhos */}
                         <TableCell className="px-1 py-1 w-7">
                           <DropdownMenu>
@@ -650,6 +791,27 @@ export default function CobrancaAtiva() {
           fatura={editFatura}
         />
       )}
+
+      {/* Confirmação de exclusão em lote */}
+      <AlertDialog open={excluirLote} onOpenChange={(open) => { if (!open) setExcluirLote(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. As {selectedIds.size} faturas selecionadas serão excluídas permanentemente. Boletos Cora vinculados também serão cancelados.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleExcluirLote}
+            >
+              Sim, excluir todas
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!excluirFatura} onOpenChange={(open) => { if (!open) setExcluirFatura(null); }}>
         <AlertDialogContent>
