@@ -151,6 +151,12 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
 
   useEffect(() => {
     if (!fatura) return;
+    const val = fatura.valor ?? 0;
+    const multaPct = fatura.multaPercent ?? 0;
+    const jurosPct = fatura.jurosMensalPercent ?? 0;
+    // Se o banco não tem R$ calculado mas tem percentual, calcula automaticamente
+    const multaRVal = (fatura.multaR ?? 0) > 0 ? fatura.multaR! : (multaPct > 0 ? val * multaPct / 100 : 0);
+    const jurosRVal = (fatura.jurosR ?? 0) > 0 ? fatura.jurosR! : (jurosPct > 0 ? val * jurosPct / 100 : 0);
     const baseForm = {
       descricao: fatura.descricao ?? "",
       numeroPedido: fatura.numeroPedido ?? "",
@@ -161,9 +167,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       descontoR: numStr(fatura.descontoR),
       abatimentoR: numStr(fatura.abatimentoR),
       multaPercent: numStr(fatura.multaPercent),
-      multaR: numStr(fatura.multaR),
+      multaR: fmt2(multaRVal),
       jurosMensalPercent: numStr(fatura.jurosMensalPercent),
-      jurosR: numStr(fatura.jurosR),
+      jurosR: fmt2(jurosRVal),
       acrescimoR: numStr(fatura.acrescimoR),
       pagoR: numStr(fatura.pagoR),
       dataPagamento: fatura.dataPagamento ? fatura.dataPagamento.slice(0, 10) : "",
@@ -187,10 +193,13 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       descontoPagoAte: fatura.descontoPagoAte ?? "",
       status: fatura.status,
     };
-    setForm(baseForm);
+    // Recalcula pagoR com os valores reais (incluindo multa/juros derivados dos %)
+    const pagoRCalculado = calcTotal(baseForm);
+    const pagoRFinal = (fatura.pagoR ?? 0) > 0 ? numStr(fatura.pagoR) : pagoRCalculado;
+    setForm({ ...baseForm, pagoR: pagoRFinal });
     setPagoRManual(false);
     setAlterarCarteira(false);
-  }, [fatura]);
+  }, [fatura, calcTotal]);
 
   const set = (key: keyof typeof form) => (val: string) =>
     setForm((p) => ({ ...p, [key]: val }));
@@ -244,7 +253,15 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const makeAutoCalcSetter = (key: "valor" | "descontoR" | "abatimentoR" | "acrescimoR") =>
     (v: string) => {
       setForm(prev => {
-        const next = { ...prev, [key]: v };
+        let next = { ...prev, [key]: v };
+        // Quando o valor principal muda, recalcula multa e juros em R$ a partir dos %
+        if (key === "valor") {
+          const novoVal = pNum(v);
+          const multaPct = pNum(prev.multaPercent);
+          const jurosPct = pNum(prev.jurosMensalPercent);
+          if (multaPct > 0) next = { ...next, multaR: fmt2(novoVal * multaPct / 100) };
+          if (jurosPct > 0) next = { ...next, jurosR: fmt2(novoVal * jurosPct / 100) };
+        }
         if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
         return next;
       });
