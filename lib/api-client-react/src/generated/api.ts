@@ -79,6 +79,7 @@ import type {
   SincronizarFaturaPedidook200,
   StatusCount,
   UsuarioItem,
+  VerificarSenhaInput,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -414,6 +415,92 @@ export const useLogout = <
   TContext
 > => {
   return useMutation(getLogoutMutationOptions(options));
+};
+
+/**
+ * @summary Verifica a senha do usuário autenticado antes de ações destrutivas
+ */
+export const getVerificarSenhaUrl = () => {
+  return `/api/auth/verificar-senha`;
+};
+
+export const verificarSenha = async (
+  verificarSenhaInput: VerificarSenhaInput,
+  options?: RequestInit,
+): Promise<AuthOkResult> => {
+  return customFetch<AuthOkResult>(getVerificarSenhaUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(verificarSenhaInput),
+  });
+};
+
+export const getVerificarSenhaMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verificarSenha>>,
+    TError,
+    { data: BodyType<VerificarSenhaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verificarSenha>>,
+  TError,
+  { data: BodyType<VerificarSenhaInput> },
+  TContext
+> => {
+  const mutationKey = ["verificarSenha"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verificarSenha>>,
+    { data: BodyType<VerificarSenhaInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verificarSenha(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerificarSenhaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verificarSenha>>
+>;
+export type VerificarSenhaMutationBody = BodyType<VerificarSenhaInput>;
+export type VerificarSenhaMutationError = ErrorType<void>;
+
+/**
+ * @summary Verifica a senha do usuário autenticado antes de ações destrutivas
+ */
+export const useVerificarSenha = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verificarSenha>>,
+    TError,
+    { data: BodyType<VerificarSenhaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verificarSenha>>,
+  TError,
+  { data: BodyType<VerificarSenhaInput> },
+  TContext
+> => {
+  return useMutation(getVerificarSenhaMutationOptions(options));
 };
 
 /**

@@ -17,6 +17,7 @@ async function gerarToken(data: {
   userId: number;
   email: string;
   role: string;
+  podeExcluir: boolean;
   nome: string;
 }): Promise<string> {
   const token = randomBytes(32).toString("hex");
@@ -34,7 +35,7 @@ export function gerarInviteToken(): { inviteToken: string; inviteTokenExpiry: Da
 
 export async function validarToken(
   token: string,
-): Promise<{ userId: number; email: string; role: string; nome: string } | null> {
+): Promise<{ userId: number; email: string; role: string; podeExcluir: boolean; nome: string } | null> {
   const [sessao] = await db
     .select()
     .from(sessoesTable)
@@ -52,6 +53,7 @@ export async function validarToken(
     userId: sessao.userId,
     email: sessao.email,
     role: sessao.role,
+    podeExcluir: sessao.podeExcluir,
     nome: sessao.nome,
   };
 }
@@ -99,6 +101,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     userId: usuario.id,
     email: usuario.email,
     role: usuario.role,
+    podeExcluir: usuario.role === "admin" || usuario.podeExcluir,
     nome: usuario.nome,
   });
 
@@ -148,6 +151,7 @@ router.post("/auth/primeiro-acesso", async (req, res): Promise<void> => {
     userId: usuario.id,
     email: usuario.email,
     role: usuario.role,
+    podeExcluir: usuario.role === "admin" || usuario.podeExcluir,
     nome: usuario.nome,
   });
 
@@ -173,8 +177,9 @@ router.post("/auth/verificar-senha", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Sessão expirada" });
     return;
   }
-  if (session.role !== "admin") {
-    res.status(403).json({ error: "Apenas administradores podem usar esta função" });
+  const temPermissao = session.role === "admin" || session.podeExcluir;
+  if (!temPermissao) {
+    res.status(403).json({ error: "Sem permissão para excluir. Solicite ao administrador." });
     return;
   }
   const { senha } = req.body as { senha?: string };

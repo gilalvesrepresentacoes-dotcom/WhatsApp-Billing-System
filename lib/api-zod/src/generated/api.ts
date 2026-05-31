@@ -51,6 +51,17 @@ export const LogoutResponse = zod.object({
 });
 
 /**
+ * @summary Verifica a senha do usuário autenticado antes de ações destrutivas
+ */
+export const VerificarSenhaBody = zod.object({
+  senha: zod.string(),
+});
+
+export const VerificarSenhaResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Lista todos os usuários (admin)
  */
 export const ListUsuariosResponseItem = zod.object({
@@ -58,6 +69,7 @@ export const ListUsuariosResponseItem = zod.object({
   email: zod.string(),
   nome: zod.string(),
   role: zod.string(),
+  podeExcluir: zod.boolean(),
   ativo: zod.boolean(),
   primeiroAcesso: zod.boolean(),
   inviteToken: zod.string().optional(),
@@ -85,6 +97,7 @@ export const AtualizarUsuarioBody = zod.object({
   nome: zod.string().optional(),
   role: zod.string().optional(),
   ativo: zod.boolean().optional(),
+  podeExcluir: zod.boolean().optional(),
 });
 
 export const AtualizarUsuarioResponse = zod.object({
@@ -92,6 +105,7 @@ export const AtualizarUsuarioResponse = zod.object({
   email: zod.string(),
   nome: zod.string(),
   role: zod.string(),
+  podeExcluir: zod.boolean(),
   ativo: zod.boolean(),
   primeiroAcesso: zod.boolean(),
   inviteToken: zod.string().optional(),

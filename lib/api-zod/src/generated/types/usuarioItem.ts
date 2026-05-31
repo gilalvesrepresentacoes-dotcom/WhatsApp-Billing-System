@@ -11,6 +11,7 @@ export interface UsuarioItem {
   email: string;
   nome: string;
   role: string;
+  podeExcluir: boolean;
   ativo: boolean;
   primeiroAcesso: boolean;
   inviteToken?: string;

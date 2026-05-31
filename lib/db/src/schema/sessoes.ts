@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { usuariosTable } from "./usuarios";
 
 export const sessoesTable = pgTable("sessoes", {
@@ -8,6 +8,7 @@ export const sessoesTable = pgTable("sessoes", {
     .references(() => usuariosTable.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
   role: text("role").notNull(),
+  podeExcluir: boolean("pode_excluir").notNull().default(false),
   nome: text("nome").notNull(),
   expiry: timestamp("expiry", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

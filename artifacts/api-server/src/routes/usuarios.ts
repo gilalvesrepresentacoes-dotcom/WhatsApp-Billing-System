@@ -31,6 +31,7 @@ router.get("/usuarios", requireAdmin, async (_req, res): Promise<void> => {
       email: usuariosTable.email,
       nome: usuariosTable.nome,
       role: usuariosTable.role,
+      podeExcluir: usuariosTable.podeExcluir,
       ativo: usuariosTable.ativo,
       primeiroAcesso: usuariosTable.senhaHash,
       createdAt: usuariosTable.createdAt,
@@ -94,11 +95,12 @@ router.post("/usuarios", requireAdmin, async (req, res): Promise<void> => {
 
 router.patch("/usuarios/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
-  const { nome, role, ativo } = req.body as { nome?: string; role?: string; ativo?: boolean };
+  const { nome, role, ativo, podeExcluir } = req.body as { nome?: string; role?: string; ativo?: boolean; podeExcluir?: boolean };
 
   const updates: Partial<typeof usuariosTable.$inferInsert> = {};
   if (nome !== undefined) updates.nome = nome.trim();
   if (role !== undefined) updates.role = role === "admin" ? "admin" : "usuario";
+  if (podeExcluir !== undefined) updates.podeExcluir = podeExcluir;
   if (ativo !== undefined) {
     updates.ativo = ativo;
     if (!ativo) invalidarTokensUsuario(id);
@@ -125,6 +127,7 @@ router.patch("/usuarios/:id", requireAdmin, async (req, res): Promise<void> => {
     email: updated.email,
     nome: updated.nome,
     role: updated.role,
+    podeExcluir: updated.podeExcluir,
     ativo: updated.ativo,
     primeiroAcesso: !updated.senhaHash,
     createdAt: updated.createdAt.toISOString(),

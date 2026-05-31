@@ -45,7 +45,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, MoreVertical, Trash2, KeyRound, Power, Shield, User, Copy, Check } from "lucide-react";
+import { UserPlus, MoreVertical, Trash2, KeyRound, Power, Shield, User, Copy, Check, ShieldCheck } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +54,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getListUsuariosQueryKey } from "@workspace/api-client-react";
+import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
 
 interface NovoUsuarioForm {
   email: string;
@@ -279,6 +280,12 @@ export default function Usuarios() {
                           <Power className="w-4 h-4 mr-2" />
                           {u.ativo ? "Desativar" : "Reativar"}
                         </DropdownMenuItem>
+                        {u.role !== "admin" && (
+                          <DropdownMenuItem onClick={() => atualizar.mutate({ id: u.id, data: { podeExcluir: !u.podeExcluir } })}>
+                            <ShieldCheck className="w-4 h-4 mr-2" />
+                            {u.podeExcluir ? "Remover permissão de excluir" : "Permitir excluir"}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => setConfirmarReset(u.id)}>
                           <KeyRound className="w-4 h-4 mr-2" />
                           Resetar senha
@@ -374,27 +381,15 @@ export default function Usuarios() {
         </DialogContent>
       </Dialog>
 
-      {/* Confirm: Excluir */}
-      <AlertDialog open={confirmarDelete !== null} onOpenChange={() => setConfirmarDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir usuário</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tem certeza que deseja excluir <strong>{usuarioParaDelete?.nome}</strong>?
-              Esta ação não pode ser desfeita.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
-              onClick={() => confirmarDelete !== null && deletar.mutate({ id: confirmarDelete })}
-            >
-              Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Confirm: Excluir — com senha */}
+      <ConfirmarSenhaDialog
+        open={confirmarDelete !== null}
+        onOpenChange={(open) => { if (!open) setConfirmarDelete(null); }}
+        title="Excluir usuário"
+        description={`Confirme sua senha para excluir permanentemente o usuário ${usuarioParaDelete?.nome ?? ""}. Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir usuário"
+        onConfirm={() => { if (confirmarDelete !== null) deletar.mutate({ id: confirmarDelete }); }}
+      />
 
       {/* Confirm: Resetar senha */}
       <AlertDialog open={confirmarReset !== null} onOpenChange={() => setConfirmarReset(null)}>

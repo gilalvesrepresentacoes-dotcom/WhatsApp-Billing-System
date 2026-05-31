@@ -8,6 +8,7 @@ export const usuariosTable = pgTable("usuarios", {
   nome: text("nome").notNull(),
   senhaHash: text("senha_hash"),
   role: text("role").notNull().default("usuario"),
+  podeExcluir: boolean("pode_excluir").notNull().default(false),
   ativo: boolean("ativo").notNull().default(true),
   inviteToken: text("invite_token").unique(),
   inviteTokenExpiry: timestamp("invite_token_expiry", { withTimezone: true }),

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListFaturas,
@@ -792,48 +793,25 @@ export default function CobrancaAtiva() {
         />
       )}
 
-      {/* Confirmação de exclusão em lote */}
-      <AlertDialog open={excluirLote} onOpenChange={(open) => { if (!open) setExcluirLote(false); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir {selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação não pode ser desfeita. As {selectedIds.size} faturas selecionadas serão excluídas permanentemente. Boletos Cora vinculados também serão cancelados.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleExcluirLote}
-            >
-              Sim, excluir todas
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Confirmação de exclusão em lote — com senha */}
+      <ConfirmarSenhaDialog
+        open={excluirLote}
+        onOpenChange={(open) => { if (!open) setExcluirLote(false); }}
+        title={`Excluir ${selectedIds.size} fatura${selectedIds.size > 1 ? "s" : ""}?`}
+        description={`Confirme sua senha para excluir permanentemente as ${selectedIds.size} faturas selecionadas. Boletos Cora vinculados também serão cancelados.`}
+        confirmLabel="Sim, excluir todas"
+        onConfirm={handleExcluirLote}
+      />
 
-      <AlertDialog open={!!excluirFatura} onOpenChange={(open) => { if (!open) setExcluirFatura(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir fatura?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação não pode ser desfeita. A fatura de <strong>{excluirFatura?.clienteNome}</strong> no valor de{" "}
-              <strong>{excluirFatura ? formatCurrency(excluirFatura.valor) : ""}</strong> será removida permanentemente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive hover:bg-destructive/90"
-              onClick={() => excluirFatura && handleExcluirFatura(excluirFatura)}
-              disabled={deleteFatura.isPending}
-            >
-              {deleteFatura.isPending ? "Excluindo..." : "Excluir"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Confirmação de exclusão — com senha */}
+      <ConfirmarSenhaDialog
+        open={!!excluirFatura}
+        onOpenChange={(open) => { if (!open) setExcluirFatura(null); }}
+        title="Excluir fatura?"
+        description={excluirFatura ? `Confirme sua senha para excluir a fatura de ${excluirFatura.clienteNome} (${formatCurrency(excluirFatura.valor)}) permanentemente.` : "Confirme sua senha para excluir."}
+        confirmLabel="Excluir"
+        onConfirm={async () => { if (excluirFatura) await handleExcluirFatura(excluirFatura); }}
+      />
     </div>
   );
 }

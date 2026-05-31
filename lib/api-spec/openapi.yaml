@@ -98,6 +98,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthOkResult"
 
+  /auth/verificar-senha:
+    post:
+      operationId: verificarSenha
+      tags: [auth]
+      summary: Verifica a senha do usuário autenticado antes de ações destrutivas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificarSenhaInput"
+      responses:
+        "200":
+          description: Senha válida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOkResult"
+        "401":
+          description: Senha incorreta ou sessão expirada
+        "403":
+          description: Sem permissão para excluir
+
   /usuarios:
     get:
       operationId: listUsuarios
@@ -2303,7 +2326,7 @@ components:
 
     UsuarioItem:
       type: object
-      required: [id, email, nome, role, ativo, primeiroAcesso, createdAt]
+      required: [id, email, nome, role, ativo, podeExcluir, primeiroAcesso, createdAt]
       properties:
         id:
           type: integer
@@ -2313,6 +2336,8 @@ components:
           type: string
         role:
           type: string
+        podeExcluir:
+          type: boolean
         ativo:
           type: boolean
         primeiroAcesso:
@@ -2342,6 +2367,15 @@ components:
           type: string
         ativo:
           type: boolean
+        podeExcluir:
+          type: boolean
+
+    VerificarSenhaInput:
+      type: object
+      required: [senha]
+      properties:
+        senha:
+          type: string
 
     AlterarSenhaUsuarioInput:
       type: object

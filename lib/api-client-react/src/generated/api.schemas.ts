@@ -754,6 +754,7 @@ export interface UsuarioItem {
   email: string;
   nome: string;
   role: string;
+  podeExcluir: boolean;
   ativo: boolean;
   primeiroAcesso: boolean;
   inviteToken?: string;
@@ -770,6 +771,11 @@ export interface AtualizarUsuarioInput {
   nome?: string;
   role?: string;
   ativo?: boolean;
+  podeExcluir?: boolean;
+}
+
+export interface VerificarSenhaInput {
+  senha: string;
 }
 
 export interface AlterarSenhaUsuarioInput {

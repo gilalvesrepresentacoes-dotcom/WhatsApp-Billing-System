@@ -10,4 +10,5 @@ export interface AtualizarUsuarioInput {
   nome?: string;
   role?: string;
   ativo?: boolean;
+  podeExcluir?: boolean;
 }

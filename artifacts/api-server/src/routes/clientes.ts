@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, desc } from "drizzle-orm";
-import { requireAdmin, requireAuth } from "../middleware";
+import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
 import { db, clientesTable, historicoMensagensTable } from "@workspace/db";
 import {
   ListClientesQueryParams,
@@ -96,7 +96,7 @@ router.patch("/clientes/:id", async (req, res): Promise<void> => {
   res.json({ ...cliente, createdAt: cliente.createdAt.toISOString() });
 });
 
-router.delete("/clientes/:id", requireAdmin, async (req, res): Promise<void> => {
+router.delete("/clientes/:id", requireDeletePermission, async (req, res): Promise<void> => {
   const params = DeleteClienteParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

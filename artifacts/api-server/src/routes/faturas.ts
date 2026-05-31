@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, and, or, inArray } from "drizzle-orm";
-import { requireAdmin, requireAuth } from "../middleware";
+import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
@@ -267,7 +267,7 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
   res.json(await enrichFatura(fatura));
 });
 
-router.delete("/faturas/:id", requireAdmin, async (req, res): Promise<void> => {
+router.delete("/faturas/:id", requireDeletePermission, async (req, res): Promise<void> => {
   const params = DeleteFaturaParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

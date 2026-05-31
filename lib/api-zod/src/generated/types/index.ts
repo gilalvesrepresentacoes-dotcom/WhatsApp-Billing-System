@@ -90,3 +90,4 @@ export * from "./sincronizarFaturaPedidook200";
 export * from "./statusCount";
 export * from "./topDevedor";
 export * from "./usuarioItem";
+export * from "./verificarSenhaInput";
