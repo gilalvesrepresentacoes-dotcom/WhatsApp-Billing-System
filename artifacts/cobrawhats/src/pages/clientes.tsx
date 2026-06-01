@@ -49,7 +49,12 @@ import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { usePageState } from "@/contexts/page-state";
 
-// ── Máscara CPF / CNPJ ────────────────────────────────────────────────────────
+// ── Máscaras ───────────────────────────────────────────────────────────────────
+
+function aplicarMascaraCep(valor: string): string {
+  const d = valor.replace(/\D/g, "").slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+}
 
 function aplicarMascaraCnpjCpf(valor: string): string {
   const d = valor.replace(/\D/g, "").slice(0, 14);
@@ -117,6 +122,56 @@ const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "
   atrasado: "destructive",
   pendente: "secondary",
 };
+
+// ── Lookups automáticos ────────────────────────────────────────────────────────
+
+interface ViaCepResult {
+  logradouro: string;
+  bairro: string;
+  localidade: string;
+  uf: string;
+  erro?: boolean;
+}
+
+async function buscarEnderecoPorCep(cep: string): Promise<ViaCepResult | null> {
+  const digits = cep.replace(/\D/g, "");
+  if (digits.length !== 8) return null;
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const data = await res.json() as ViaCepResult;
+    if (data.erro) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+interface BrasilApiCnpjResult {
+  razao_social: string;
+  nome_fantasia?: string;
+  email?: string;
+  ddd_telefone_1?: string;
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  municipio?: string;
+  uf?: string;
+  cep?: string;
+}
+
+async function buscarDadosCnpj(cnpj: string): Promise<BrasilApiCnpjResult | null> {
+  const digits = cnpj.replace(/\D/g, "");
+  if (digits.length !== 14) return null;
+  try {
+    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    return await res.json() as BrasilApiCnpjResult;
+  } catch {
+    return null;
+  }
+}
 
 async function geocodeEndereco(logradouro: string, numero: string, bairro: string, cidade: string, estado: string, cep: string): Promise<{ lat: string; lon: string } | null> {
   const parts = [logradouro, numero, bairro, cidade, estado, cep].filter(Boolean);
@@ -529,11 +584,57 @@ function ClienteFormDialog({
   const createCliente = useCreateCliente();
   const updateCliente = useUpdateCliente();
   const [geocoding, setGeocoding] = useState(false);
+  const [loadingCep, setLoadingCep] = useState(false);
+  const [loadingCnpj, setLoadingCnpj] = useState(false);
 
   const form = useForm<ClienteFormValues>({
     resolver: zodResolver(clienteSchema),
     defaultValues,
   });
+
+  const handleCepChange = useCallback(async (raw: string) => {
+    const masked = aplicarMascaraCep(raw);
+    form.setValue("cep", masked);
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length !== 8) return;
+    setLoadingCep(true);
+    const dados = await buscarEnderecoPorCep(digits);
+    setLoadingCep(false);
+    if (!dados) {
+      toast({ title: "CEP não encontrado", description: "Verifique o CEP e preencha o endereço manualmente.", variant: "destructive" });
+      return;
+    }
+    if (dados.logradouro) form.setValue("logradouro", dados.logradouro);
+    if (dados.bairro) form.setValue("bairro", dados.bairro);
+    if (dados.localidade) form.setValue("cidade", dados.localidade);
+    if (dados.uf) form.setValue("estado", dados.uf);
+  }, [form, toast]);
+
+  const handleCnpjChange = useCallback(async (raw: string) => {
+    const masked = aplicarMascaraCnpjCpf(raw);
+    form.setValue("cnpj", masked);
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length !== 14) return;
+    setLoadingCnpj(true);
+    const dados = await buscarDadosCnpj(digits);
+    setLoadingCnpj(false);
+    if (!dados) {
+      toast({ title: "CNPJ não encontrado", description: "Verifique o CNPJ ou preencha os dados manualmente.", variant: "destructive" });
+      return;
+    }
+    const nome = dados.nome_fantasia?.trim() || dados.razao_social?.trim();
+    if (nome && !form.getValues("nome")) form.setValue("nome", nome);
+    if (dados.logradouro) form.setValue("logradouro", dados.logradouro);
+    if (dados.numero) form.setValue("numero", dados.numero);
+    if (dados.complemento) form.setValue("complemento", dados.complemento);
+    if (dados.bairro) form.setValue("bairro", dados.bairro);
+    if (dados.municipio) form.setValue("cidade", dados.municipio);
+    if (dados.uf) form.setValue("estado", dados.uf);
+    if (dados.cep) {
+      form.setValue("cep", aplicarMascaraCep(dados.cep.replace(/\D/g, "")));
+    }
+    toast({ title: "Dados do CNPJ preenchidos", description: dados.razao_social });
+  }, [form, toast]);
 
   const isEditing = !!clienteToEdit;
 
@@ -656,14 +757,17 @@ function ClienteFormDialog({
                         <div className="relative">
                           <CreditCard className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
                           <Input
-                            className="pl-7 h-8 text-sm"
+                            className="pl-7 pr-8 h-8 text-sm"
                             placeholder="000.000.000-00 ou 00.000.000/0000-00"
                             {...field}
                             value={field.value ?? ""}
-                            onChange={(e) => field.onChange(aplicarMascaraCnpjCpf(e.target.value))}
+                            onChange={(e) => handleCnpjChange(e.target.value)}
                             maxLength={18}
                             data-testid="input-cliente-cnpj"
                           />
+                          {loadingCnpj && (
+                            <Loader2 className="absolute right-2 top-2 h-3.5 w-3.5 text-muted-foreground animate-spin" />
+                          )}
                         </div>
                       </FormControl>
                       <FormMessage />
@@ -713,7 +817,18 @@ function ClienteFormDialog({
                     <FormItem>
                       <FormLabel className="text-xs">CEP</FormLabel>
                       <FormControl>
-                        <Input className="h-8 text-sm" placeholder="00000-000" {...field} />
+                        <div className="relative">
+                          <Input
+                            className="h-8 text-sm pr-7"
+                            placeholder="00000-000"
+                            {...field}
+                            onChange={(e) => handleCepChange(e.target.value)}
+                            maxLength={9}
+                          />
+                          {loadingCep && (
+                            <Loader2 className="absolute right-2 top-2 h-3.5 w-3.5 text-muted-foreground animate-spin" />
+                          )}
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
