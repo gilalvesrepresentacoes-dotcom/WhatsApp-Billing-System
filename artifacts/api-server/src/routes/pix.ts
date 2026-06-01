@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { db, pixExtracoesTable, clientesTable, configuracoesTable, faturasTable } from "@workspace/db";
-import { eq, desc, ilike } from "drizzle-orm";
+import { eq, desc, ilike, and, ne } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middleware";
 
@@ -445,8 +445,61 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
       nossoNumero: nossoNumero ?? null,
     }).returning();
 
-    const sugestao = await sugerirCliente(clienteNome);
-    res.status(201).json(formatExtracao(row, sugestao));
+    // ── Auto-link: tenta vincular cliente e fatura automaticamente ──────────
+    const clienteMatch = await sugerirCliente(clienteNome);
+
+    if (clienteMatch) {
+      // Salva clienteId na extração
+      await db.update(pixExtracoesTable)
+        .set({ clienteId: clienteMatch.id })
+        .where(eq(pixExtracoesTable.id, row.id));
+      row.clienteId = clienteMatch.id;
+
+      // Busca faturas não pagas do cliente para tentar vincular à fatura
+      const faturasCandidatas = await db.select()
+        .from(faturasTable)
+        .where(and(
+          eq(faturasTable.clienteId, clienteMatch.id),
+          ne(faturasTable.status, "pago"),
+        ));
+
+      if (faturasCandidatas.length > 0) {
+        const pixValor = valor != null ? Number(valor) : null;
+        const pixVenc = vencimento ? String(vencimento).substring(0, 10) : null;
+
+        // Sistema de pontuação: valor match=2, vencimento match=1
+        const scored = faturasCandidatas.map((f) => {
+          const valorOk = pixValor != null && Math.abs(parseFloat(f.valor) - pixValor) < 0.01;
+          const vencOk = pixVenc != null && String(f.vencimento ?? "").substring(0, 10) === pixVenc;
+          return { f, score: (valorOk ? 2 : 0) + (vencOk ? 1 : 0) };
+        }).sort((a, b) => b.score - a.score);
+
+        const melhor = scored[0];
+        // Vincula se ao menos um critério bateu, ou se é a única fatura do cliente
+        if (melhor.score > 0 || faturasCandidatas.length === 1) {
+          const faturaId = melhor.f.id;
+          const pixLink = `${getBaseUrl()}/api/px/${shortCode}`;
+
+          await db.update(pixExtracoesTable)
+            .set({ faturaId })
+            .where(eq(pixExtracoesTable.id, row.id));
+          row.faturaId = faturaId;
+
+          // Salva o link PIX direto na fatura
+          await db.update(faturasTable)
+            .set({ linkPagamento: pixLink })
+            .where(eq(faturasTable.id, faturaId));
+
+          if (nossoNumero) {
+            await db.update(faturasTable)
+              .set({ nossoNumero })
+              .where(eq(faturasTable.id, faturaId));
+          }
+        }
+      }
+    }
+
+    res.status(201).json(formatExtracao(row, clienteMatch ?? undefined));
   } catch (e) {
     logger.error({ err: e }, "Erro ao salvar extração PIX");
     res.status(500).json({ error: "Erro ao salvar" });
