@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X, RotateCcw, CircleCheck, Lock, Unlock } from "lucide-react";
+import { Save, X, RotateCcw, CircleCheck, Lock, Unlock, Link as LinkIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -133,6 +133,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     numeroRemessa: "",
     dataRemessaCnab: "",
     descontoPagoAte: "",
+    linkPagamento: "",
     status: "pendente" as "pendente" | "atrasado" | "pago" | "parcial",
   });
 
@@ -191,6 +192,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       numeroRemessa: fatura.numeroRemessa ?? "",
       dataRemessaCnab: fatura.dataRemessaCnab ?? "",
       descontoPagoAte: fatura.descontoPagoAte ?? "",
+      linkPagamento: fatura.linkPagamento ?? "",
       status: fatura.status,
     };
     // Recalcula pagoR com os valores reais (incluindo multa/juros derivados dos %)
@@ -313,6 +315,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           numeroRemessa: form.numeroRemessa || undefined,
           dataRemessaCnab: form.dataRemessaCnab || undefined,
           descontoPagoAte: form.descontoPagoAte || undefined,
+          linkPagamento: form.linkPagamento || undefined,
           status: form.status,
         },
       },
@@ -587,6 +590,24 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Link de Pagamento */}
+            <div className="flex flex-col gap-0.5">
+              <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <LinkIcon className="h-3 w-3" /> Link de Pagamento (PIX / Boleto)
+              </Label>
+              <Input
+                value={form.linkPagamento}
+                onChange={(e) => set("linkPagamento")(e.target.value)}
+                className="h-7 !text-xs px-2 font-mono"
+                placeholder="https://... (preenchido automaticamente ao vincular PIX)"
+              />
+              {form.linkPagamento && (
+                <span className="text-[10px] text-green-600">
+                  ✓ Este link será usado no template Boleto/CNAB
+                </span>
+              )}
             </div>
 
             {/* Caixa/Conta + Categoria */}

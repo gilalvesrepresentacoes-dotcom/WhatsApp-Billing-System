@@ -9,6 +9,14 @@ import { requireAuth } from "../middleware";
 
 const router = Router();
 
+function getBaseUrl(): string {
+  const domains = process.env["REPLIT_DOMAINS"] ?? "";
+  const primaryDomain = domains.split(",")[0]?.trim();
+  return primaryDomain
+    ? `https://${primaryDomain}`
+    : `http://localhost:${process.env["PORT"] ?? "8080"}`;
+}
+
 interface PixSalvarBody {
   pixCode: string;
   clienteNome?: string;
@@ -475,13 +483,23 @@ router.patch("/pix/:id/vincular", requireAuth, async (req, res): Promise<void> =
 
     if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
 
-    // Se vinculando a uma fatura e trouxe nosso número, propaga para a fatura
+    // Se vinculando a uma fatura: propaga nosso número e salva link PIX direto na fatura
     const targetFaturaId = body.faturaId ?? row.faturaId;
     const nossoNumeroFinal = body.nossoNumero ?? row.nossoNumero;
-    if (targetFaturaId && nossoNumeroFinal) {
-      await db.update(faturasTable)
-        .set({ nossoNumero: nossoNumeroFinal })
-        .where(eq(faturasTable.id, targetFaturaId));
+    if (targetFaturaId) {
+      if (nossoNumeroFinal && row.shortCode) {
+        await db.update(faturasTable)
+          .set({ nossoNumero: nossoNumeroFinal, linkPagamento: `${getBaseUrl()}/api/px/${row.shortCode}` })
+          .where(eq(faturasTable.id, targetFaturaId));
+      } else if (nossoNumeroFinal) {
+        await db.update(faturasTable)
+          .set({ nossoNumero: nossoNumeroFinal })
+          .where(eq(faturasTable.id, targetFaturaId));
+      } else if (row.shortCode) {
+        await db.update(faturasTable)
+          .set({ linkPagamento: `${getBaseUrl()}/api/px/${row.shortCode}` })
+          .where(eq(faturasTable.id, targetFaturaId));
+      }
     }
 
     res.json(formatExtracao(row));
