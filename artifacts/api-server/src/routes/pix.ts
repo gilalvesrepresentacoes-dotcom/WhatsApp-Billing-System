@@ -309,15 +309,38 @@ async function sugerirCliente(clienteNome: string | null | undefined) {
   const words = clienteNome.trim().split(/\s+/).filter(w => w.length > 2);
   if (words.length === 0) return null;
 
+  // Coleta todos os candidatos únicos encontrados por qualquer palavra-chave
+  const candidateMap = new Map<number, typeof clientesTable.$inferSelect>();
   for (const word of words) {
     const res = await db.select().from(clientesTable)
       .where(ilike(clientesTable.nome, `%${word}%`))
-      .limit(5);
-    if (res.length === 1) return res[0];
-    if (res.length > 1) {
-      const exato = res.find(c => c.nome.toLowerCase() === clienteNome.toLowerCase());
-      if (exato) return exato;
-    }
+      .limit(20);
+    // Match exato de nome tem prioridade máxima
+    const exato = res.find(c => c.nome.toLowerCase() === clienteNome.toLowerCase());
+    if (exato) return exato;
+    for (const c of res) candidateMap.set(c.id, c);
+  }
+
+  if (candidateMap.size === 0) return null;
+
+  // Pontua cada candidato pelo número de palavras do nome PIX que aparecem no nome do cliente
+  const searchWords = words.map(w => w.toLowerCase());
+  const scored = Array.from(candidateMap.values()).map(c => {
+    const cLower = c.nome.toLowerCase();
+    const matchCount = searchWords.filter(w => cLower.includes(w)).length;
+    return { c, matchCount };
+  }).sort((a, b) => b.matchCount - a.matchCount);
+
+  const top = scored[0];
+  const second = scored[1];
+
+  // Retorna se: ao menos 2 palavras coincidem E é claramente melhor que o segundo colocado
+  if (top.matchCount >= 2 && (!second || top.matchCount > second.matchCount)) {
+    return top.c;
+  }
+  // Ou se há apenas 1 candidato com ao menos 1 palavra
+  if (candidateMap.size === 1 && top.matchCount >= 1) {
+    return top.c;
   }
   return null;
 }
@@ -491,14 +514,34 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
       }
     }
 
-    // Estratégia 2: se cliente não foi encontrado por nome, tenta pelo nossoNumero da fatura
-    if (!clienteMatch && nossoNumero) {
+    // Estratégia 2: match pelo número do pedido extraído do campo referente
+    // "Referente Ao Pedido 2058" → "2058" → busca fatura por pedidookPedidoNumero
+    if (!faturaViaCliente && referente) {
+      const pedidoNumMatch = referente.match(/\bpedido\s*[:#]?\s*(\d{3,})\b/i);
+      if (pedidoNumMatch) {
+        const pedidoNum = pedidoNumMatch[1];
+        const [faturaByPedido] = await db.select()
+          .from(faturasTable)
+          .where(and(eq(faturasTable.pedidookPedidoNumero, pedidoNum), ne(faturasTable.status, "pago")))
+          .limit(1);
+        if (faturaByPedido) {
+          const [cli] = await db.select().from(clientesTable)
+            .where(eq(clientesTable.id, faturaByPedido.clienteId)).limit(1);
+          if (cli) {
+            clienteMatch = clienteMatch ?? cli;
+            faturaViaCliente = faturaByPedido;
+          }
+        }
+      }
+    }
+
+    // Estratégia 3: se ainda sem fatura, tenta pelo nossoNumero
+    if (!faturaViaCliente && !clienteMatch && nossoNumero) {
       const [faturaByNossoNum] = await db.select()
         .from(faturasTable)
         .where(and(eq(faturasTable.nossoNumero, nossoNumero), ne(faturasTable.status, "pago")))
         .limit(1);
       if (faturaByNossoNum) {
-        // Busca o cliente correspondente
         const [cli] = await db.select().from(clientesTable)
           .where(eq(clientesTable.id, faturaByNossoNum.clienteId)).limit(1);
         if (cli) {
