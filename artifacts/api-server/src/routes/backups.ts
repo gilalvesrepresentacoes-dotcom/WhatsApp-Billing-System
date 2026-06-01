@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { desc, eq } from "drizzle-orm";
-import { db, backupsTable, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
+import { db, backupsTable, clientesTable, faturasTable, configuracoesTable, historicoMensagensTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { requireAdmin } from "../middleware";
 
@@ -8,15 +8,19 @@ const router = Router();
 router.use(requireAdmin);
 
 export async function criarBackupInterno(tipo: "manual" | "automatico" | "agendado") {
-  const clientes = await db.select().from(clientesTable);
-  const faturas = await db.select().from(faturasTable);
+  const [clientes, faturas, historico] = await Promise.all([
+    db.select().from(clientesTable),
+    db.select().from(faturasTable),
+    db.select().from(historicoMensagensTable),
+  ]);
 
   const dados = JSON.stringify({
-    versao: "1.0",
+    versao: "1.1",
     criadoEm: new Date().toISOString(),
     tipo,
     clientes,
     faturas,
+    historico,
   });
 
   const tamanhoBytes = Buffer.byteLength(dados, "utf8");
@@ -25,11 +29,12 @@ export async function criarBackupInterno(tipo: "manual" | "automatico" | "agenda
     tipo,
     totalClientes: clientes.length,
     totalFaturas: faturas.length,
+    totalHistorico: historico.length,
     tamanhoBytes,
     dados,
   }).returning();
 
-  logger.info({ tipo, totalClientes: clientes.length, totalFaturas: faturas.length, tamanhoBytes }, "Backup criado");
+  logger.info({ tipo, totalClientes: clientes.length, totalFaturas: faturas.length, totalHistorico: historico.length, tamanhoBytes }, "Backup criado");
 
   // Limpeza de backups antigos conforme política de retenção
   const [config] = await db.select().from(configuracoesTable).limit(1);
@@ -120,18 +125,19 @@ router.get("/backups/:id/download", async (req, res): Promise<void> => {
 });
 
 router.post("/backups/restaurar", async (req, res): Promise<void> => {
-  const body = req.body as { clientes?: unknown[]; faturas?: unknown[] };
+  const body = req.body as { clientes?: unknown[]; faturas?: unknown[]; historico?: unknown[] };
   if (!Array.isArray(body.clientes) || !Array.isArray(body.faturas)) {
     res.status(400).json({ error: "Formato de backup inválido: clientes e faturas são obrigatórios" });
     return;
   }
 
-  // Delete all faturas first (FK), then clientes
+  // Delete historico first (FK to faturas and clientes), then faturas, then clientes
+  await db.delete(historicoMensagensTable);
   await db.delete(faturasTable);
   await db.delete(clientesTable);
 
   // Insert clientes, mapping old ID → new ID
-  const idMap = new Map<number, number>();
+  const clienteIdMap = new Map<number, number>();
   let clientesRestaurados = 0;
   for (const raw of body.clientes) {
     const c = raw as Record<string, unknown>;
@@ -153,18 +159,20 @@ router.post("/backups/restaurar", async (req, res): Promise<void> => {
       longitude: c.longitude != null ? String(c.longitude) : null,
       consentimento: c.consentimento !== false,
     }).returning({ id: clientesTable.id });
-    if (!isNaN(oldId)) idMap.set(oldId, inserted.id);
+    if (!isNaN(oldId)) clienteIdMap.set(oldId, inserted.id);
     clientesRestaurados++;
   }
 
-  // Insert faturas with remapped clienteId
+  // Insert faturas with remapped clienteId, mapping old fatura ID → new ID
+  const faturaIdMap = new Map<number, number>();
   let faturasRestauradas = 0;
   for (const raw of body.faturas) {
     const f = raw as Record<string, unknown>;
+    const oldFaturaId = typeof f.id === "number" ? f.id : Number(f.id);
     const oldClienteId = typeof f.clienteId === "number" ? f.clienteId : Number(f.clienteId);
-    const newClienteId = idMap.get(oldClienteId);
+    const newClienteId = clienteIdMap.get(oldClienteId);
     if (!newClienteId) continue;
-    await db.insert(faturasTable).values({
+    const [inserted] = await db.insert(faturasTable).values({
       clienteId: newClienteId,
       descricao: f.descricao != null ? String(f.descricao) : null,
       valor: String(f.valor ?? "0"),
@@ -194,12 +202,35 @@ router.post("/backups/restaurar", async (req, res): Promise<void> => {
       caixaConta: f.caixaConta != null ? String(f.caixaConta) : null,
       detalhePagamento: f.detalhePagamento != null ? String(f.detalhePagamento) : null,
       carteiraCnab: f.carteiraCnab != null ? String(f.carteiraCnab) : null,
-    });
+    }).returning({ id: faturasTable.id });
+    if (!isNaN(oldFaturaId)) faturaIdMap.set(oldFaturaId, inserted.id);
     faturasRestauradas++;
   }
 
-  logger.info({ clientesRestaurados, faturasRestauradas }, "Backup restaurado");
-  res.json({ clientesRestaurados, faturasRestauradas });
+  // Insert historico_mensagens with remapped clienteId and faturaId
+  let historicoRestaurado = 0;
+  const historicoEntries = Array.isArray(body.historico) ? body.historico : [];
+  for (const raw of historicoEntries) {
+    const h = raw as Record<string, unknown>;
+    const oldClienteId = typeof h.clienteId === "number" ? h.clienteId : Number(h.clienteId);
+    const newClienteId = clienteIdMap.get(oldClienteId);
+    if (!newClienteId) continue;
+
+    const oldFaturaId = h.faturaId != null ? (typeof h.faturaId === "number" ? h.faturaId : Number(h.faturaId)) : null;
+    const newFaturaId = oldFaturaId != null ? (faturaIdMap.get(oldFaturaId) ?? null) : null;
+
+    await db.insert(historicoMensagensTable).values({
+      clienteId: newClienteId,
+      faturaId: newFaturaId ?? null,
+      clienteNome: String(h.clienteNome ?? ""),
+      tipoMensagem: h.tipoMensagem as "condicao_pagamento" | "preventiva" | "dia_vencimento" | "atraso_curto" | "negociacao" | "formal" | "aviso_vencimento",
+      mensagem: String(h.mensagem ?? ""),
+    });
+    historicoRestaurado++;
+  }
+
+  logger.info({ clientesRestaurados, faturasRestauradas, historicoRestaurado }, "Backup restaurado");
+  res.json({ clientesRestaurados, faturasRestauradas, historicoRestaurado });
 });
 
 router.delete("/backups/:id", async (req, res): Promise<void> => {

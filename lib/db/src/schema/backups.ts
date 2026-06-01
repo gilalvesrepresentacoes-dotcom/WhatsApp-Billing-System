@@ -8,6 +8,7 @@ export const backupsTable = pgTable("backups", {
   tipo: text("tipo", { enum: ["manual", "automatico", "agendado"] }).notNull().default("manual"),
   totalClientes: integer("total_clientes").notNull().default(0),
   totalFaturas: integer("total_faturas").notNull().default(0),
+  totalHistorico: integer("total_historico").notNull().default(0),
   tamanhoBytes: integer("tamanho_bytes").notNull().default(0),
   dados: text("dados").notNull(),
 });

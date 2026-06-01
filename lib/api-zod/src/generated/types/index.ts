@@ -87,6 +87,7 @@ export * from "./resetarSenhaResult";
 export * from "./restaurarBackupInput";
 export * from "./restaurarBackupInputClientesItem";
 export * from "./restaurarBackupInputFaturasItem";
+export * from "./restaurarBackupInputHistoricoItem";
 export * from "./restaurarBackupResult";
 export * from "./sincronizarFaturaPedidook200";
 export * from "./statusCount";

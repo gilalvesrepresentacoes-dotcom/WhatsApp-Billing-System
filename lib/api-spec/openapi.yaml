@@ -2195,7 +2195,7 @@ components:
 
     BackupItem:
       type: object
-      required: [id, criadoEm, tipo, totalClientes, totalFaturas, tamanhoBytes]
+      required: [id, criadoEm, tipo, totalClientes, totalFaturas, totalHistorico, tamanhoBytes]
       properties:
         id:
           type: integer
@@ -2207,13 +2207,15 @@ components:
         totalClientes:
           type: integer
         totalFaturas:
+          type: integer
+        totalHistorico:
           type: integer
         tamanhoBytes:
           type: integer
 
     BackupResult:
       type: object
-      required: [id, criadoEm, tipo, totalClientes, totalFaturas, tamanhoBytes]
+      required: [id, criadoEm, tipo, totalClientes, totalFaturas, totalHistorico, tamanhoBytes]
       properties:
         id:
           type: integer
@@ -2225,6 +2227,8 @@ components:
         totalClientes:
           type: integer
         totalFaturas:
+          type: integer
+        totalHistorico:
           type: integer
         tamanhoBytes:
           type: integer
@@ -2254,14 +2258,20 @@ components:
           type: array
           items:
             type: object
+        historico:
+          type: array
+          items:
+            type: object
 
     RestaurarBackupResult:
       type: object
-      required: [clientesRestaurados, faturasRestauradas]
+      required: [clientesRestaurados, faturasRestauradas, historicoRestaurado]
       properties:
         clientesRestaurados:
           type: integer
         faturasRestauradas:
+          type: integer
+        historicoRestaurado:
           type: integer
 
     ImportarExcelRequest:

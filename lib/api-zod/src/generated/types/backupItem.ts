@@ -13,5 +13,6 @@ export interface BackupItem {
   tipo: BackupItemTipo;
   totalClientes: number;
   totalFaturas: number;
+  totalHistorico: number;
   tamanhoBytes: number;
 }

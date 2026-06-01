@@ -9,4 +9,5 @@
 export interface RestaurarBackupResult {
   clientesRestaurados: number;
   faturasRestauradas: number;
+  historicoRestaurado: number;
 }

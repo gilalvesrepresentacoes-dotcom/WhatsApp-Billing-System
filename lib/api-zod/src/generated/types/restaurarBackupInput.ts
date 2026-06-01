@@ -7,6 +7,7 @@
  */
 import type { RestaurarBackupInputClientesItem } from "./restaurarBackupInputClientesItem";
 import type { RestaurarBackupInputFaturasItem } from "./restaurarBackupInputFaturasItem";
+import type { RestaurarBackupInputHistoricoItem } from "./restaurarBackupInputHistoricoItem";
 
 export interface RestaurarBackupInput {
   /** @nullable */
@@ -15,4 +16,5 @@ export interface RestaurarBackupInput {
   criadoEm?: string | null;
   clientes: RestaurarBackupInputClientesItem[];
   faturas: RestaurarBackupInputFaturasItem[];
+  historico?: RestaurarBackupInputHistoricoItem[];
 }

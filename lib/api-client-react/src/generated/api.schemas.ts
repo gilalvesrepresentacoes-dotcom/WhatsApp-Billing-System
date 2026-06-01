@@ -665,6 +665,7 @@ export interface BackupItem {
   tipo: BackupItemTipo;
   totalClientes: number;
   totalFaturas: number;
+  totalHistorico: number;
   tamanhoBytes: number;
 }
 
@@ -683,6 +684,7 @@ export interface BackupResult {
   tipo: BackupResultTipo;
   totalClientes: number;
   totalFaturas: number;
+  totalHistorico: number;
   tamanhoBytes: number;
 }
 
@@ -695,6 +697,8 @@ export type RestaurarBackupInputClientesItem = { [key: string]: unknown };
 
 export type RestaurarBackupInputFaturasItem = { [key: string]: unknown };
 
+export type RestaurarBackupInputHistoricoItem = { [key: string]: unknown };
+
 export interface RestaurarBackupInput {
   /** @nullable */
   versao?: string | null;
@@ -702,11 +706,13 @@ export interface RestaurarBackupInput {
   criadoEm?: string | null;
   clientes: RestaurarBackupInputClientesItem[];
   faturas: RestaurarBackupInputFaturasItem[];
+  historico?: RestaurarBackupInputHistoricoItem[];
 }
 
 export interface RestaurarBackupResult {
   clientesRestaurados: number;
   faturasRestauradas: number;
+  historicoRestaurado: number;
 }
 
 export interface ImportarExcelRequest {

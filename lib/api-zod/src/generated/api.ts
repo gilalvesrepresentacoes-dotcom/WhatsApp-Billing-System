@@ -1358,6 +1358,7 @@ export const ListBackupsResponseItem = zod.object({
   tipo: zod.enum(["manual", "automatico", "agendado"]),
   totalClientes: zod.number(),
   totalFaturas: zod.number(),
+  totalHistorico: zod.number(),
   tamanhoBytes: zod.number(),
 });
 export const ListBackupsResponse = zod.array(ListBackupsResponseItem);
@@ -1374,6 +1375,7 @@ export const AutoBackupResponse = zod.object({
       tipo: zod.enum(["manual", "automatico", "agendado"]),
       totalClientes: zod.number(),
       totalFaturas: zod.number(),
+      totalHistorico: zod.number(),
       tamanhoBytes: zod.number(),
     })
     .optional(),
@@ -1396,11 +1398,13 @@ export const RestaurarBackupBody = zod.object({
   criadoEm: zod.string().nullish(),
   clientes: zod.array(zod.object({}).passthrough()),
   faturas: zod.array(zod.object({}).passthrough()),
+  historico: zod.array(zod.object({}).passthrough()).optional(),
 });
 
 export const RestaurarBackupResponse = zod.object({
   clientesRestaurados: zod.number(),
   faturasRestauradas: zod.number(),
+  historicoRestaurado: zod.number(),
 });
 
 /**

@@ -198,7 +198,7 @@ export default function Backups() {
         if (!silencioso) {
           toast({
             title: "Backup criado com sucesso",
-            description: `${b.totalClientes} clientes e ${b.totalFaturas} faturas salvas.`,
+            description: `${b.totalClientes} clientes, ${b.totalFaturas} faturas e ${b.totalHistorico} mensagens salvas.`,
           });
         }
         if (config.downloadAutomatico || !silencioso) {
@@ -233,7 +233,7 @@ export default function Backups() {
           onSuccess: (r) => {
             toast({
               title: "Backup restaurado com sucesso",
-              description: `${r.clientesRestaurados} clientes e ${r.faturasRestauradas} faturas restaurados.`,
+              description: `${r.clientesRestaurados} clientes, ${r.faturasRestauradas} faturas e ${r.historicoRestaurado} mensagens restauradas.`,
             });
             setArquivoRestauro(null);
             if (fileInputRef.current) fileInputRef.current.value = "";
