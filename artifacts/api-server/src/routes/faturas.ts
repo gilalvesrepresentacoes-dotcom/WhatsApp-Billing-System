@@ -154,16 +154,23 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   for (const row of rows) {
     if (pixLinkMap.has(row.id)) continue;
     const candidates = autoByCliente.get(row.clienteId);
-    if (!candidates) continue;
-    const match = candidates.find(
-      (c) =>
-        c.valor != null &&
-        c.vencimento != null &&
-        Math.abs(parseFloat(c.valor) - parseFloat(row.valor)) < 0.01 &&
-        c.vencimento === row.vencimento,
-    );
-    if (match) {
-      pixLinkMap.set(row.id, `${getBaseUrl()}/api/px/${match.shortCode}`);
+    if (!candidates || candidates.length === 0) continue;
+
+    const faturaValor = parseFloat(row.valor);
+    const faturaVenc = String(row.vencimento ?? "").substring(0, 10);
+
+    // Pontuação: valor match = 2pts, vencimento match = 1pt
+    const scored = candidates.map((c) => {
+      const valorOk = c.valor != null && Math.abs(parseFloat(c.valor) - faturaValor) < 0.01;
+      const vencOk = c.vencimento != null && String(c.vencimento).substring(0, 10) === faturaVenc;
+      return { ...c, score: (valorOk ? 2 : 0) + (vencOk ? 1 : 0) };
+    });
+    scored.sort((a, b) => b.score - a.score);
+
+    const best = scored[0];
+    // Usa se algum critério bateu, ou se é a única extração do cliente (fallback)
+    if (best.score > 0 || candidates.length === 1) {
+      pixLinkMap.set(row.id, `${getBaseUrl()}/api/px/${best.shortCode}`);
     }
   }
 
