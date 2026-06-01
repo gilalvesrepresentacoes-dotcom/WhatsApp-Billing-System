@@ -223,12 +223,13 @@ export function VincularClientePixModal({ open, onOpenChange, item, onVinculado 
                       <FileText className={cn("h-5 w-5 flex-shrink-0", isMatch ? "text-green-600" : "text-muted-foreground")} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">
-                          Fatura #{f.id}
+                          {f.numeroPedido ? `Pedido ${f.numeroPedido}` : `Fatura #${f.id}`}
                           {f.descricao ? ` · ${f.descricao}` : ""}
                           {isMatch && <span className="ml-1.5 text-xs text-green-600 font-semibold">✓ match</span>}
                         </p>
                         <p className="text-xs text-muted-foreground font-mono">
                           {formatBRL(f.valor)} · venc. {formatDate(f.vencimento)}
+                          {f.numeroPedido && <span className="ml-1.5 opacity-50">#{f.id}</span>}
                         </p>
                       </div>
                       <Badge className={cn("text-xs shrink-0", statusColor(f.status))}>
