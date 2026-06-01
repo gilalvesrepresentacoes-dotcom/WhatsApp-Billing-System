@@ -155,17 +155,34 @@ setInterval(async () => {
   }
 }, PEDIDOOK_FULL_SYNC_INTERVAL);
 
-// Scheduled backup: check every minute if it's time to create a backup
+// Scheduled backup: check every minute if it's time to create a backup.
+// Supports multiple times via backupHorarios (JSON array); falls back to
+// the legacy backupHorario single-time field for backward compatibility.
 setInterval(async () => {
   try {
     const [config] = await db.select().from(configuracoesTable).limit(1);
-    if (!config?.backupAtivo || !config.backupHorario) return;
+    if (!config?.backupAtivo) return;
+
+    // Build the list of scheduled times to check
+    let horarios: string[] = [];
+    if (config.backupHorarios) {
+      try { horarios = JSON.parse(config.backupHorarios) as string[]; } catch { /* ignore */ }
+    }
+    if (horarios.length === 0 && config.backupHorario) {
+      horarios = [config.backupHorario];
+    }
+    if (horarios.length === 0) return;
 
     const now = new Date();
-    const [hh, mm] = config.backupHorario.split(":").map(Number);
-    if (now.getHours() !== hh || now.getMinutes() !== mm) return;
+    const hh = now.getHours();
+    const mm = now.getMinutes();
+    const match = horarios.some((h) => {
+      const [hHour, hMin] = h.split(":").map(Number);
+      return hHour === hh && hMin === mm;
+    });
+    if (!match) return;
 
-    // Check if a scheduled backup already happened in the last 2 minutes
+    // Don't create more than one backup within the same 2-minute window
     const recentes = await db
       .select({ criadoEm: backupsTable.criadoEm })
       .from(backupsTable)
@@ -178,7 +195,7 @@ setInterval(async () => {
     }
 
     await criarBackupInterno("agendado");
-    logger.info({ horario: config.backupHorario }, "Backup agendado executado");
+    logger.info({ horarios, hora: `${hh}:${String(mm).padStart(2, "0")}` }, "Backup agendado executado");
   } catch (e) {
     logger.warn({ err: e }, "Erro no backup agendado");
   }

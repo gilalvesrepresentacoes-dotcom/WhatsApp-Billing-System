@@ -1846,6 +1846,9 @@ components:
           type: boolean
         backupHorario:
           type: string
+        backupHorarios:
+          type: ["string", "null"]
+          description: "JSON array of scheduled backup times, e.g. [\"06:00\",\"18:00\"]"
         backupRetencaoDias:
           type: integer
         critPreventivaDe:
@@ -1929,6 +1932,9 @@ components:
           type: boolean
         backupHorario:
           type: string
+        backupHorarios:
+          type: ["string", "null"]
+          description: "JSON array of scheduled backup times"
         backupRetencaoDias:
           type: integer
         critPreventivaDe:

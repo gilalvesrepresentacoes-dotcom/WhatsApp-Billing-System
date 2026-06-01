@@ -68,6 +68,11 @@ export interface Configuracoes {
   templateCobrancaAgrupada?: string | null;
   backupAtivo?: boolean;
   backupHorario?: string;
+  /**
+   * JSON array of scheduled backup times, e.g. ["06:00","18:00"]
+   * @nullable
+   */
+  backupHorarios?: string | null;
   backupRetencaoDias?: number;
   /** Preventiva: min dias antes do vencimento */
   critPreventivaDe?: number;

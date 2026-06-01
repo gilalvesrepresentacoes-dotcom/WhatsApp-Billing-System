@@ -27,6 +27,11 @@ export interface ConfiguracoesUpdate {
   templateCobrancaAgrupada?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
+  /**
+   * JSON array of scheduled backup times
+   * @nullable
+   */
+  backupHorarios?: string | null;
   backupRetencaoDias?: number;
   critPreventivaDe?: number;
   critPreventivaAte?: number;

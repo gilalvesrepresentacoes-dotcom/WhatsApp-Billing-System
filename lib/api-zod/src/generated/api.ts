@@ -1132,6 +1132,12 @@ export const GetConfiguracoesResponse = zod.object({
     ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
+  backupHorarios: zod
+    .string()
+    .nullish()
+    .describe(
+      'JSON array of scheduled backup times, e.g. [\"06:00\",\"18:00\"]',
+    ),
   backupRetencaoDias: zod.number().optional(),
   critPreventivaDe: zod
     .number()
@@ -1209,6 +1215,10 @@ export const UpdateConfiguracoesBody = zod.object({
   templateCobrancaAgrupada: zod.string().optional(),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
+  backupHorarios: zod
+    .string()
+    .nullish()
+    .describe("JSON array of scheduled backup times"),
   backupRetencaoDias: zod.number().optional(),
   critPreventivaDe: zod.number().optional(),
   critPreventivaAte: zod.number().optional(),
@@ -1295,6 +1305,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     ),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
+  backupHorarios: zod
+    .string()
+    .nullish()
+    .describe(
+      'JSON array of scheduled backup times, e.g. [\"06:00\",\"18:00\"]',
+    ),
   backupRetencaoDias: zod.number().optional(),
   critPreventivaDe: zod
     .number()

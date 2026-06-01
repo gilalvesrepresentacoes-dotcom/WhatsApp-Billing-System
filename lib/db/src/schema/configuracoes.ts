@@ -23,6 +23,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   templateCobrancaAgrupada: text("template_cobranca_agrupada"),
   backupAtivo: boolean("backup_ativo").notNull().default(true),
   backupHorario: text("backup_horario").notNull().default("06:00"),
+  backupHorarios: text("backup_horarios"),
   backupRetencaoDias: integer("backup_retencao_dias").notNull().default(30),
   critPreventivaDe: integer("crit_preventiva_de").notNull().default(3),
   critPreventivaAte: integer("crit_preventiva_ate").notNull().default(5),

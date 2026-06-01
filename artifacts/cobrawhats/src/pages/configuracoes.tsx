@@ -33,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -447,6 +447,8 @@ export default function Configuracoes() {
   const initialized = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [previewKey, setPreviewKey] = useState<TemplateKey | null>(null);
+  const [backupHorarios, setBackupHorarios] = useState<string[]>([]);
+  const [novoHorario, setNovoHorario] = useState("08:00");
 
   const TEMPLATE_KEYS_CONST: TemplateKey[] = [
     "templateCondicaoPagamento",
@@ -530,10 +532,22 @@ export default function Configuracoes() {
         critNegociacaoAte: config.critNegociacaoAte ?? 7,
         critFormalMinimo: config.critFormalMinimo ?? 15,
       });
+      // Inicializa lista de horários agendados
+      if (config.backupHorarios) {
+        try {
+          const parsed = JSON.parse(config.backupHorarios) as string[];
+          setBackupHorarios(Array.isArray(parsed) && parsed.length > 0 ? parsed : [config.backupHorario ?? "06:00"]);
+        } catch {
+          setBackupHorarios([config.backupHorario ?? "06:00"]);
+        }
+      } else {
+        setBackupHorarios([config.backupHorario ?? "06:00"]);
+      }
     }
   }, [config, form]);
 
   const onSubmit = (values: ConfigFormValues) => {
+    const horariosValidos = backupHorarios.filter(h => /^([01]\d|2[0-3]):([0-5]\d)$/.test(h));
     const data = {
       ...values,
       templateCondicaoPagamento: values.templateCondicaoPagamento || undefined,
@@ -545,6 +559,7 @@ export default function Configuracoes() {
       templateFormal: values.templateFormal || undefined,
       templatePix: values.templatePix || undefined,
       templateCobrancaAgrupada: values.templateCobrancaAgrupada || undefined,
+      backupHorarios: horariosValidos.length > 0 ? JSON.stringify(horariosValidos) : undefined,
     };
     updateConfig.mutate(
       { data },
@@ -1000,20 +1015,57 @@ export default function Configuracoes() {
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="backupHorario"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Horário do Backup Agendado</FormLabel>
-                      <FormControl>
-                        <Input type="time" {...field} />
-                      </FormControl>
-                      <FormDescription>O servidor criará um backup neste horário, se ativo.</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="space-y-2">
+                  <label className="text-sm font-medium leading-none">Horários do Backup Agendado</label>
+                  <p className="text-sm text-muted-foreground">O servidor criará backups nesses horários. Adicione quantos quiser.</p>
+                  <div className="space-y-2">
+                    {backupHorarios.map((h, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          value={h}
+                          onChange={(e) => {
+                            const updated = [...backupHorarios];
+                            updated[idx] = e.target.value;
+                            setBackupHorarios(updated);
+                          }}
+                          className="flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
+                          disabled={backupHorarios.length <= 1}
+                          onClick={() => setBackupHorarios(backupHorarios.filter((_, i) => i !== idx))}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="time"
+                        value={novoHorario}
+                        onChange={(e) => setNovoHorario(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="shrink-0"
+                        onClick={() => {
+                          if (/^([01]\d|2[0-3]):([0-5]\d)$/.test(novoHorario) && !backupHorarios.includes(novoHorario)) {
+                            setBackupHorarios([...backupHorarios, novoHorario]);
+                          }
+                        }}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
                 <FormField
                   control={form.control}
                   name="backupRetencaoDias"
