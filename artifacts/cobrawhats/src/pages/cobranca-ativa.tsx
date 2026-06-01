@@ -1038,43 +1038,56 @@ export default function CobrancaAtiva() {
                         </TableCell>
 
                         <TableCell className="text-right">
-                          <div className="flex justify-end items-center gap-1">
-                            {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                title={copiadoLinkId === fatura.id ? "Copiado!" : "Copiar link de pagamento"}
-                                className={cn(
-                                  "h-8 w-8 p-0",
-                                  copiadoLinkId === fatura.id
-                                    ? "text-green-600"
-                                    : "text-muted-foreground hover:text-foreground"
+                          {(() => {
+                            const jaEnviou = ultimaAcaoMap.has(fatura.id) || !!fatura.ultimaAcaoEm;
+                            return (
+                              <div className="flex justify-end items-center gap-1">
+                                {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    title={copiadoLinkId === fatura.id ? "Copiado!" : "Copiar link de pagamento"}
+                                    className={cn(
+                                      "h-8 w-8 p-0",
+                                      copiadoLinkId === fatura.id
+                                        ? "text-green-600"
+                                        : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                      if (link) {
+                                        navigator.clipboard.writeText(link);
+                                        setCopiadoLinkId(fatura.id);
+                                        setTimeout(() => setCopiadoLinkId(null), 2000);
+                                      }
+                                    }}
+                                  >
+                                    {copiadoLinkId === fatura.id
+                                      ? <CheckCheck className="w-3.5 h-3.5" />
+                                      : <Copy className="w-3.5 h-3.5" />}
+                                  </Button>
                                 )}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
-                                  if (link) {
-                                    navigator.clipboard.writeText(link);
-                                    setCopiadoLinkId(fatura.id);
-                                    setTimeout(() => setCopiadoLinkId(null), 2000);
-                                  }
-                                }}
-                              >
-                                {copiadoLinkId === fatura.id
-                                  ? <CheckCheck className="w-3.5 h-3.5" />
-                                  : <Copy className="w-3.5 h-3.5" />}
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-3 gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300 shadow-sm"
-                              onClick={(e) => { e.stopPropagation(); setComposerFatura({ fatura, tipo, diasInfo: info }); }}
-                            >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                              Mensagem
-                            </Button>
-                          </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  title={jaEnviou ? "Reenviar mensagem (já enviada antes)" : "Compor e enviar mensagem WhatsApp"}
+                                  className={cn(
+                                    "h-8 px-3 gap-1.5 text-xs shadow-sm",
+                                    jaEnviou
+                                      ? "text-blue-700 border-blue-200 hover:bg-blue-50 hover:text-blue-800 hover:border-blue-300"
+                                      : "text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800 hover:border-green-300"
+                                  )}
+                                  onClick={(e) => { e.stopPropagation(); setComposerFatura({ fatura, tipo, diasInfo: info }); }}
+                                >
+                                  {jaEnviou
+                                    ? <RotateCcw className="w-3.5 h-3.5" />
+                                    : <MessageCircle className="w-3.5 h-3.5" />}
+                                  {jaEnviou ? "Reenviar" : "Mensagem"}
+                                </Button>
+                              </div>
+                            );
+                          })()}
                         </TableCell>
                       </TableRow>
                     );
