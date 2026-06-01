@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
-import { readFileSync } from "fs";
+import { readFileSync, existsSync } from "fs";
 import { join } from "path";
 import { db, pixExtracoesTable, clientesTable, configuracoesTable, faturasTable } from "@workspace/db";
 import { eq, desc, ilike, and, ne, isNotNull } from "drizzle-orm";
@@ -48,21 +48,35 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#x27;");
 }
 
-function getLogo(): string {
-  const candidates = [
-    join(process.cwd(), "attached_assets", "LOGO_GA_1778850205166.jpeg"),
-    join(process.cwd(), "..", "..", "attached_assets", "LOGO_GA_1778850205166.jpeg"),
-    join(process.cwd(), "..", "attached_assets", "LOGO_GA_1778850205166.jpeg"),
-  ];
-  for (const logoPath of candidates) {
-    try {
-      const buffer = readFileSync(logoPath);
-      return `data:image/jpeg;base64,${buffer.toString("base64")}`;
-    } catch {
-      continue;
+const LOGO_FILENAMES = [
+  "LOGO_GA_1780322268036.jpeg",
+  "LOGO_GA_1778850205166.jpeg",
+];
+const LOGO_SEARCH_DIRS = [
+  join(process.cwd(), "attached_assets"),
+  join(process.cwd(), "..", "..", "attached_assets"),
+  join(process.cwd(), "..", "attached_assets"),
+];
+
+function findLogoPath(): string | null {
+  for (const dir of LOGO_SEARCH_DIRS) {
+    for (const file of LOGO_FILENAMES) {
+      const p = join(dir, file);
+      if (existsSync(p)) return p;
     }
   }
-  return "";
+  return null;
+}
+
+function getLogo(): string {
+  const p = findLogoPath();
+  if (!p) return "";
+  try {
+    const buffer = readFileSync(p);
+    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  } catch {
+    return "";
+  }
 }
 
 const LOGO_DATA_URL = getLogo();
@@ -89,7 +103,8 @@ function fmtTelefone(tel: string): string {
 
 function gerarPixHtml(
   row: typeof pixExtracoesTable.$inferSelect,
-  config: { nomeEmpresa: string; numeroWhatsapp: string | null } | null
+  config: { nomeEmpresa: string; numeroWhatsapp: string | null } | null,
+  baseUrl: string,
 ): string {
   const nomeEmpresaRaw = config?.nomeEmpresa ?? "Sabbath Profissional Moc";
   const nomeEmpresa = escapeHtml(nomeEmpresaRaw);
@@ -98,6 +113,7 @@ function gerarPixHtml(
   const logoTag = LOGO_DATA_URL
     ? `<img src="${LOGO_DATA_URL}" alt="Logo" class="logo" />`
     : `<div class="logo-placeholder">${escapeHtml(nomeEmpresaRaw.charAt(0))}</div>`;
+  const ogImageUrl = escapeHtml(`${baseUrl}/api/logo`);
 
   const clienteNome = escapeHtml(row.clienteNome ?? "");
   const referente = escapeHtml(row.referente ?? "");
@@ -116,6 +132,15 @@ function gerarPixHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pagamento PIX — ${nomeEmpresa}</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Pagamento PIX — ${nomeEmpresa}" />
+  <meta property="og:description" content="${referente || valorFmt ? `${referente}${referente && valorFmt ? " · " : ""}${valorFmt}` : "Clique para ver o código PIX"}" />
+  <meta property="og:image" content="${ogImageUrl}" />
+  <meta property="og:image:width" content="400" />
+  <meta property="og:image:height" content="400" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Pagamento PIX — ${nomeEmpresa}" />
+  <meta name="twitter:image" content="${ogImageUrl}" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -382,7 +407,7 @@ router.get("/px/:code", async (req, res): Promise<void> => {
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
-    res.send(gerarPixHtml(row, config ?? null));
+    res.send(gerarPixHtml(row, config ?? null, getBaseUrl()));
   } catch (e) {
     logger.error({ err: e }, "Erro ao servir página PIX pública");
     res.status(500).send("Erro interno");
@@ -404,7 +429,7 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
       }).from(configuracoesTable).limit(1).catch(() => [null]);
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      res.send(gerarPixHtml(row, config ?? null));
+      res.send(gerarPixHtml(row, config ?? null, getBaseUrl()));
       return;
     }
 
@@ -412,6 +437,23 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
   } catch (e) {
     logger.error({ err: e }, "Erro ao buscar link PIX");
     res.status(500).json({ error: "Erro interno" });
+  }
+});
+
+/** Serve a logo da empresa — usada como og:image nos links PIX */
+router.get("/logo", async (_req, res): Promise<void> => {
+  const logoPath = findLogoPath();
+  if (!logoPath) {
+    res.status(404).send("Logo não encontrada");
+    return;
+  }
+  try {
+    const buffer = readFileSync(logoPath);
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(buffer);
+  } catch {
+    res.status(500).send("Erro ao carregar logo");
   }
 });
 
