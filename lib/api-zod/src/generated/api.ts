@@ -184,6 +184,82 @@ export const GetRelatorioStatsResponse = zod.object({
 });
 
 /**
+ * @summary Relatório detalhado de recebimentos com filtros por período, cliente e agrupamento
+ */
+export const GetRelatorioRecebimentosQueryParams = zod.object({
+  dataInicio: zod.coerce
+    .string()
+    .optional()
+    .describe("Data início no formato YYYY-MM-DD"),
+  dataFim: zod.coerce
+    .string()
+    .optional()
+    .describe("Data fim no formato YYYY-MM-DD"),
+  clienteId: zod.coerce
+    .number()
+    .optional()
+    .describe("Filtrar por cliente específico"),
+  agrupamento: zod
+    .enum(["dia", "mes", "cliente", "forma_pagamento"])
+    .optional()
+    .describe("Critério de agrupamento"),
+});
+
+export const GetRelatorioRecebimentosResponse = zod.object({
+  dataInicio: zod.string(),
+  dataFim: zod.string(),
+  agrupamento: zod.string().optional(),
+  totais: zod.object({
+    totalRecebido: zod.number(),
+    quantidadeFaturas: zod.number(),
+    ticketMedio: zod.number(),
+    maiorRecebimento: zod.number(),
+    menorRecebimento: zod.number(),
+    totalDescontos: zod.number().optional(),
+    totalMultas: zod.number().optional(),
+    totalJuros: zod.number().optional(),
+    totalAcrescimos: zod.number().optional(),
+    totalLiquidoRecebido: zod.number().optional(),
+    mediaRecebimentosDia: zod.number().nullish(),
+  }),
+  linhas: zod.array(
+    zod.object({
+      id: zod.number(),
+      clienteId: zod.number().optional(),
+      clienteNome: zod.string(),
+      descricao: zod.string().nullish(),
+      valor: zod.number(),
+      pagoR: zod.number().nullish(),
+      descontoR: zod.number().nullish(),
+      multaR: zod.number().nullish(),
+      jurosR: zod.number().nullish(),
+      acrescimoR: zod.number().nullish(),
+      dataPagamento: zod.string(),
+      vencimento: zod.string().optional(),
+      formaPagamento: zod.string().nullish(),
+      categoria: zod.string().nullish(),
+      numeroPedido: zod.string().nullish(),
+      parcelaAtual: zod.number().nullish(),
+      parcelaTotal: zod.number().nullish(),
+      referente: zod.string().nullish(),
+      diasAtraso: zod.number().optional(),
+      caixaConta: zod.string().nullish(),
+      detalhePagamento: zod.string().nullish(),
+      nossoNumero: zod.string().nullish(),
+    }),
+  ),
+  grupos: zod.array(
+    zod.object({
+      chave: zod.string(),
+      label: zod.string(),
+      total: zod.number(),
+      quantidade: zod.number(),
+      percentual: zod.number().optional(),
+    }),
+  ),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

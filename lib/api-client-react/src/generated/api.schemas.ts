@@ -952,6 +952,107 @@ export interface PedidookSyncResult {
   duracaoMs?: number;
 }
 
+export interface RelatorioRecebimentoLinha {
+  id: number;
+  clienteId?: number;
+  clienteNome: string;
+  /** @nullable */
+  descricao?: string | null;
+  valor: number;
+  /** @nullable */
+  pagoR?: number | null;
+  /** @nullable */
+  descontoR?: number | null;
+  /** @nullable */
+  multaR?: number | null;
+  /** @nullable */
+  jurosR?: number | null;
+  /** @nullable */
+  acrescimoR?: number | null;
+  dataPagamento: string;
+  vencimento?: string;
+  /** @nullable */
+  formaPagamento?: string | null;
+  /** @nullable */
+  categoria?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  parcelaAtual?: number | null;
+  /** @nullable */
+  parcelaTotal?: number | null;
+  /** @nullable */
+  referente?: string | null;
+  diasAtraso?: number;
+  /** @nullable */
+  caixaConta?: string | null;
+  /** @nullable */
+  detalhePagamento?: string | null;
+  /** @nullable */
+  nossoNumero?: string | null;
+}
+
+export interface RelatorioRecebimentoGrupo {
+  chave: string;
+  label: string;
+  total: number;
+  quantidade: number;
+  percentual?: number;
+}
+
+export interface RelatorioRecebimentoTotais {
+  totalRecebido: number;
+  quantidadeFaturas: number;
+  ticketMedio: number;
+  maiorRecebimento: number;
+  menorRecebimento: number;
+  totalDescontos?: number;
+  totalMultas?: number;
+  totalJuros?: number;
+  totalAcrescimos?: number;
+  totalLiquidoRecebido?: number;
+  /** @nullable */
+  mediaRecebimentosDia?: number | null;
+}
+
+export interface RelatorioRecebimentos {
+  dataInicio: string;
+  dataFim: string;
+  agrupamento?: string;
+  totais: RelatorioRecebimentoTotais;
+  linhas: RelatorioRecebimentoLinha[];
+  grupos: RelatorioRecebimentoGrupo[];
+}
+
+export type GetRelatorioRecebimentosParams = {
+  /**
+   * Data início no formato YYYY-MM-DD
+   */
+  dataInicio?: string;
+  /**
+   * Data fim no formato YYYY-MM-DD
+   */
+  dataFim?: string;
+  /**
+   * Filtrar por cliente específico
+   */
+  clienteId?: number;
+  /**
+   * Critério de agrupamento
+   */
+  agrupamento?: GetRelatorioRecebimentosAgrupamento;
+};
+
+export type GetRelatorioRecebimentosAgrupamento =
+  (typeof GetRelatorioRecebimentosAgrupamento)[keyof typeof GetRelatorioRecebimentosAgrupamento];
+
+export const GetRelatorioRecebimentosAgrupamento = {
+  dia: "dia",
+  mes: "mes",
+  cliente: "cliente",
+  forma_pagamento: "forma_pagamento",
+} as const;
+
 export type ListClientesParams = {
   search?: string;
 };

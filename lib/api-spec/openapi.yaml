@@ -248,6 +248,45 @@ paths:
               schema:
                 $ref: "#/components/schemas/RelatorioStats"
 
+  /relatorios/recebimentos:
+    get:
+      operationId: getRelatorioRecebimentos
+      tags: [relatorios]
+      summary: Relatório detalhado de recebimentos com filtros por período, cliente e agrupamento
+      parameters:
+        - in: query
+          name: dataInicio
+          schema:
+            type: string
+          required: false
+          description: "Data início no formato YYYY-MM-DD"
+        - in: query
+          name: dataFim
+          schema:
+            type: string
+          required: false
+          description: "Data fim no formato YYYY-MM-DD"
+        - in: query
+          name: clienteId
+          schema:
+            type: integer
+          required: false
+          description: "Filtrar por cliente específico"
+        - in: query
+          name: agrupamento
+          schema:
+            type: string
+            enum: [dia, mes, cliente, forma_pagamento]
+          required: false
+          description: "Critério de agrupamento"
+      responses:
+        "200":
+          description: Relatório de recebimentos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelatorioRecebimentos"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -2613,3 +2652,115 @@ components:
             type: string
         duracaoMs:
           type: integer
+
+    RelatorioRecebimentoLinha:
+      type: object
+      required: [id, clienteNome, valor, dataPagamento]
+      properties:
+        id:
+          type: integer
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        descricao:
+          type: ["string", "null"]
+        valor:
+          type: number
+        pagoR:
+          type: ["number", "null"]
+        descontoR:
+          type: ["number", "null"]
+        multaR:
+          type: ["number", "null"]
+        jurosR:
+          type: ["number", "null"]
+        acrescimoR:
+          type: ["number", "null"]
+        dataPagamento:
+          type: string
+        vencimento:
+          type: string
+        formaPagamento:
+          type: ["string", "null"]
+        categoria:
+          type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        parcelaAtual:
+          type: ["integer", "null"]
+        parcelaTotal:
+          type: ["integer", "null"]
+        referente:
+          type: ["string", "null"]
+        diasAtraso:
+          type: integer
+        caixaConta:
+          type: ["string", "null"]
+        detalhePagamento:
+          type: ["string", "null"]
+        nossoNumero:
+          type: ["string", "null"]
+
+    RelatorioRecebimentoGrupo:
+      type: object
+      required: [chave, label, total, quantidade]
+      properties:
+        chave:
+          type: string
+        label:
+          type: string
+        total:
+          type: number
+        quantidade:
+          type: integer
+        percentual:
+          type: number
+
+    RelatorioRecebimentoTotais:
+      type: object
+      required: [totalRecebido, quantidadeFaturas, ticketMedio, maiorRecebimento, menorRecebimento]
+      properties:
+        totalRecebido:
+          type: number
+        quantidadeFaturas:
+          type: integer
+        ticketMedio:
+          type: number
+        maiorRecebimento:
+          type: number
+        menorRecebimento:
+          type: number
+        totalDescontos:
+          type: number
+        totalMultas:
+          type: number
+        totalJuros:
+          type: number
+        totalAcrescimos:
+          type: number
+        totalLiquidoRecebido:
+          type: number
+        mediaRecebimentosDia:
+          type: ["number", "null"]
+
+    RelatorioRecebimentos:
+      type: object
+      required: [linhas, grupos, totais, dataInicio, dataFim]
+      properties:
+        dataInicio:
+          type: string
+        dataFim:
+          type: string
+        agrupamento:
+          type: string
+        totais:
+          $ref: "#/components/schemas/RelatorioRecebimentoTotais"
+        linhas:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatorioRecebimentoLinha"
+        grupos:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatorioRecebimentoGrupo"

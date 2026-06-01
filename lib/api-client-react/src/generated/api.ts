@@ -48,6 +48,7 @@ import type {
   Fatura,
   FaturaInput,
   FaturaUpdate,
+  GetRelatorioRecebimentosParams,
   HabilitarLojaInput,
   HabilitarLojaResult,
   HealthStatus,
@@ -74,6 +75,7 @@ import type {
   PixVincularInput,
   PrimeiroAcessoInput,
   ProcessarResult,
+  RelatorioRecebimentos,
   RelatorioStats,
   ResetarSenhaResult,
   RestaurarBackupInput,
@@ -1076,6 +1078,109 @@ export function useGetRelatorioStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetRelatorioStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Relatório detalhado de recebimentos com filtros por período, cliente e agrupamento
+ */
+export const getGetRelatorioRecebimentosUrl = (
+  params?: GetRelatorioRecebimentosParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/relatorios/recebimentos?${stringifiedParams}`
+    : `/api/relatorios/recebimentos`;
+};
+
+export const getRelatorioRecebimentos = async (
+  params?: GetRelatorioRecebimentosParams,
+  options?: RequestInit,
+): Promise<RelatorioRecebimentos> => {
+  return customFetch<RelatorioRecebimentos>(
+    getGetRelatorioRecebimentosUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetRelatorioRecebimentosQueryKey = (
+  params?: GetRelatorioRecebimentosParams,
+) => {
+  return [`/api/relatorios/recebimentos`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetRelatorioRecebimentosQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRelatorioRecebimentos>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetRelatorioRecebimentosParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRelatorioRecebimentos>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRelatorioRecebimentosQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRelatorioRecebimentos>>
+  > = ({ signal }) =>
+    getRelatorioRecebimentos(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRelatorioRecebimentos>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRelatorioRecebimentosQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRelatorioRecebimentos>>
+>;
+export type GetRelatorioRecebimentosQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Relatório detalhado de recebimentos com filtros por período, cliente e agrupamento
+ */
+
+export function useGetRelatorioRecebimentos<
+  TData = Awaited<ReturnType<typeof getRelatorioRecebimentos>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetRelatorioRecebimentosParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRelatorioRecebimentos>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRelatorioRecebimentosQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

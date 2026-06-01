@@ -5,6 +5,24 @@ import { requireAuth } from "../middleware";
 const router = Router();
 router.use(requireAuth);
 
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+const MONTH_LABELS: Record<string, string> = {
+  "01": "Jan", "02": "Fev", "03": "Mar", "04": "Abr",
+  "05": "Mai", "06": "Jun", "07": "Jul", "08": "Ago",
+  "09": "Set", "10": "Out", "11": "Nov", "12": "Dez",
+};
+
+function labelMes(key: string): string {
+  const [ano, m] = key.split("-");
+  return `${MONTH_LABELS[m] ?? m}/${ano?.slice(2)}`;
+}
+
+function labelDia(dateStr: string): string {
+  const [ano, m, d] = dateStr.split("-");
+  return `${d}/${m}/${ano}`;
+}
+
 router.get("/relatorios/stats", async (req, res): Promise<void> => {
   const faturas = await db.select().from(faturasTable);
   const clientes = await db.select().from(clientesTable);
@@ -114,5 +132,147 @@ router.get("/relatorios/stats", async (req, res): Promise<void> => {
     topDevedores,
   });
 });
+
+// ── Relatório de Recebimentos ──────────────────────────────────────────────────
+router.get("/relatorios/recebimentos", async (req, res): Promise<void> => {
+  const { dataInicio, dataFim, clienteId, agrupamento = "dia" } = req.query as {
+    dataInicio?: string; dataFim?: string; clienteId?: string; agrupamento?: string;
+  };
+
+  const [allFaturas, clientes] = await Promise.all([
+    db.select().from(faturasTable),
+    db.select().from(clientesTable),
+  ]);
+  const clienteMap = Object.fromEntries(clientes.map((c) => [c.id, c.nome]));
+
+  // Determina intervalo padrão: mês atual
+  const hoje = new Date();
+  const defaultInicio = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;
+  const ultimoDia = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const defaultFim = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(ultimoDia).padStart(2, "0")}`;
+
+  const inicio = dataInicio ?? defaultInicio;
+  const fim = dataFim ?? defaultFim;
+  const cId = clienteId ? parseInt(clienteId, 10) : undefined;
+
+  function toDateStr(d: Date): string {
+    return d.toISOString().substring(0, 10);
+  }
+
+  // Filtra apenas faturas pagas no período
+  const pagas = allFaturas.filter((f) => {
+    if (f.status !== "pago") return false;
+    if (!f.dataPagamento) return false;
+    const dp = toDateStr(f.dataPagamento);
+    if (dp < inicio || dp > fim) return false;
+    if (cId !== undefined && f.clienteId !== cId) return false;
+    return true;
+  });
+
+  // Monta linhas enriquecidas
+  const linhas = pagas.map((f) => {
+    const dp = toDateStr(f.dataPagamento!);
+
+    const venc = new Date(f.vencimento + "T00:00:00");
+    const pago = new Date(dp + "T00:00:00");
+    const diasAtraso = Math.max(0, Math.floor((pago.getTime() - venc.getTime()) / 86400000));
+
+    return {
+      id: f.id,
+      clienteId: f.clienteId,
+      clienteNome: clienteMap[f.clienteId] ?? "Desconhecido",
+      descricao: f.descricao ?? null,
+      valor: parseFloat(f.valor),
+      pagoR: f.pagoR ? parseFloat(f.pagoR) : null,
+      descontoR: f.descontoR ? parseFloat(f.descontoR) : null,
+      multaR: f.multaR ? parseFloat(f.multaR) : null,
+      jurosR: f.jurosR ? parseFloat(f.jurosR) : null,
+      acrescimoR: f.acrescimoR ? parseFloat(f.acrescimoR) : null,
+      dataPagamento: dp,
+      vencimento: f.vencimento,
+      formaPagamento: f.formaPagamento ?? null,
+      categoria: f.categoria ?? null,
+      numeroPedido: f.numeroPedido ?? null,
+      parcelaAtual: f.parcelaAtual ?? null,
+      parcelaTotal: f.parcelaTotal ?? null,
+      referente: f.descricao ?? null,
+      diasAtraso,
+      caixaConta: f.caixaConta ?? null,
+      detalhePagamento: f.detalhePagamento ?? null,
+      nossoNumero: f.nossoNumero ?? null,
+    };
+  }).sort((a, b) => a.dataPagamento.localeCompare(b.dataPagamento));
+
+  // Totais
+  const totalRecebido = linhas.reduce((s, l) => s + l.valor, 0);
+  const totalLiquido = linhas.reduce((s, l) => s + (l.pagoR ?? l.valor), 0);
+  const totalDescontos = linhas.reduce((s, l) => s + (l.descontoR ?? 0), 0);
+  const totalMultas = linhas.reduce((s, l) => s + (l.multaR ?? 0), 0);
+  const totalJuros = linhas.reduce((s, l) => s + (l.jurosR ?? 0), 0);
+  const totalAcrescimos = linhas.reduce((s, l) => s + (l.acrescimoR ?? 0), 0);
+  const valores = linhas.map((l) => l.valor);
+  const quantDias = (() => {
+    const d1 = new Date(inicio + "T00:00:00");
+    const d2 = new Date(fim + "T00:00:00");
+    return Math.max(1, Math.floor((d2.getTime() - d1.getTime()) / 86400000) + 1);
+  })();
+
+  const totais = {
+    totalRecebido: round2(totalRecebido),
+    quantidadeFaturas: linhas.length,
+    ticketMedio: linhas.length > 0 ? round2(totalRecebido / linhas.length) : 0,
+    maiorRecebimento: valores.length > 0 ? round2(Math.max(...valores)) : 0,
+    menorRecebimento: valores.length > 0 ? round2(Math.min(...valores)) : 0,
+    totalDescontos: round2(totalDescontos),
+    totalMultas: round2(totalMultas),
+    totalJuros: round2(totalJuros),
+    totalAcrescimos: round2(totalAcrescimos),
+    totalLiquidoRecebido: round2(totalLiquido),
+    mediaRecebimentosDia: linhas.length > 0 ? round2(totalRecebido / quantDias) : null,
+  };
+
+  // Agrupamento
+  const grupoMap: Record<string, { total: number; quantidade: number; label: string }> = {};
+
+  for (const l of linhas) {
+    let chave: string;
+    let label: string;
+
+    if (agrupamento === "mes") {
+      chave = l.dataPagamento.substring(0, 7);
+      label = labelMes(chave);
+    } else if (agrupamento === "cliente") {
+      chave = String(l.clienteId);
+      label = l.clienteNome;
+    } else if (agrupamento === "forma_pagamento") {
+      chave = l.formaPagamento ?? "Não informado";
+      label = l.formaPagamento ?? "Não informado";
+    } else {
+      // dia (default)
+      chave = l.dataPagamento;
+      label = labelDia(l.dataPagamento);
+    }
+
+    if (!grupoMap[chave]) grupoMap[chave] = { total: 0, quantidade: 0, label };
+    grupoMap[chave].total += l.valor;
+    grupoMap[chave].quantidade++;
+  }
+
+  const grupos = Object.entries(grupoMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([chave, g]) => ({
+      chave,
+      label: g.label,
+      total: round2(g.total),
+      quantidade: g.quantidade,
+      percentual: totalRecebido > 0 ? round2((g.total / totalRecebido) * 100) : 0,
+    }));
+
+  res.json({ dataInicio: inicio, dataFim: fim, agrupamento, totais, linhas, grupos });
+});
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
 
 export default router;
