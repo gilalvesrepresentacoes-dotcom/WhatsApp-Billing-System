@@ -632,8 +632,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
           multaR: c.valor_multa != null && c.valor_multa > 0 ? String(c.valor_multa) : null,
           jurosMensalPercent: c.percentual_juros_mensal != null && c.percentual_juros_mensal > 0 ? String(c.percentual_juros_mensal) : null,
           jurosR: c.valor_juros != null && c.valor_juros > 0 ? String(c.valor_juros) : null,
-          parcelaAtual: null,
-          parcelaTotal: null,
+          parcelaAtual: 1,
+          parcelaTotal: 1,
           descricao,
         });
       } else {
@@ -683,8 +683,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
         vencimento,
         status: statusFinal,
         pagoR: statusFinal === "pago" ? valorCalculado.toFixed(2) : null,
-        parcelaAtual: null,
-        parcelaTotal: null,
+        parcelaAtual: 1,
+        parcelaTotal: 1,
         descricao,
       });
     } else {

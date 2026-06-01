@@ -186,10 +186,10 @@ export function resolverTemplate(
   const emissao = fatura.emissaoPedido ?? fatura.emissao ?? fatura.vencimento;
   const primeiroNome = fatura.clienteNome.split(" ")[0];
 
+  const parcelaAtualEfetivo = fatura.parcelaAtual ?? 1;
+  const parcelaTotalEfetivo = fatura.parcelaTotal ?? 1;
   const numeroPedidoParcela = fatura.numeroPedido
-    ? fatura.parcelaAtual && fatura.parcelaTotal && fatura.parcelaTotal > 1
-      ? `${fatura.numeroPedido}-${fatura.parcelaAtual}/${fatura.parcelaTotal}`
-      : fatura.numeroPedido
+    ? `${fatura.numeroPedido} ${parcelaAtualEfetivo}/${parcelaTotalEfetivo}`
     : "—";
 
   const usarParcelas =
@@ -232,7 +232,9 @@ export function resolverTemplate(
         return `${fatura.parcelaAtual}/${fatura.parcelaTotal}`;
       }
       const m = (fatura.descricao ?? "").match(/\bParcela\s+(\d+)\s*\/\s*(\d+)/i);
-      return m ? `${m[1]}/${m[2]}` : "";
+      if (m) return `${m[1]}/${m[2]}`;
+      // Pagamento único sem dados de parcela → trata como 1/1
+      return "1/1";
     })(),
     parcela: (() => {
       const total = fatura.parcelaTotal
