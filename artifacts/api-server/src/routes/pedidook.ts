@@ -155,6 +155,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
     caixaConta: string | null;
     categoria: string | null;
     carteiraCnab: string | null;
+    linkPagamento: string | null;
+    infinitepayLink: string | null;
+    infinitepayOrderNsu: string | null;
+    infinitepaySlug: string | null;
+    infinitepayStatus: string | null;
   };
   const dadosLocais = new Map<string, DadosLocaisSalvos>();
   if (!alteradoApos) {
@@ -170,6 +175,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
           caixaConta: faturasTable.caixaConta,
           categoria: faturasTable.categoria,
           carteiraCnab: faturasTable.carteiraCnab,
+          linkPagamento: faturasTable.linkPagamento,
+          infinitepayLink: faturasTable.infinitepayLink,
+          infinitepayOrderNsu: faturasTable.infinitepayOrderNsu,
+          infinitepaySlug: faturasTable.infinitepaySlug,
+          infinitepayStatus: faturasTable.infinitepayStatus,
         })
         .from(faturasTable)
         .where(isNotNull(faturasTable.pedidookPedidoId));
@@ -234,12 +244,17 @@ export async function executarSync(alteradoApos?: string): Promise<{
     // Remove clientes originados do PedidoOk que não possuem faturas vinculadas
     // (faturas manuais preservam o cliente). Após a limpeza, o upsert reimporta
     // todos os clientes com dados atualizados, eliminando registros obsoletos.
+    // Clientes com histórico de mensagens NÃO são apagados para preservar o
+    // histórico — o upsert seguinte os atualizará via onConflictDoUpdate.
     try {
       const rc = await db.execute(sql`
         DELETE FROM clientes
         WHERE pedidook_cliente_id IS NOT NULL
           AND NOT EXISTS (
             SELECT 1 FROM faturas WHERE faturas.cliente_id = clientes.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM historico_mensagens WHERE historico_mensagens.cliente_id = clientes.id
           )
       `);
       const clientesRemovidos = typeof rc.rowCount === "number" ? rc.rowCount : 0;
@@ -884,6 +899,12 @@ export async function executarSync(alteradoApos?: string): Promise<{
         if (salvo.caixaConta && !atual.caixaConta) patch.caixaConta = salvo.caixaConta;
         if (salvo.categoria && !atual.categoria) patch.categoria = salvo.categoria;
         if (salvo.carteiraCnab && !atual.carteiraCnab) patch.carteiraCnab = salvo.carteiraCnab;
+        // links de pagamento: PedidoOk não conhece esses campos — restaura sempre
+        if (salvo.linkPagamento) patch.linkPagamento = salvo.linkPagamento;
+        if (salvo.infinitepayLink) patch.infinitepayLink = salvo.infinitepayLink;
+        if (salvo.infinitepayOrderNsu) patch.infinitepayOrderNsu = salvo.infinitepayOrderNsu;
+        if (salvo.infinitepaySlug) patch.infinitepaySlug = salvo.infinitepaySlug;
+        if (salvo.infinitepayStatus) patch.infinitepayStatus = salvo.infinitepayStatus;
 
         if (Object.keys(patch).length === 0) continue;
 
