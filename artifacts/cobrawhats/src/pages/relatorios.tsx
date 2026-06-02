@@ -116,12 +116,12 @@ function anoAnterior(): [string, string] {
 }
 
 type Preset = "mes_atual" | "mes_anterior" | "ultimos_3" | "ano_atual" | "ano_anterior" | "personalizado";
-const PRESETS: { value: Preset; label: string; fn: () => [string, string] }[] = [
-  { value: "mes_atual",    label: "Este mês",       fn: mesAtual },
-  { value: "mes_anterior", label: "Mês anterior",   fn: mesAnterior },
-  { value: "ultimos_3",    label: "Últimos 3 meses",fn: ultimos3Meses },
-  { value: "ano_atual",    label: "Este ano",        fn: anoAtual },
-  { value: "ano_anterior", label: "Ano anterior",    fn: anoAnterior },
+const PRESETS: { value: Preset; label: string; fn: () => [string, string]; colors: string; activeColors: string }[] = [
+  { value: "mes_atual",    label: "Este mês",        fn: mesAtual,        colors: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",  activeColors: "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" },
+  { value: "mes_anterior", label: "Mês anterior",    fn: mesAnterior,     colors: "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100",                  activeColors: "bg-sky-500 text-white border-sky-500 hover:bg-sky-600" },
+  { value: "ultimos_3",    label: "Últimos 3 meses", fn: ultimos3Meses,   colors: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100",       activeColors: "bg-violet-500 text-white border-violet-500 hover:bg-violet-600" },
+  { value: "ano_atual",    label: "Este ano",         fn: anoAtual,        colors: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100",           activeColors: "bg-amber-500 text-white border-amber-500 hover:bg-amber-600" },
+  { value: "ano_anterior", label: "Ano anterior",     fn: anoAnterior,     colors: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100",               activeColors: "bg-rose-500 text-white border-rose-500 hover:bg-rose-600" },
 ];
 
 // ── Export helpers ──────────────────────────────────────────────────────────────
@@ -470,9 +470,12 @@ function TabRecebimentos({ empresa }: { empresa: string }) {
                 {PRESETS.map((p) => (
                   <Button
                     key={p.value}
-                    variant={preset === p.value ? "default" : "outline"}
+                    variant="outline"
                     size="sm"
-                    className="h-8 text-xs"
+                    className={cn(
+                      "h-8 text-xs border font-medium transition-all",
+                      preset === p.value ? p.activeColors : p.colors
+                    )}
                     onClick={() => applyPreset(p.value)}
                   >
                     {p.label}
