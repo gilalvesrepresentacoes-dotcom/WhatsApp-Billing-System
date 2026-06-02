@@ -441,6 +441,7 @@ export default function CobrancaAtiva() {
           })
         )
       );
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
       toast({ title: `${faturaIds.length} envio(s) registrado(s) no histórico.` });
     } catch {
       toast({ title: "Erro ao registrar envios", variant: "destructive" });

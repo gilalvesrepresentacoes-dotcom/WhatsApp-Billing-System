@@ -4,6 +4,7 @@ import {
   useRegistrarHistoricoMensagem,
   useGetConfiguracoes,
   getListHistoricoMensagensQueryKey,
+  getListFaturasQueryKey,
   useListFaturas,
   useCreateEnvio,
   getListEnviosQueryKey,
@@ -388,6 +389,8 @@ export function FaturaComposerDialog({
     }
   }
 
+  const tipoEnvio = tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado;
+
   async function handleSalvarEnvio() {
     setSalvandoEnvio(true);
     try {
@@ -396,12 +399,15 @@ export function FaturaComposerDialog({
           faturaId: fatura.id,
           clienteNome: fatura.clienteNome,
           telefone: fatura.clienteTelefone ?? "",
-          tipoMensagem: tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado,
+          tipoMensagem: tipoEnvio,
           mensagem,
           status: "simulado",
         },
       });
-      queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() }),
+      ]);
       toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios." });
     } catch {
       toast({ title: "Erro ao salvar", variant: "destructive" });
@@ -425,18 +431,39 @@ export function FaturaComposerDialog({
     const url = `https://wa.me/${fullPhone}?text=${encodeURIComponent(mensagem)}`;
     window.open(url, "_blank");
 
+    // Registra no histórico de mensagens do cliente
     registrar.mutate(
       {
         id: fatura.clienteId,
         data: {
           faturaId: fatura.id,
-          tipoMensagem: tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado,
+          tipoMensagem: tipoEnvio,
           mensagem,
         },
       },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListHistoricoMensagensQueryKey(fatura.clienteId) });
+        },
+      }
+    );
+
+    // Cria envio para atualizar "Última Ação" nas telas de Faturas e Cobrança Ativa
+    createEnvio.mutate(
+      {
+        data: {
+          faturaId: fatura.id,
+          clienteNome: fatura.clienteNome,
+          telefone: fatura.clienteTelefone ?? "",
+          tipoMensagem: tipoEnvio,
+          mensagem,
+          status: "simulado",
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
         },
       }
     );
