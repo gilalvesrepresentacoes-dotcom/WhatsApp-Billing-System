@@ -7,6 +7,7 @@ import {
   useGetRelatorioRecebimentos,
   useListClientes,
   useGetConfiguracoes,
+  type Cliente,
   type RelatorioRecebimentoLinha,
   type RelatorioRecebimentos,
 } from "@workspace/api-client-react";
@@ -20,6 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Check } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -294,6 +298,85 @@ async function exportarExcel(dados: RelatorioRecebimentos, empresa: string) {
   );
 }
 
+// ── Combobox de Cliente ────────────────────────────────────────────────────────
+
+function ClienteCombobox({
+  clientes,
+  value,
+  onChange,
+}: {
+  clientes: Cliente[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const selectedNome = value
+    ? (clientes.find((c) => String(c.id) === value)?.nome ?? "")
+    : "";
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return clientes;
+    const q = search.toLowerCase();
+    return clientes.filter((c) => c.nome.toLowerCase().includes(q));
+  }, [clientes, search]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="h-8 w-52 justify-between text-xs font-normal"
+        >
+          <span className="truncate">
+            {selectedNome || "Todos os clientes"}
+          </span>
+          <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-0" align="start">
+        <Command shouldFilter={false}>
+          <CommandInput
+            placeholder="Buscar cliente..."
+            value={search}
+            onValueChange={setSearch}
+            className="h-8 text-xs"
+          />
+          <CommandList>
+            <CommandEmpty className="py-2 text-xs text-center text-muted-foreground">
+              Nenhum cliente encontrado.
+            </CommandEmpty>
+            <CommandGroup>
+              <CommandItem
+                value=""
+                onSelect={() => { onChange(""); setSearch(""); setOpen(false); }}
+                className="text-xs"
+              >
+                <Check className={cn("mr-2 h-3 w-3", !value ? "opacity-100" : "opacity-0")} />
+                Todos os clientes
+              </CommandItem>
+              {filtered.map((c) => (
+                <CommandItem
+                  key={c.id}
+                  value={String(c.id)}
+                  onSelect={(v) => { onChange(v); setSearch(""); setOpen(false); }}
+                  className="text-xs"
+                >
+                  <Check className={cn("mr-2 h-3 w-3", value === String(c.id) ? "opacity-100" : "opacity-0")} />
+                  {c.nome}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ── Aba Recebimentos ───────────────────────────────────────────────────────────
 
 type SortField = keyof RelatorioRecebimentoLinha;
@@ -420,20 +503,14 @@ function TabRecebimentos({ empresa }: { empresa: string }) {
               </div>
             </div>
 
-            {/* Cliente */}
+            {/* Cliente — combobox com busca */}
             <div className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground font-medium">Cliente</span>
-              <Select value={clienteId || "todos"} onValueChange={(v) => { setClienteId(v === "todos" ? "" : v); setPage(0); }}>
-                <SelectTrigger className="h-8 text-xs w-48">
-                  <SelectValue placeholder="Todos os clientes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Todos os clientes</SelectItem>
-                  {clientes?.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ClienteCombobox
+                clientes={clientes ?? []}
+                value={clienteId}
+                onChange={(v) => { setClienteId(v); setPage(0); }}
+              />
             </div>
 
             {/* Agrupamento */}
