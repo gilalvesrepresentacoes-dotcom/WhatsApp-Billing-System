@@ -116,12 +116,12 @@ function anoAnterior(): [string, string] {
 }
 
 type Preset = "mes_atual" | "mes_anterior" | "ultimos_3" | "ano_atual" | "ano_anterior" | "personalizado";
-const PRESETS: { value: Preset; label: string; fn: () => [string, string]; colors: string; activeColors: string }[] = [
-  { value: "mes_atual",    label: "Este mês",        fn: mesAtual,        colors: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",  activeColors: "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" },
-  { value: "mes_anterior", label: "Mês anterior",    fn: mesAnterior,     colors: "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100",                  activeColors: "bg-sky-500 text-white border-sky-500 hover:bg-sky-600" },
-  { value: "ultimos_3",    label: "Últimos 3 meses", fn: ultimos3Meses,   colors: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100",       activeColors: "bg-violet-500 text-white border-violet-500 hover:bg-violet-600" },
-  { value: "ano_atual",    label: "Este ano",         fn: anoAtual,        colors: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100",           activeColors: "bg-amber-500 text-white border-amber-500 hover:bg-amber-600" },
-  { value: "ano_anterior", label: "Ano anterior",     fn: anoAnterior,     colors: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100",               activeColors: "bg-rose-500 text-white border-rose-500 hover:bg-rose-600" },
+const PRESETS: { value: Preset; label: string; fn: () => [string, string] }[] = [
+  { value: "mes_atual",    label: "Este mês",        fn: mesAtual },
+  { value: "mes_anterior", label: "Mês anterior",    fn: mesAnterior },
+  { value: "ultimos_3",    label: "Últimos 3 meses", fn: ultimos3Meses },
+  { value: "ano_atual",    label: "Este ano",         fn: anoAtual },
+  { value: "ano_anterior", label: "Ano anterior",     fn: anoAnterior },
 ];
 
 // ── Export helpers ──────────────────────────────────────────────────────────────
@@ -462,91 +462,79 @@ function TabRecebimentos({ empresa }: { empresa: string }) {
   return (
     <div className="space-y-4">
       {/* ── Barra de Filtros ── */}
-      <Card className="border-emerald-100/80 overflow-hidden">
-        <div className="bg-gradient-to-r from-emerald-50/70 via-sky-50/50 via-violet-50/40 to-amber-50/50 border-b border-white/60">
-          <CardContent className="py-3 px-4">
-            <div className="flex flex-wrap gap-2 items-end">
-
-              {/* Presets */}
-              <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-emerald-700/70 font-semibold uppercase tracking-wide">Período</span>
-                <div className="flex gap-1 flex-wrap">
-                  {PRESETS.map((p) => (
-                    <Button
-                      key={p.value}
-                      variant="outline"
-                      size="sm"
-                      className={cn(
-                        "h-7 text-xs border font-medium transition-all shadow-none",
-                        preset === p.value ? p.activeColors : p.colors
-                      )}
-                      onClick={() => applyPreset(p.value)}
-                    >
-                      {p.label}
-                    </Button>
-                  ))}
-                </div>
+      <Card>
+        <CardContent className="py-4">
+          <div className="flex flex-wrap gap-3 items-end">
+            {/* Presets */}
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground font-medium">Período</span>
+              <div className="flex gap-1 flex-wrap">
+                {PRESETS.map((p) => (
+                  <Button
+                    key={p.value}
+                    variant={preset === p.value ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => applyPreset(p.value)}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
               </div>
+            </div>
 
-              {/* Separador visual */}
-              <div className="self-stretch w-px bg-white/80 mx-1 rounded-full hidden sm:block" />
-
-              {/* Datas customizadas */}
-              <div className="flex gap-2 items-end">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] text-sky-700/70 font-semibold uppercase tracking-wide">De</span>
-                  <Input
-                    type="date"
-                    value={dataInicio}
-                    onChange={(e) => { setRange([e.target.value, dataFim]); setPreset("personalizado"); }}
-                    className="h-7 text-xs w-34 bg-sky-50/70 border-sky-200/80 text-sky-900 focus-visible:ring-sky-300"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] text-violet-700/70 font-semibold uppercase tracking-wide">Até</span>
-                  <Input
-                    type="date"
-                    value={dataFim}
-                    onChange={(e) => { setRange([dataInicio, e.target.value]); setPreset("personalizado"); }}
-                    className="h-7 text-xs w-34 bg-violet-50/70 border-violet-200/80 text-violet-900 focus-visible:ring-violet-300"
-                  />
-                </div>
-              </div>
-
-              {/* Separador visual */}
-              <div className="self-stretch w-px bg-white/80 mx-1 rounded-full hidden sm:block" />
-
-              {/* Cliente — combobox com busca */}
+            {/* Datas customizadas */}
+            <div className="flex gap-2 items-end">
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-amber-700/70 font-semibold uppercase tracking-wide">Cliente</span>
-                <ClienteCombobox
-                  clientes={clientes ?? []}
-                  value={clienteId}
-                  onChange={(v) => { setClienteId(v); setPage(0); }}
-                  className="bg-amber-50/70 border-amber-200/80 text-amber-900 hover:bg-amber-100/70"
+                <span className="text-xs text-muted-foreground font-medium">De</span>
+                <Input
+                  type="date"
+                  value={dataInicio}
+                  onChange={(e) => { setRange([e.target.value, dataFim]); setPreset("personalizado"); }}
+                  className="h-8 text-xs w-36"
                 />
               </div>
-
-              {/* Agrupamento */}
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-rose-700/70 font-semibold uppercase tracking-wide">Agrupar por</span>
-                <Select value={agrupamento} onValueChange={(v) => setAgrupamento(v as typeof agrupamento)}>
-                  <SelectTrigger className="h-7 text-xs w-42 bg-rose-50/70 border-rose-200/80 text-rose-900 focus:ring-rose-300">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dia">Dia</SelectItem>
-                    <SelectItem value="mes">Mês</SelectItem>
-                    <SelectItem value="cliente">Cliente</SelectItem>
-                    <SelectItem value="forma_pagamento">Forma de Pagamento</SelectItem>
-                  </SelectContent>
-                </Select>
+                <span className="text-xs text-muted-foreground font-medium">Até</span>
+                <Input
+                  type="date"
+                  value={dataFim}
+                  onChange={(e) => { setRange([dataInicio, e.target.value]); setPreset("personalizado"); }}
+                  className="h-8 text-xs w-36"
+                />
               </div>
+            </div>
 
-              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-emerald-700 hover:bg-emerald-100/60 hover:text-emerald-800 self-end" onClick={() => refetch()}>
-                <RefreshCw className="h-3 w-3" />
-                Atualizar
-              </Button>
+            {/* Cliente — combobox com busca */}
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground font-medium">Cliente</span>
+              <ClienteCombobox
+                clientes={clientes ?? []}
+                value={clienteId}
+                onChange={(v) => { setClienteId(v); setPage(0); }}
+              />
+            </div>
+
+            {/* Agrupamento */}
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground font-medium">Agrupar por</span>
+              <Select value={agrupamento} onValueChange={(v) => setAgrupamento(v as typeof agrupamento)}>
+                <SelectTrigger className="h-8 text-xs w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dia">Dia</SelectItem>
+                  <SelectItem value="mes">Mês</SelectItem>
+                  <SelectItem value="cliente">Cliente</SelectItem>
+                  <SelectItem value="forma_pagamento">Forma de Pagamento</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={() => refetch()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Atualizar
+            </Button>
 
             {/* Export */}
             <div className="ml-auto flex gap-2">
@@ -573,7 +561,6 @@ function TabRecebimentos({ empresa }: { empresa: string }) {
             </div>
           </div>
         </CardContent>
-        </div>
       </Card>
 
       {/* ── KPI Cards ── */}
