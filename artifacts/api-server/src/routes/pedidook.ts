@@ -631,6 +631,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
         // Considera pago se há data de pagamento (inclui pagamento parcial com
         // renegociação do saldo em nova cobrança) OU se valor_pago >= valor.
         const isPago = c.pagamento != null || ((c.valor_pago ?? 0) >= c.valor && c.valor > 0);
+        const dataPagamentoCobranca = isPago
+          ? c.pagamento
+            ? new Date(c.pagamento)
+            : new Date((toDateBR(c.vencimento) ?? baseDate) + "T12:00:00")
+          : null;
         const descricao = p.numero != null ? `Pedido #${p.numero}` : "Pedido PedidoOk";
         faturaRows.push({
           ...camposBase,
@@ -639,7 +644,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
           vencimento: toDateBR(c.vencimento) ?? baseDate,
           status: isPago ? "pago" : statusPedido,
           pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
-          dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
+          dataPagamento: dataPagamentoCobranca,
           formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
           detalhePagamento: c.detalhe_forma_pagamento || null,
           observacao: c.observacao ?? p.observacao_cliente ?? null,
@@ -660,6 +665,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
           // Considera pago se há data de pagamento (inclui pagamento parcial com
           // renegociação do saldo em nova cobrança) OU se valor_pago >= valor.
           const isPago = c.pagamento != null || ((c.valor_pago ?? 0) >= c.valor && c.valor > 0);
+          const dataPagamentoParc = isPago
+            ? c.pagamento
+              ? new Date(c.pagamento)
+              : new Date((toDateBR(c.vencimento) ?? baseDate) + "T12:00:00")
+            : null;
           const descricao = p.numero != null
             ? `Pedido #${p.numero} - Parcela ${parcelaNum}/${numCobrancas}`
             : `Pedido PedidoOk - Parcela ${parcelaNum}/${numCobrancas}`;
@@ -670,7 +680,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
             vencimento: toDateBR(c.vencimento) ?? baseDate,
             status: isPago ? "pago" : statusPedido,
             pagoR: isPago ? (c.valor_pago ?? c.valor).toFixed(2) : null,
-            dataPagamento: isPago && c.pagamento ? new Date(c.pagamento) : null,
+            dataPagamento: dataPagamentoParc,
             formaPagamento: c.forma_pagamento || p.forma_pagamento || null,
             detalhePagamento: c.detalhe_forma_pagamento || null,
             observacao: c.observacao ?? p.observacao_cliente ?? null,
@@ -834,8 +844,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
             // Quando já estava 'pago' localmente mas PedidoOk diz outra coisa, mantém local.
             status: sql`CASE WHEN faturas.status = 'pago' THEN 'pago' ELSE excluded.status END`,
             dataPagamento: sql`CASE
-              WHEN faturas.status = 'pago' THEN faturas.data_pagamento
-              WHEN excluded.status = 'pago' THEN COALESCE(faturas.data_pagamento, NOW())
+              WHEN faturas.status = 'pago' THEN COALESCE(faturas.data_pagamento, excluded.data_pagamento, excluded.vencimento::date)
+              WHEN excluded.status = 'pago' THEN COALESCE(excluded.data_pagamento, faturas.data_pagamento, excluded.vencimento::date)
               ELSE faturas.data_pagamento
             END`,
             pagoR: sql`CASE
@@ -871,6 +881,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
         const [atual] = await db
           .select({
             status: faturasTable.status,
+            dataPagamento: faturasTable.dataPagamento,
             nossoNumero: faturasTable.nossoNumero,
             caixaConta: faturasTable.caixaConta,
             categoria: faturasTable.categoria,
@@ -894,6 +905,10 @@ export async function executarSync(alteradoApos?: string): Promise<{
           patch.pagoR = salvo.pagoR;
           patch.dataPagamento = salvo.dataPagamento;
           if (salvo.formaPagamento) patch.formaPagamento = salvo.formaPagamento;
+        }
+        // dataPagamento: reimportação veio com status pago mas sem data — restaura a data salva
+        if (atual.status === "pago" && !atual.dataPagamento && salvo.dataPagamento) {
+          patch.dataPagamento = salvo.dataPagamento;
         }
         // campos organizacionais: restaura se a reimportação veio com NULL
         if (salvo.caixaConta && !atual.caixaConta) patch.caixaConta = salvo.caixaConta;
