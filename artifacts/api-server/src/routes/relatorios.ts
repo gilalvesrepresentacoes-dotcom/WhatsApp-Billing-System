@@ -204,13 +204,15 @@ router.get("/relatorios/recebimentos", async (req, res): Promise<void> => {
   }).sort((a, b) => a.dataPagamento.localeCompare(b.dataPagamento));
 
   // Totais
-  const totalRecebido = linhas.reduce((s, l) => s + l.valor, 0);
-  const totalLiquido = linhas.reduce((s, l) => s + (l.pagoR ?? l.valor), 0);
+  // valorTotal = valor da fatura + multas + juros (o que realmente foi recebido)
+  const valorTotal = (l: (typeof linhas)[number]) => l.valor + (l.multaR ?? 0) + (l.jurosR ?? 0);
+  const totalRecebido = linhas.reduce((s, l) => s + valorTotal(l), 0);
+  const totalLiquido = linhas.reduce((s, l) => s + (l.pagoR ?? valorTotal(l)), 0);
   const totalDescontos = linhas.reduce((s, l) => s + (l.descontoR ?? 0), 0);
   const totalMultas = linhas.reduce((s, l) => s + (l.multaR ?? 0), 0);
   const totalJuros = linhas.reduce((s, l) => s + (l.jurosR ?? 0), 0);
   const totalAcrescimos = linhas.reduce((s, l) => s + (l.acrescimoR ?? 0), 0);
-  const valores = linhas.map((l) => l.valor);
+  const valores = linhas.map((l) => valorTotal(l));
   const quantDias = (() => {
     const d1 = new Date(inicio + "T00:00:00");
     const d2 = new Date(fim + "T00:00:00");
@@ -254,7 +256,7 @@ router.get("/relatorios/recebimentos", async (req, res): Promise<void> => {
     }
 
     if (!grupoMap[chave]) grupoMap[chave] = { total: 0, quantidade: 0, label };
-    grupoMap[chave].total += l.valor;
+    grupoMap[chave].total += valorTotal(l);
     grupoMap[chave].quantidade++;
   }
 
