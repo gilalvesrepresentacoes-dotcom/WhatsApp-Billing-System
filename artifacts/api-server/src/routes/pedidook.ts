@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { eq, isNotNull, count, sql, isNull, inArray, and, ne } from "drizzle-orm";
-import { db, clientesTable, faturasTable, configuracoesTable } from "@workspace/db";
+import { db, clientesTable, faturasTable, configuracoesTable, enviosTable, historicoMensagensTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
   isPedidookConfigured,
@@ -147,6 +147,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // após o upsert para qualquer row que não trouxe esses valores do PedidoOk.
   // Formato: pedidookPedidoId → campos a preservar
   type DadosLocaisSalvos = {
+    oldId: number;
     status: string;
     pagoR: string | null;
     dataPagamento: Date | null;
@@ -162,10 +163,18 @@ export async function executarSync(alteradoApos?: string): Promise<{
     infinitepayStatus: string | null;
   };
   const dadosLocais = new Map<string, DadosLocaisSalvos>();
+
+  // Envios e historico_mensagens serão perdidos pelo cascade/set-null durante a
+  // deleção das faturas. Salvamos aqui para restaurar com os novos IDs após o upsert.
+  type SavedEnvio = Omit<typeof enviosTable.$inferSelect, "id">;
+  const savedEnvios: (SavedEnvio & { oldFaturaId: number })[] = [];
+  const savedHistoricoLinks: { historicoId: number; oldFaturaId: number }[] = [];
+
   if (!alteradoApos) {
     try {
       const rows = await db
         .select({
+          id: faturasTable.id,
           pedidookPedidoId: faturasTable.pedidookPedidoId,
           status: faturasTable.status,
           pagoR: faturasTable.pagoR,
@@ -184,11 +193,36 @@ export async function executarSync(alteradoApos?: string): Promise<{
         .from(faturasTable)
         .where(isNotNull(faturasTable.pedidookPedidoId));
       for (const r of rows) {
-        if (r.pedidookPedidoId) dadosLocais.set(r.pedidookPedidoId, r);
+        if (r.pedidookPedidoId) dadosLocais.set(r.pedidookPedidoId, { ...r, oldId: r.id });
       }
       logger.info({ count: dadosLocais.size }, "dados locais salvos antes do resync");
     } catch (e) {
       logger.warn({ err: e }, "Falha ao salvar dados locais antes do sync");
+    }
+
+    // Salva envios (cascade delete) e links de historico_mensagens (set null)
+    if (dadosLocais.size > 0) {
+      const oldIds = [...dadosLocais.values()].map((d) => d.oldId);
+      const SAVE_BATCH = 200; // BATCH ainda não foi declarado aqui (está abaixo)
+      try {
+        for (let i = 0; i < oldIds.length; i += SAVE_BATCH) {
+          const lote = oldIds.slice(i, i + SAVE_BATCH);
+          const envioRows = await db.select().from(enviosTable).where(inArray(enviosTable.faturaId, lote));
+          for (const e of envioRows) {
+            savedEnvios.push({ ...e, oldFaturaId: e.faturaId });
+          }
+          const histRows = await db
+            .select({ id: historicoMensagensTable.id, faturaId: historicoMensagensTable.faturaId })
+            .from(historicoMensagensTable)
+            .where(and(isNotNull(historicoMensagensTable.faturaId), inArray(historicoMensagensTable.faturaId, lote)));
+          for (const h of histRows) {
+            if (h.faturaId) savedHistoricoLinks.push({ historicoId: h.id, oldFaturaId: h.faturaId });
+          }
+        }
+        logger.info({ envios: savedEnvios.length, historicoLinks: savedHistoricoLinks.length }, "envios e historico salvos antes do resync");
+      } catch (e) {
+        logger.warn({ err: e }, "Falha ao salvar envios/historico antes do sync");
+      }
     }
   }
 
@@ -935,6 +969,70 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
     if (restaurados > 0) {
       logger.info({ restaurados }, "dados locais restaurados após resync");
+    }
+  }
+
+  // ── Restaurar envios e re-linkar historico_mensagens ────────────────────────
+  // Após o resync completo, as faturas PedidoOk têm novos IDs. Aqui:
+  // 1) Reconstrói o mapa oldId → newId usando pedidookPedidoId como chave
+  // 2) Re-insere envios (que foram cascade-deleted) com os novos faturaId
+  // 3) Atualiza historico_mensagens.fatura_id de NULL para o novo ID
+  if ((savedEnvios.length > 0 || savedHistoricoLinks.length > 0) && dadosLocais.size > 0) {
+    try {
+      // Busca novos IDs das faturas reimportadas
+      const pedidookIds = [...dadosLocais.keys()];
+      const oldToNew = new Map<number, number>();
+      for (let i = 0; i < pedidookIds.length; i += BATCH * 4) {
+        const lote = pedidookIds.slice(i, i + BATCH * 4);
+        const newRows = await db
+          .select({ id: faturasTable.id, pedidookPedidoId: faturasTable.pedidookPedidoId })
+          .from(faturasTable)
+          .where(inArray(faturasTable.pedidookPedidoId, lote));
+        for (const row of newRows) {
+          const salvo = dadosLocais.get(row.pedidookPedidoId!);
+          if (salvo) oldToNew.set(salvo.oldId, row.id);
+        }
+      }
+
+      // Re-inserir envios com novos faturaId
+      if (savedEnvios.length > 0) {
+        const paraReinserir = savedEnvios
+          .filter((e) => oldToNew.has(e.oldFaturaId))
+          .map((e) => ({
+            faturaId: oldToNew.get(e.oldFaturaId)!,
+            clienteNome: e.clienteNome,
+            telefone: e.telefone,
+            tipoMensagem: e.tipoMensagem,
+            mensagem: e.mensagem,
+            status: e.status,
+            criadoEm: e.criadoEm,
+          }));
+        for (let i = 0; i < paraReinserir.length; i += BATCH) {
+          const lote = paraReinserir.slice(i, i + BATCH);
+          await db.insert(enviosTable).values(lote).catch((e) =>
+            logger.warn({ err: e, lote: i }, "Falha ao restaurar lote de envios"),
+          );
+        }
+        logger.info({ restaurados: paraReinserir.length, semMapeamento: savedEnvios.length - paraReinserir.length }, "envios restaurados após resync");
+      }
+
+      // Re-linkar historico_mensagens.fatura_id com novos IDs
+      if (savedHistoricoLinks.length > 0) {
+        let histRelinks = 0;
+        for (const { historicoId, oldFaturaId } of savedHistoricoLinks) {
+          const newId = oldToNew.get(oldFaturaId);
+          if (!newId) continue;
+          await db
+            .update(historicoMensagensTable)
+            .set({ faturaId: newId })
+            .where(eq(historicoMensagensTable.id, historicoId))
+            .catch((e) => logger.warn({ err: e, historicoId }, "Falha ao re-linkar historico_mensagem"));
+          histRelinks++;
+        }
+        logger.info({ histRelinks }, "historico_mensagens re-linkados após resync");
+      }
+    } catch (e) {
+      logger.warn({ err: e }, "Falha no restore de envios/historico pós-resync");
     }
   }
 
