@@ -262,6 +262,9 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
       setCopied(true);
       toast({ title: "Mensagem copiada!" });
       setTimeout(() => setCopied(false), 2500);
+      if (item.faturaId && !savedToHistory) {
+        setShowConfirmSalvar(true);
+      }
     } else {
       toast({ title: "Erro ao copiar", variant: "destructive" });
     }
@@ -463,28 +466,11 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
               <ExternalLink className="h-4 w-4" /> Abrir no WhatsApp
             </Button>
           </div>
-          <Button
-            variant={savedToHistory ? "default" : "outline"}
-            className={cn("w-full gap-2", savedToHistory && "bg-blue-600 hover:bg-blue-700 text-white")}
-            onClick={() => {
-              if (!item.faturaId) {
-                toast({
-                  title: "Sem fatura vinculada",
-                  description: "Vincule esta extração a uma fatura para salvar no histórico.",
-                  variant: "destructive",
-                });
-                return;
-              }
-              setShowConfirmSalvar(true);
-            }}
-            disabled={createEnvio.isPending || savedToHistory}
-          >
-            {savedToHistory
-              ? <><Check className="h-4 w-4" /> Salvo no histórico</>
-              : createEnvio.isPending
-                ? <><BookMarked className="h-4 w-4 animate-pulse" /> Salvando...</>
-                : <><BookMarked className="h-4 w-4" /> Salvar no histórico de envios</>}
-          </Button>
+          {savedToHistory && (
+            <div className="flex items-center justify-center gap-1.5 text-sm text-emerald-600 font-medium">
+              <Check className="h-4 w-4" /> Salvo no histórico de envios
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
