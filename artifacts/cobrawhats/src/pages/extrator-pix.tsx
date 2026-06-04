@@ -23,9 +23,9 @@ import {
   getGetFaturaQueryKey,
   type PixExtracao,
   type Fatura,
+  FaturaStatus,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MensagemPixDialog } from "@/components/MensagemPixDialog";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { VincularClientePixModal } from "@/components/VincularClientePixModal";
 
@@ -400,9 +400,9 @@ export default function ExtratorPix() {
   const [sugestaoDescartada, setSugestaoDescartada] = useState<Set<number>>(new Set());
 
   // Dialogs
-  const [mensagemItem, setMensagemItem] = useState<PixItem | null>(null);
   const [composerFaturaId, setComposerFaturaId] = useState<number | null>(null);
   const [composerPixItem, setComposerPixItem] = useState<PixItem | null>(null);
+  const [composerFaturaSintetica, setComposerFaturaSintetica] = useState<Fatura | null>(null);
   const [vincularItem, setVincularItem] = useState<PixItem | null>(null);
 
   const { data: composerFaturaBase } = useGetFatura(composerFaturaId!, {
@@ -433,6 +433,31 @@ export default function ExtratorPix() {
     return `${window.location.origin}${base}/pix/${token}`;
   }
 
+  /** Constrói uma Fatura sintética a partir de um PixItem para usar no FaturaComposerDialog */
+  function pixItemToFatura(item: PixItem): Fatura {
+    const hoje = new Date();
+    const venc = item.vencimento ? new Date(item.vencimento + "T00:00:00") : hoje;
+    const diffMs = hoje.getTime() - venc.getTime();
+    const diasAtraso = Math.max(0, Math.floor(diffMs / 86400000));
+    const status: Fatura["status"] = diasAtraso > 0 ? FaturaStatus.atrasado : FaturaStatus.pendente;
+    return {
+      id: 0,
+      clienteId: item.clienteId ?? 0,
+      clienteNome: item.clienteNome ?? "Cliente",
+      clienteTelefone: item.sugestaoClienteTelefone ?? "",
+      valor: item.valor ?? 0,
+      vencimento: item.vencimento ?? hoje.toISOString().slice(0, 10),
+      status,
+      diasAtraso,
+      descricao: item.referente ?? null,
+      numeroPedido: item.referente ?? null,
+      parcelaAtual: item.parcela ?? null,
+      parcelaTotal: item.parcelaTotal ?? null,
+      linkPagamento: getLinkPublico(item.token, item.shortCode),
+      createdAt: item.createdAt,
+    };
+  }
+
   // Mescla dados reais do boleto extraído (parcela, vencimento, valor) sobre a fatura base.
   // IMPORTANTE: fica aqui, depois de `base` e `getLinkPublico` serem definidos, para evitar TDZ.
   const composerFatura = composerFaturaBase && composerPixItem
@@ -444,7 +469,13 @@ export default function ExtratorPix() {
         valor: composerPixItem.valor ?? composerFaturaBase.valor,
         pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
       }
-    : composerFaturaBase;
+    : composerFaturaBase
+      ?? (composerFaturaSintetica && composerPixItem
+        ? {
+            ...composerFaturaSintetica,
+            pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
+          }
+        : undefined);
 
   // ── Processar PDF ────────────────────────────────────────────────────────
   async function processarPdf(file: File) {
@@ -574,8 +605,12 @@ export default function ExtratorPix() {
       if (i.faturaId) {
         setComposerFaturaId(i.faturaId);
         setComposerPixItem(i);
+        setComposerFaturaSintetica(null);
       } else {
-        setMensagemItem(i);
+        // Constrói fatura sintética para abrir FaturaComposerDialog com todos os templates
+        setComposerFaturaSintetica(pixItemToFatura(i));
+        setComposerPixItem(i);
+        setComposerFaturaId(null);
       }
     },
     onVincular: (i: PixItem) => setVincularItem(i),
@@ -757,19 +792,10 @@ export default function ExtratorPix() {
       </Tabs>
 
       {/* ── Dialogs ─────────────────────────────────────────────────────── */}
-      {mensagemItem && (
-        <MensagemPixDialog
-          open={!!mensagemItem}
-          onOpenChange={(v) => { if (!v) setMensagemItem(null); }}
-          item={mensagemItem}
-          linkPublico={getLinkPublico(mensagemItem.token, mensagemItem.shortCode)}
-          telefone={mensagemItem.sugestaoClienteTelefone}
-        />
-      )}
       {composerFatura && (
         <FaturaComposerDialog
           open={!!composerFatura}
-          onOpenChange={(v) => { if (!v) { setComposerFaturaId(null); setComposerPixItem(null); } }}
+          onOpenChange={(v) => { if (!v) { setComposerFaturaId(null); setComposerPixItem(null); setComposerFaturaSintetica(null); } }}
           fatura={composerFatura as Fatura}
           tipoInicial="pix"
         />
