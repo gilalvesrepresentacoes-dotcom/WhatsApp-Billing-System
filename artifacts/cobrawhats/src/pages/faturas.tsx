@@ -18,6 +18,7 @@ import {
   useSincronizarFaturaPedidook,
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
+  useInfinitepayAgrupadoLink,
   getGetDashboardStatsQueryKey,
   getListClientesQueryKey,
   ListFaturasStatus,
@@ -36,12 +37,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon, Copy } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon, Copy, Layers, CalendarClock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
-import { gerarMensagemParaFatura } from "@/lib/mensagens";
+import { gerarMensagemParaFatura, gerarMensagemCobrancaAgrupada, resolverTemplateAgrupado, type FaturaAgrupada } from "@/lib/mensagens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,6 +56,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -498,7 +500,14 @@ export default function Faturas() {
   const { data: coraStatus } = useGetCoraStatus();
   const { data: infinitepayStatus } = useGetInfinitepayStatus();
   const emitirLinkInfinitepay = useInfinitepayEmitirLink();
+  const emitirLinkAgrupado = useInfinitepayAgrupadoLink();
   const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
+  const [linkAgrupadoDialog, setLinkAgrupadoDialog] = useState<{
+    link: string; clienteNome: string; total: number; telefone: string | null; mensagem: string;
+  } | null>(null);
+  const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
+  const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
+  const [confirmarLinkAgrupadoOpen, setConfirmarLinkAgrupadoOpen] = useState(false);
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
@@ -778,17 +787,40 @@ export default function Faturas() {
   const [excluirLote, setExcluirLote] = useState(false);
   const [loteProgress, setLoteProgress] = useState<{ label: string; total: number; done: number } | null>(null);
 
-  async function handleEmitirLinkInfinitepayLote() {
-    const ids = Array.from(selectedIds);
-    setLoteProgress({ label: "Gerando links InfinitePay", total: ids.length, done: 0 });
-    let ok = 0;
-    for (const id of ids) {
-      try { await emitirLinkInfinitepay.mutateAsync({ id }); ok++; } catch { /* ignora */ }
-      setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
+  async function handleEmitirLinkAgrupadoInfinitepay(ids: number[]) {
+    setConfirmarLinkAgrupadoOpen(false);
+    setLoteProgress({ label: "Gerando link agrupado InfinitePay", total: 1, done: 0 });
+    try {
+      const res = await emitirLinkAgrupado.mutateAsync({ data: { faturaIds: ids } });
+      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      setLoteProgress(null);
+
+      const faturasItens = (displayFaturas ?? []).filter((f) => ids.includes(f.id));
+      const clienteNome = res.clienteNome ?? faturasItens[0]?.clienteNome ?? "Cliente";
+      const telefone = faturasItens[0]?.clienteTelefone ?? null;
+      const nomeEmpresa = config?.nomeEmpresa ?? "Minha Empresa";
+      const faturasAgrupadas: FaturaAgrupada[] = faturasItens.map((f) => ({
+        descricao: f.descricao ?? f.numeroPedido ?? `#${f.id}`,
+        valor: f.valor,
+        vencimento: f.vencimento,
+        numeroPedido: f.numeroPedido,
+        parcelaAtual: f.parcelaAtual,
+        parcelaTotal: f.parcelaTotal,
+        diasAtraso: f.diasAtraso ?? undefined,
+      }));
+      const templatePersonalizado = config?.templateCobrancaAgrupada;
+      const mensagem = templatePersonalizado
+        ? resolverTemplateAgrupado(templatePersonalizado, clienteNome, faturasAgrupadas, res.link, nomeEmpresa)
+        : gerarMensagemCobrancaAgrupada(clienteNome, faturasAgrupadas, res.link, nomeEmpresa);
+
+      navigator.clipboard.writeText(res.link).catch(() => {});
+      setLinkAgrupadoDialog({ link: res.link, clienteNome, total: res.total, telefone, mensagem });
+    } catch (err: unknown) {
+      setLoteProgress(null);
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+        ?? (err instanceof Error ? err.message : "Erro ao gerar link agrupado");
+      toast({ title: "Erro ao gerar link agrupado InfinitePay", description: msg, variant: "destructive" });
     }
-    await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-    setLoteProgress(null);
-    toast({ title: "Links InfinitePay gerados", description: `${ok} de ${ids.length} gerados com sucesso.` });
   }
 
   async function handleEmitirBoletoLote() {
@@ -1203,8 +1235,8 @@ export default function Faturas() {
               {marcarPagoLote.isPending ? "Processando..." : "Marcar Pago"}
             </Button>
             {infinitepayStatus?.configurado && (
-              <Button size="sm" variant="outline" onClick={handleEmitirLinkInfinitepayLote} className="h-8 gap-1.5">
-                <Receipt className="h-3.5 w-3.5" /> InfinitePay
+              <Button size="sm" variant="outline" onClick={() => setConfirmarLinkAgrupadoOpen(true)} className="h-8 gap-1.5">
+                <Layers className="h-3.5 w-3.5" /> InfinitePay
               </Button>
             )}
             {coraStatus?.configurado && (
@@ -1344,13 +1376,28 @@ export default function Faturas() {
                               </DropdownMenuItem>
 
                               <DropdownMenuItem
-                                onClick={() => handleEmitirLinkInfinitepay(fatura)}
-                                disabled={!infinitepayStatus?.configurado || fatura.status === "pago" || emitirLinkInfinitepay.isPending}
+                                onClick={() => {
+                                  const isNoSelection = selectedIds.size === 0;
+                                  const isMultiSelected = selectedIds.size > 1 && selectedIds.has(fatura.id);
+                                  if (isMultiSelected || isNoSelection) {
+                                    const ids = isMultiSelected ? Array.from(selectedIds) : [fatura.id];
+                                    if (ids.length > 1) {
+                                      handleEmitirLinkAgrupadoInfinitepay(ids);
+                                    } else {
+                                      handleEmitirLinkInfinitepay(fatura);
+                                    }
+                                  } else {
+                                    handleEmitirLinkInfinitepay(fatura);
+                                  }
+                                }}
+                                disabled={!infinitepayStatus?.configurado || fatura.status === "pago" || emitirLinkInfinitepay.isPending || emitirLinkAgrupado.isPending}
                               >
                                 <Receipt className="h-3.5 w-3.5 mr-2" />
-                                {fatura.infinitepayLink
-                                  ? "Regenerar link InfinitePay"
-                                  : "Gerar link InfinitePay (PIX/Cartão)"}
+                                {selectedIds.size > 1 && selectedIds.has(fatura.id)
+                                  ? `Gerar link agrupado (${selectedIds.size} faturas)`
+                                  : fatura.infinitepayLink
+                                    ? "Regenerar link InfinitePay"
+                                    : "Gerar link InfinitePay (PIX/Cartão)"}
                               </DropdownMenuItem>
 
                               {fatura.infinitepayLink && (
@@ -1740,6 +1787,115 @@ export default function Faturas() {
           nomeEmpresa={config?.nomeEmpresa}
           appendLink={true}
         />
+      )}
+
+      {/* Confirmação antes de gerar link agrupado InfinitePay */}
+      <AlertDialog open={confirmarLinkAgrupadoOpen} onOpenChange={setConfirmarLinkAgrupadoOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-violet-600" />
+              Gerar link agrupado InfinitePay?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Será gerado <strong>1 link de pagamento único</strong> somando o valor de todas as{" "}
+              <strong>{selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}</strong>.
+              {" "}Total:{" "}
+              <strong>
+                {formatCurrency(
+                  (displayFaturas ?? [])
+                    .filter((f) => selectedIds.has(f.id))
+                    .reduce((s, f) => s + f.valor, 0)
+                )}
+              </strong>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleEmitirLinkAgrupadoInfinitepay(Array.from(selectedIds))}>
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Resultado do link agrupado InfinitePay */}
+      {linkAgrupadoDialog && (
+        <Dialog open onOpenChange={(open) => { if (!open) { setLinkAgrupadoDialog(null); setLinkAgrupadoCopiado(false); setMensagemAgrupadaCopiada(false); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Layers className="h-5 w-5 text-violet-600" />
+                Link Agrupado InfinitePay
+              </DialogTitle>
+              <DialogDescription>
+                Link único gerado para <strong>{linkAgrupadoDialog.clienteNome}</strong> — total{" "}
+                {formatCurrency(linkAgrupadoDialog.total)}. Link copiado automaticamente.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Link de Pagamento</p>
+              <div className="flex gap-2">
+                <input
+                  readOnly
+                  value={linkAgrupadoDialog.link}
+                  className="flex-1 h-8 rounded-md border bg-muted/40 px-3 text-xs font-mono text-ellipsis overflow-hidden"
+                />
+                <Button
+                  size="sm"
+                  variant={linkAgrupadoCopiado ? "default" : "outline"}
+                  className="h-8 gap-1.5 shrink-0"
+                  onClick={() => {
+                    navigator.clipboard.writeText(linkAgrupadoDialog.link);
+                    setLinkAgrupadoCopiado(true);
+                    setTimeout(() => setLinkAgrupadoCopiado(false), 2000);
+                  }}
+                >
+                  {linkAgrupadoCopiado ? <CheckCheck className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {linkAgrupadoCopiado ? "Copiado" : "Copiar"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mensagem WhatsApp</p>
+              <Textarea
+                readOnly
+                value={linkAgrupadoDialog.mensagem}
+                rows={8}
+                className="font-mono text-xs resize-none bg-muted/40"
+              />
+            </div>
+
+            <DialogFooter className="gap-2 flex-col sm:flex-row">
+              <Button
+                variant={mensagemAgrupadaCopiada ? "default" : "outline"}
+                className="gap-2"
+                onClick={() => {
+                  navigator.clipboard.writeText(linkAgrupadoDialog.mensagem);
+                  setMensagemAgrupadaCopiada(true);
+                  setTimeout(() => setMensagemAgrupadaCopiada(false), 2000);
+                }}
+              >
+                {mensagemAgrupadaCopiada ? <CheckCheck className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {mensagemAgrupadaCopiada ? "Copiado!" : "Copiar mensagem"}
+              </Button>
+              {linkAgrupadoDialog.telefone && (
+                <Button className="gap-2 bg-green-600 hover:bg-green-700" asChild>
+                  <a
+                    href={`https://wa.me/${linkAgrupadoDialog.telefone.replace(/\D/g, "")}?text=${encodeURIComponent(linkAgrupadoDialog.mensagem)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Abrir WhatsApp
+                  </a>
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Processar Cobranças Dialog */}
