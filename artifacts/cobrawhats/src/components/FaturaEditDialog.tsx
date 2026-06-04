@@ -144,9 +144,13 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     const val = pNum(f.valor);
     const desc = pNum(f.descontoR);
     const abat = pNum(f.abatimentoR);
-    const multa = pNum(f.multaR);
-    const juros = pNum(f.jurosR);
     const acres = pNum(f.acrescimoR);
+    // Multa e juros só incidem se hoje é posterior ao vencimento
+    const venc = f.vencimento ? new Date(f.vencimento + "T00:00:00") : null;
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const atrasado = venc != null && hoje > venc;
+    const multa = atrasado ? pNum(f.multaR) : 0;
+    const juros = atrasado ? pNum(f.jurosR) : 0;
     return fmt2(Math.max(0, val - desc - abat + multa + juros + acres));
   }, []);
 
