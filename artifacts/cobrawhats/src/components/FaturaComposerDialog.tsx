@@ -404,11 +404,23 @@ export function FaturaComposerDialog({
           status: "simulado",
         },
       });
+      // Também registra no histórico de mensagens do cliente (aparece em "Ações")
+      if (fatura.clienteId > 0) {
+        await registrar.mutateAsync({
+          id: fatura.clienteId,
+          data: {
+            faturaId: fatura.id > 0 ? fatura.id : undefined,
+            tipoMensagem: tipoEnvio,
+            mensagem,
+          },
+        });
+        queryClient.invalidateQueries({ queryKey: getListHistoricoMensagensQueryKey(fatura.clienteId) });
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() }),
       ]);
-      toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios." });
+      toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios e Ações." });
     } catch {
       toast({ title: "Erro ao salvar", variant: "destructive" });
     } finally {

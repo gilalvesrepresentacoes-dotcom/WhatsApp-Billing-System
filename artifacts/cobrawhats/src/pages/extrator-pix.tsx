@@ -232,15 +232,23 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  // Nosso Número — "Nosso Número: 8/00000000007" ou "Nosso Número 00000000007"
+  // Nosso Número — vários formatos: "Nosso Número: 648297...", "Nosso Nº 648 297 930...", etc.
   let nossoNumero: string | undefined;
   const nossoPatterns = [
-    /nosso\s+n[uú]mero\s*[:\-]?\s*([\d\/\.\-]+)/i,
-    /n\s*[uú]\s*mero\s+do\s+documento\s*[:\-]?\s*([\d\/\.\-]+)/i,
+    /nosso\s+n[uú]mero\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
+    /nosso\s+n[oº°]\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
+    /n[oº°]\s+nosso\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
+    /n\s*[uú]\s*mero\s+do\s+documento\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
+    /n\.\s*nosso\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
   ];
   for (const pat of nossoPatterns) {
     const m = texto.match(pat);
-    if (m) { nossoNumero = m[1].trim(); break; }
+    if (m) {
+      // Remove espaços internos para normalizar (ex: "648 297 930" → "648297930")
+      nossoNumero = m[1].replace(/\s+/g, "").trim();
+      if (nossoNumero.length >= 5) break;
+      nossoNumero = undefined; // descarta capturas muito curtas
+    }
   }
 
   return { vencimento, parcela, parcelaTotal, cedente, referenteTexto, pagador, valorTexto, nossoNumero };
