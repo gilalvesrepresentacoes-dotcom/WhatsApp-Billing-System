@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, inArray, desc, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, or, gte, lte, inArray, desc, isNull, isNotNull } from "drizzle-orm";
 import { requireAdmin, requireAuth, requireDeletePermission } from "../middleware";
 import { db, faturasTable, clientesTable, configuracoesTable, enviosTable, pixExtracoesTable } from "@workspace/db";
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
@@ -37,11 +37,16 @@ function calcDiasParaVencer(vencimento: string): number | null {
 
 type UltimaAcaoMap = Map<number, { tipoMensagem: string; criadoEm: Date }>;
 
+type ClienteMap = Map<number, typeof clientesTable.$inferSelect>;
+
 async function enrichFatura(
   f: typeof faturasTable.$inferSelect,
   ultimaAcaoMap?: UltimaAcaoMap,
+  clienteMap?: ClienteMap,
 ) {
-  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, f.clienteId));
+  const cliente = clienteMap
+    ? clienteMap.get(f.clienteId)
+    : await db.select().from(clientesTable).where(eq(clientesTable.id, f.clienteId)).then(([r]) => r);
 
   // Status calculado dinamicamente: "pago" vem do banco; os demais são derivados da data
   const status = f.status === "pago"
@@ -99,13 +104,23 @@ function getBaseUrl(): string {
 async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
+  const clienteIds = [...new Set(rows.map((r) => r.clienteId))];
 
-  // Busca último envio por fatura em uma única query
-  const envios = await db
-    .select({ faturaId: enviosTable.faturaId, tipoMensagem: enviosTable.tipoMensagem, criadoEm: enviosTable.criadoEm })
-    .from(enviosTable)
-    .where(inArray(enviosTable.faturaId, ids))
-    .orderBy(desc(enviosTable.criadoEm));
+  // Busca todos os clientes em uma única query (elimina N+1)
+  const [clientesRows, envios] = await Promise.all([
+    clienteIds.length > 0
+      ? db.select().from(clientesTable).where(inArray(clientesTable.id, clienteIds))
+      : Promise.resolve([]),
+    // Busca último envio por fatura em uma única query
+    db
+      .select({ faturaId: enviosTable.faturaId, tipoMensagem: enviosTable.tipoMensagem, criadoEm: enviosTable.criadoEm })
+      .from(enviosTable)
+      .where(inArray(enviosTable.faturaId, ids))
+      .orderBy(desc(enviosTable.criadoEm)),
+  ]);
+
+  const clienteMap: ClienteMap = new Map(clientesRows.map((c) => [c.id, c]));
+
   const ultimaAcaoMap: UltimaAcaoMap = new Map();
   for (const e of envios) {
     if (!ultimaAcaoMap.has(e.faturaId)) {
@@ -114,7 +129,6 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   }
 
   // Busca extrações PIX — vínculo explícito por faturaId OU auto-match por clienteId+valor+vencimento
-  const clienteIds = [...new Set(rows.map((r) => r.clienteId))];
   const [pixPorFaturaId, pixAutoMatch] = await Promise.all([
     db.select({ faturaId: pixExtracoesTable.faturaId, shortCode: pixExtracoesTable.shortCode })
       .from(pixExtracoesTable)
@@ -175,7 +189,7 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   }
 
   return Promise.all(rows.map(async (r) => {
-    const base = await enrichFatura(r, ultimaAcaoMap);
+    const base = await enrichFatura(r, ultimaAcaoMap, clienteMap);
     return { ...base, pixExtracaoLink: pixLinkMap.get(r.id) ?? null };
   }));
 }
@@ -187,20 +201,17 @@ router.get("/faturas", async (req, res): Promise<void> => {
     return;
   }
 
-  let rows = await db.select().from(faturasTable).orderBy(faturasTable.vencimento);
+  // Filtros no SQL (evita trazer registros desnecessários do banco)
+  const conditions = [];
+  if (query.data.clienteId) conditions.push(eq(faturasTable.clienteId, query.data.clienteId));
+  if (query.data.dataInicio)  conditions.push(gte(faturasTable.vencimento, query.data.dataInicio));
+  if (query.data.dataFim)     conditions.push(lte(faturasTable.vencimento, query.data.dataFim));
 
-  // Filtros que não dependem do status calculado
-  if (query.data.clienteId) {
-    rows = rows.filter((f) => f.clienteId === query.data.clienteId);
-  }
-
-  if (query.data.dataInicio) {
-    rows = rows.filter((f) => f.vencimento >= query.data.dataInicio!);
-  }
-
-  if (query.data.dataFim) {
-    rows = rows.filter((f) => f.vencimento <= query.data.dataFim!);
-  }
+  const rows = await db
+    .select()
+    .from(faturasTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(faturasTable.vencimento);
 
   let enriched = await enrichFaturas(rows);
 
