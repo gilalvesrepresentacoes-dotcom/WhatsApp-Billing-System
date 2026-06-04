@@ -19,10 +19,14 @@ import {
   useDeletarPixExtracao,
   useVincularPixExtracao,
   getListarPixExtracoesQueryKey,
+  useGetFatura,
+  getGetFaturaQueryKey,
   type PixExtracao,
+  type Fatura,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MensagemPixDialog } from "@/components/MensagemPixDialog";
+import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { VincularClientePixModal } from "@/components/VincularClientePixModal";
 
 PDFJS.GlobalWorkerOptions.workerSrc = new URL(
@@ -397,7 +401,15 @@ export default function ExtratorPix() {
 
   // Dialogs
   const [mensagemItem, setMensagemItem] = useState<PixItem | null>(null);
+  const [composerFaturaId, setComposerFaturaId] = useState<number | null>(null);
   const [vincularItem, setVincularItem] = useState<PixItem | null>(null);
+
+  const { data: composerFatura } = useGetFatura(composerFaturaId!, {
+    query: {
+      enabled: composerFaturaId != null,
+      queryKey: getGetFaturaQueryKey(composerFaturaId!),
+    },
+  });
 
   // Historico filters
   const [searchNome, setSearchNome] = useState("");
@@ -543,7 +555,13 @@ export default function ExtratorPix() {
     sugestaoDescartada,
     onCopiar: copiarPix,
     onLink: enviarLink,
-    onMensagem: (i: PixItem) => setMensagemItem(i),
+    onMensagem: (i: PixItem) => {
+      if (i.faturaId) {
+        setComposerFaturaId(i.faturaId);
+      } else {
+        setMensagemItem(i);
+      }
+    },
     onVincular: (i: PixItem) => setVincularItem(i),
     onConfirmarSugestao: confirmarSugestao,
     onDescartarSugestao: descartarSugestao,
@@ -730,6 +748,13 @@ export default function ExtratorPix() {
           item={mensagemItem}
           linkPublico={getLinkPublico(mensagemItem.token, mensagemItem.shortCode)}
           telefone={mensagemItem.sugestaoClienteTelefone}
+        />
+      )}
+      {composerFatura && (
+        <FaturaComposerDialog
+          open={!!composerFatura}
+          onOpenChange={(v) => { if (!v) setComposerFaturaId(null); }}
+          fatura={composerFatura as Fatura}
         />
       )}
       {vincularItem && (
