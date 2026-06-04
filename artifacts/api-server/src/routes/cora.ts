@@ -87,6 +87,7 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
         coraBarcode: resultado.barcode ?? null,
         coraPixQrCode: resultado.pixQrCode ?? null,
         linkPagamento: linkPagamentoFinal,
+        ...(resultado.ourNumber ? { nossoNumero: resultado.ourNumber } : {}),
       })
       .where(eq(faturasTable.id, id))
       .returning();

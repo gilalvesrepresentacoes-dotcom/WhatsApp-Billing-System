@@ -191,6 +191,7 @@ export interface CoraInvoiceResult {
   pixQrCode?: string;
   pixKey?: string;
   boletoUrl?: string;
+  ourNumber?: string;
 }
 
 export interface EmitirBoletoInput {
@@ -240,6 +241,8 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
   const d = res.data as Record<string, unknown>;
   const pix = d["pix"] as Record<string, unknown> | undefined;
   const pdf = d["pdf"] as Record<string, unknown> | undefined;
+  const paymentOptions = d["payment_options"] as Record<string, unknown> | undefined;
+  const bankSlip = paymentOptions?.["bank_slip"] as Record<string, unknown> | undefined;
 
   return {
     id: d["id"] as string,
@@ -248,6 +251,7 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
     pixQrCode: (pix?.["qr_code"] ?? d["pix_qr_code"]) as string | undefined,
     pixKey: (pix?.["key"] ?? d["pix_key"]) as string | undefined,
     boletoUrl: (pdf?.["url"] ?? d["pdf_url"]) as string | undefined,
+    ourNumber: (bankSlip?.["our_number"] as string | undefined) ?? undefined,
   };
 }
 
