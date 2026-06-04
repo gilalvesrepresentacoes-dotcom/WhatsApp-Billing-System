@@ -516,10 +516,6 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
 
     // Função de pontuação para match de fatura
     function pontuarFatura(f: typeof faturasTable.$inferSelect): number {
-      // nossoNumero = identificador único → máxima prioridade
-      const nossoNumeroOk = !!nossoNumero && !!f.nossoNumero && f.nossoNumero === nossoNumero;
-      if (nossoNumeroOk) return 10;
-
       // Valor: compara contra base e contra total (base + multa + juros + acrescimo - desconto - abatimento)
       const baseVal = parseFloat(f.valor);
       const totalVal = baseVal
@@ -533,7 +529,19 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
         Math.abs(totalVal - pixValor) < 0.02
       );
       const vencOk = pixVenc != null && String(f.vencimento ?? "").substring(0, 10) === pixVenc;
-      return (valorOk ? 2 : 0) + (vencOk ? 1 : 0);
+
+      // Nota: nosso número pode ser o mesmo para todas as parcelas do mesmo pedido (Cora reutiliza
+      // o ourNumber). Por isso valor+vencimento exato bate nosso-número-sozinho.
+      const nossoNumeroOk = !!nossoNumero && !!f.nossoNumero && f.nossoNumero === nossoNumero;
+
+      if (nossoNumeroOk && valorOk && vencOk) return 15; // correspondência perfeita
+      if (valorOk && vencOk)                  return 10; // exato por valor+vencimento
+      if (nossoNumeroOk && valorOk)            return  8;
+      if (nossoNumeroOk && vencOk)             return  7;
+      if (nossoNumeroOk)                       return  5;
+      if (valorOk)                             return  2;
+      if (vencOk)                              return  1;
+      return 0;
     }
 
     // Estratégia 1: match por nome do cliente
