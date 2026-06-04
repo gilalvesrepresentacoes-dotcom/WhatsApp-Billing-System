@@ -17,4 +17,5 @@ export const EnvioTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;

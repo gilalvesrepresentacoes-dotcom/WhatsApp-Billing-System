@@ -275,6 +275,7 @@ export const EnvioTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;
 
 export type EnvioStatus = (typeof EnvioStatus)[keyof typeof EnvioStatus];
@@ -308,6 +309,7 @@ export const EnvioCreateTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;
 
 export type EnvioCreateStatus =
@@ -841,6 +843,7 @@ export const HistoricoMensagemTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;
 
 export interface HistoricoMensagem {
@@ -865,6 +868,7 @@ export const HistoricoMensagemInputTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;
 
 export interface HistoricoMensagemInput {
@@ -1119,6 +1123,7 @@ export const ListEnviosTipoMensagem = {
   atraso_curto: "atraso_curto",
   negociacao: "negociacao",
   formal: "formal",
+  pix: "pix",
 } as const;
 
 export type ListEnviosStatus =

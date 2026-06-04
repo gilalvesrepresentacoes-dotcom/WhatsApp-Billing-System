@@ -873,7 +873,7 @@ paths:
           name: tipoMensagem
           schema:
             type: string
-            enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+            enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
           required: false
         - in: query
           name: status
@@ -1744,7 +1744,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
         mensagem:
           type: ["string", "null"]
         status:
@@ -1765,7 +1765,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
         mensagem:
           type: ["string", "null"]
         status:
@@ -2521,7 +2521,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
         mensagem:
           type: string
         criadoEm:
@@ -2535,7 +2535,7 @@ components:
           type: ["integer", "null"]
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
         mensagem:
           type: string
 

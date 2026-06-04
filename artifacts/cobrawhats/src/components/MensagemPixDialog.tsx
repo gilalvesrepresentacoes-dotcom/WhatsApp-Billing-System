@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Copy, Check, ExternalLink, MessageCircle, RotateCcw,
-  Settings2, ChevronDown, ChevronUp, Save,
+  Settings2, ChevronDown, ChevronUp, Save, BookMarked,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   useGetConfiguracoes,
   useUpdateConfiguracoes,
+  useCreateEnvio,
   getGetConfiguracoesQueryKey,
   type PixExtracao,
 } from "@workspace/api-client-react";
@@ -165,6 +166,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const { toast } = useToast();
   const { data: config } = useGetConfiguracoes();
   const updateConfig = useUpdateConfiguracoes();
+  const createEnvio = useCreateEnvio();
   const queryClient = useQueryClient();
 
   const empresa = config?.nomeEmpresa ?? "Minha Empresa";
@@ -175,6 +177,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const [mensagem, setMensagem] = useState("");
   const [mensagemGerada, setMensagemGerada] = useState("");
   const [copied, setCopied] = useState(false);
+  const [savedToHistory, setSavedToHistory] = useState(false);
   const [editandoModelo, setEditandoModelo] = useState(false);
   const [modoEdicao, setModoEdicao] = useState<ModoTemplate>("padrao");
   const [templateEdit, setTemplateEdit] = useState("");
@@ -190,6 +193,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
     setMensagem(msg);
     setMensagemGerada(msg);
     setCopied(false);
+    setSavedToHistory(false);
     setEditandoModelo(false);
   }, [open, item.id, empresa, linkPublico, modoAtivo, templateSalvo]);
 
@@ -268,6 +272,35 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
       ? `https://wa.me/${phone}?text=${encodeURIComponent(mensagem)}`
       : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
     window.open(url, "_blank");
+  }
+
+  async function handleSalvarHistorico() {
+    if (!item.faturaId) {
+      toast({
+        title: "Sem fatura vinculada",
+        description: "Vincule esta extração a uma fatura para salvar no histórico.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const raw = (telefone ?? "").replace(/\D/g, "");
+    const phone = raw ? (raw.startsWith("55") && raw.length >= 12 ? raw : `55${raw}`) : raw;
+    try {
+      await createEnvio.mutateAsync({
+        data: {
+          faturaId: item.faturaId,
+          clienteNome: item.clienteNome ?? "Cliente",
+          telefone: phone,
+          tipoMensagem: "pix",
+          mensagem,
+          status: "enviado",
+        },
+      });
+      setSavedToHistory(true);
+      toast({ title: "Salvo no histórico!", description: "Mensagem registrada em Histórico de Envios." });
+    } catch {
+      toast({ title: "Erro ao salvar no histórico", variant: "destructive" });
+    }
   }
 
   const isEditado = mensagem !== mensagemGerada;
@@ -415,14 +448,28 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
           </div>
         </div>
 
-        <div className="flex gap-2 pt-2 shrink-0 border-t">
-          <Button variant="outline" className="flex-1 gap-2" onClick={handleCopy}>
-            {copied
-              ? <><Check className="h-4 w-4 text-green-600" /> Copiado!</>
-              : <><Copy className="h-4 w-4" /> Copiar mensagem</>}
-          </Button>
-          <Button className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white" onClick={handleWhatsApp}>
-            <ExternalLink className="h-4 w-4" /> Abrir no WhatsApp
+        <div className="flex flex-col gap-2 pt-2 shrink-0 border-t">
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1 gap-2" onClick={handleCopy}>
+              {copied
+                ? <><Check className="h-4 w-4 text-green-600" /> Copiado!</>
+                : <><Copy className="h-4 w-4" /> Copiar mensagem</>}
+            </Button>
+            <Button className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white" onClick={handleWhatsApp}>
+              <ExternalLink className="h-4 w-4" /> Abrir no WhatsApp
+            </Button>
+          </div>
+          <Button
+            variant={savedToHistory ? "default" : "outline"}
+            className={cn("w-full gap-2", savedToHistory && "bg-blue-600 hover:bg-blue-700 text-white")}
+            onClick={handleSalvarHistorico}
+            disabled={createEnvio.isPending || savedToHistory}
+          >
+            {savedToHistory
+              ? <><Check className="h-4 w-4" /> Salvo no histórico</>
+              : createEnvio.isPending
+                ? <><BookMarked className="h-4 w-4 animate-pulse" /> Salvando...</>
+                : <><BookMarked className="h-4 w-4" /> Salvar no histórico de envios{!item.faturaId && " (vincule uma fatura primeiro)"}</>}
           </Button>
         </div>
       </DialogContent>
