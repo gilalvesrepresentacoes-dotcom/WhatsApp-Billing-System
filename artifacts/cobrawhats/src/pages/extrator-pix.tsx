@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import * as PDFJS from "pdfjs-dist";
 import jsQR from "jsqr";
 import {
@@ -21,6 +21,7 @@ import {
   getListarPixExtracoesQueryKey,
   useGetFatura,
   getGetFaturaQueryKey,
+  useListFaturas,
   type PixExtracao,
   type Fatura,
   FaturaStatus,
@@ -412,6 +413,16 @@ export default function ExtratorPix() {
     },
   });
 
+  // Quando não há faturaId mas há clienteId, carrega faturas reais do cliente para matching
+  const composerClienteId = composerPixItem?.clienteId ?? null;
+  const { data: faturasDoComposerCliente } = useListFaturas(
+    { clienteId: composerClienteId! },
+    { query: {
+        enabled: composerFaturaId == null && composerClienteId != null,
+        queryKey: ["listFaturas", { clienteId: composerClienteId }] as const,
+      }
+    }
+  );
 
   // Historico filters
   const [searchNome, setSearchNome] = useState("");
@@ -458,18 +469,43 @@ export default function ExtratorPix() {
     };
   }
 
+  // Quando não há faturaId, tenta encontrar a fatura real por nossoNumero ou valor+vencimento
+  // para ter numeroPedido correto e agrupar todas as parcelas no "Condição Pagamento".
+  const composerFaturaReal = useMemo(() => {
+    if (!composerPixItem || composerFaturaId != null || !faturasDoComposerCliente?.length) return null;
+    // 1ª tentativa: nossoNumero exato
+    if (composerPixItem.nossoNumero) {
+      const match = faturasDoComposerCliente.find(
+        (f) => f.nossoNumero != null && f.nossoNumero === composerPixItem.nossoNumero
+      );
+      if (match) return match;
+    }
+    // 2ª tentativa: valor + vencimento
+    if (composerPixItem.valor != null && composerPixItem.vencimento) {
+      const match = faturasDoComposerCliente.find(
+        (f) =>
+          Math.abs(f.valor - composerPixItem.valor!) < 0.01 &&
+          f.vencimento === composerPixItem.vencimento
+      );
+      if (match) return match;
+    }
+    return null;
+  }, [composerPixItem, composerFaturaId, faturasDoComposerCliente]);
+
   // Mescla dados reais do boleto extraído (parcela, vencimento, valor) sobre a fatura base.
+  // Prioridade: fatura vinculada (faturaId) > fatura real encontrada por matching > fatura sintética
   // IMPORTANTE: fica aqui, depois de `base` e `getLinkPublico` serem definidos, para evitar TDZ.
-  const composerFatura = composerFaturaBase && composerPixItem
+  const _baseParaMesclagem = composerFaturaBase ?? composerFaturaReal;
+  const composerFatura = _baseParaMesclagem && composerPixItem
     ? {
-        ...composerFaturaBase,
-        parcelaAtual: composerPixItem.parcela ?? composerFaturaBase.parcelaAtual,
-        parcelaTotal: composerPixItem.parcelaTotal ?? composerFaturaBase.parcelaTotal,
-        vencimento: composerPixItem.vencimento ?? composerFaturaBase.vencimento,
-        valor: composerPixItem.valor ?? composerFaturaBase.valor,
+        ..._baseParaMesclagem,
+        parcelaAtual: composerPixItem.parcela ?? _baseParaMesclagem.parcelaAtual,
+        parcelaTotal: composerPixItem.parcelaTotal ?? _baseParaMesclagem.parcelaTotal,
+        vencimento: composerPixItem.vencimento ?? _baseParaMesclagem.vencimento,
+        valor: composerPixItem.valor ?? _baseParaMesclagem.valor,
         pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
       }
-    : composerFaturaBase
+    : _baseParaMesclagem
       ?? (composerFaturaSintetica && composerPixItem
         ? {
             ...composerFaturaSintetica,
