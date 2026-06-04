@@ -402,14 +402,27 @@ export default function ExtratorPix() {
   // Dialogs
   const [mensagemItem, setMensagemItem] = useState<PixItem | null>(null);
   const [composerFaturaId, setComposerFaturaId] = useState<number | null>(null);
+  const [composerPixItem, setComposerPixItem] = useState<PixItem | null>(null);
   const [vincularItem, setVincularItem] = useState<PixItem | null>(null);
 
-  const { data: composerFatura } = useGetFatura(composerFaturaId!, {
+  const { data: composerFaturaBase } = useGetFatura(composerFaturaId!, {
     query: {
       enabled: composerFaturaId != null,
       queryKey: getGetFaturaQueryKey(composerFaturaId!),
     },
   });
+
+  // Mescla dados reais do boleto extraído (parcela, vencimento, valor) sobre a fatura base
+  const composerFatura = composerFaturaBase && composerPixItem
+    ? {
+        ...composerFaturaBase,
+        parcelaAtual: composerPixItem.parcela ?? composerFaturaBase.parcelaAtual,
+        parcelaTotal: composerPixItem.parcelaTotal ?? composerFaturaBase.parcelaTotal,
+        vencimento: composerPixItem.vencimento ?? composerFaturaBase.vencimento,
+        valor: composerPixItem.valor ?? composerFaturaBase.valor,
+        pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
+      }
+    : composerFaturaBase;
 
   // Historico filters
   const [searchNome, setSearchNome] = useState("");
@@ -558,6 +571,7 @@ export default function ExtratorPix() {
     onMensagem: (i: PixItem) => {
       if (i.faturaId) {
         setComposerFaturaId(i.faturaId);
+        setComposerPixItem(i);
       } else {
         setMensagemItem(i);
       }
@@ -753,8 +767,9 @@ export default function ExtratorPix() {
       {composerFatura && (
         <FaturaComposerDialog
           open={!!composerFatura}
-          onOpenChange={(v) => { if (!v) setComposerFaturaId(null); }}
+          onOpenChange={(v) => { if (!v) { setComposerFaturaId(null); setComposerPixItem(null); } }}
           fatura={composerFatura as Fatura}
+          tipoInicial="pix"
         />
       )}
       {vincularItem && (
