@@ -368,8 +368,8 @@ export async function executarSync(alteradoApos?: string): Promise<{
     };
   });
 
-  // Batch menor para evitar limites de parâmetros e facilitar diagnóstico de erros
-  const BATCH = 50;
+  // Batch size para INSERT/UPSERT — 200 registros por round-trip ao banco
+  const BATCH = 200;
   const pedidookIdParaClienteId = new Map<number, number>();
 
   // ── Passo 0a: Corrigir sequence de clientes (pode ficar atrás do max id) ───
@@ -909,11 +909,25 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // - caixaConta/categoria/carteiraCnab: restaura se PedidoOk veio com NULL
   if (dadosLocais.size > 0) {
     let restaurados = 0;
-    for (const [pedidookPedidoId, salvo] of dadosLocais) {
-      try {
-        // Busca a fatura reimportada para saber quais campos restaurar
-        const [atual] = await db
+    try {
+      // Busca estado atual de TODAS as faturas reimportadas em batches (elimina N+1 de SELECTs)
+      const pedidookIdsList = [...dadosLocais.keys()];
+      const currentStates: Array<{
+        id: number;
+        pedidookPedidoId: string | null;
+        status: string;
+        dataPagamento: Date | null;
+        nossoNumero: string | null;
+        caixaConta: string | null;
+        categoria: string | null;
+        carteiraCnab: string | null;
+      }> = [];
+      for (let i = 0; i < pedidookIdsList.length; i += BATCH * 4) {
+        const lote = pedidookIdsList.slice(i, i + BATCH * 4);
+        const rows = await db
           .select({
+            id: faturasTable.id,
+            pedidookPedidoId: faturasTable.pedidookPedidoId,
             status: faturasTable.status,
             dataPagamento: faturasTable.dataPagamento,
             nossoNumero: faturasTable.nossoNumero,
@@ -922,50 +936,48 @@ export async function executarSync(alteradoApos?: string): Promise<{
             carteiraCnab: faturasTable.carteiraCnab,
           })
           .from(faturasTable)
-          .where(eq(faturasTable.pedidookPedidoId, pedidookPedidoId))
-          .limit(1);
+          .where(inArray(faturasTable.pedidookPedidoId, lote));
+        currentStates.push(...rows);
+      }
 
-        if (!atual) continue; // fatura não foi reimportada (pedido removido do PedidoOk)
+      // Determina patches em memória (zero queries extras)
+      const patches: Array<{ id: number; patch: Record<string, unknown> }> = [];
+      for (const atual of currentStates) {
+        if (!atual.pedidookPedidoId) continue;
+        const salvo = dadosLocais.get(atual.pedidookPedidoId);
+        if (!salvo) continue;
 
         const patch: Record<string, unknown> = {};
-
-        // nosso_numero: o PedidoOk nunca preenche — restaura sempre
-        if (salvo.nossoNumero && !atual.nossoNumero) {
-          patch.nossoNumero = salvo.nossoNumero;
-        }
-        // status pago: PedidoOk ainda não baixou — mantém o pagamento manual
+        if (salvo.nossoNumero && !atual.nossoNumero) patch.nossoNumero = salvo.nossoNumero;
         if (salvo.status === "pago" && atual.status !== "pago") {
           patch.status = "pago" as const;
           patch.pagoR = salvo.pagoR;
           patch.dataPagamento = salvo.dataPagamento;
           if (salvo.formaPagamento) patch.formaPagamento = salvo.formaPagamento;
         }
-        // dataPagamento: reimportação veio com status pago mas sem data — restaura a data salva
         if (atual.status === "pago" && !atual.dataPagamento && salvo.dataPagamento) {
           patch.dataPagamento = salvo.dataPagamento;
         }
-        // campos organizacionais: restaura se a reimportação veio com NULL
         if (salvo.caixaConta && !atual.caixaConta) patch.caixaConta = salvo.caixaConta;
         if (salvo.categoria && !atual.categoria) patch.categoria = salvo.categoria;
         if (salvo.carteiraCnab && !atual.carteiraCnab) patch.carteiraCnab = salvo.carteiraCnab;
-        // links de pagamento: PedidoOk não conhece esses campos — restaura sempre
         if (salvo.linkPagamento) patch.linkPagamento = salvo.linkPagamento;
         if (salvo.infinitepayLink) patch.infinitepayLink = salvo.infinitepayLink;
         if (salvo.infinitepayOrderNsu) patch.infinitepayOrderNsu = salvo.infinitepayOrderNsu;
         if (salvo.infinitepaySlug) patch.infinitepaySlug = salvo.infinitepaySlug;
         if (salvo.infinitepayStatus) patch.infinitepayStatus = salvo.infinitepayStatus;
 
-        if (Object.keys(patch).length === 0) continue;
-
-        await db
-          .update(faturasTable)
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .set(patch as any)
-          .where(eq(faturasTable.pedidookPedidoId, pedidookPedidoId));
-        restaurados++;
-      } catch (e) {
-        logger.warn({ err: e, pedidookPedidoId }, "Falha ao restaurar dados locais");
+        if (Object.keys(patch).length > 0) patches.push({ id: atual.id, patch });
       }
+
+      // Apenas os registros que realmente precisam de atualização
+      for (const { id, patch } of patches) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await db.update(faturasTable).set(patch as any).where(eq(faturasTable.id, id));
+        restaurados++;
+      }
+    } catch (e) {
+      logger.warn({ err: e }, "Falha ao restaurar dados locais");
     }
     if (restaurados > 0) {
       logger.info({ restaurados }, "dados locais restaurados após resync");
@@ -1017,17 +1029,27 @@ export async function executarSync(alteradoApos?: string): Promise<{
       }
 
       // Re-linkar historico_mensagens.fatura_id com novos IDs
+      // Agrupa por newFaturaId → usa inArray por grupo (elimina N+1 de UPDATEs individuais)
       if (savedHistoricoLinks.length > 0) {
         let histRelinks = 0;
+        const byNewId = new Map<number, number[]>();
         for (const { historicoId, oldFaturaId } of savedHistoricoLinks) {
           const newId = oldToNew.get(oldFaturaId);
           if (!newId) continue;
-          await db
-            .update(historicoMensagensTable)
-            .set({ faturaId: newId })
-            .where(eq(historicoMensagensTable.id, historicoId))
-            .catch((e) => logger.warn({ err: e, historicoId }, "Falha ao re-linkar historico_mensagem"));
-          histRelinks++;
+          const arr = byNewId.get(newId) ?? [];
+          arr.push(historicoId);
+          byNewId.set(newId, arr);
+        }
+        for (const [newId, historicoIds] of byNewId) {
+          for (let i = 0; i < historicoIds.length; i += BATCH) {
+            const lote = historicoIds.slice(i, i + BATCH);
+            await db
+              .update(historicoMensagensTable)
+              .set({ faturaId: newId })
+              .where(inArray(historicoMensagensTable.id, lote))
+              .catch((e) => logger.warn({ err: e, newId }, "Falha ao re-linkar lote de historico_mensagens"));
+            histRelinks += lote.length;
+          }
         }
         logger.info({ histRelinks }, "historico_mensagens re-linkados após resync");
       }
