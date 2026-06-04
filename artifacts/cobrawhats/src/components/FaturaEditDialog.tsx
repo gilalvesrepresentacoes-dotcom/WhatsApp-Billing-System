@@ -141,14 +141,15 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const [alterarCarteira, setAlterarCarteira] = useState(false);
 
   const calcTotal = useCallback((f: typeof form): string => {
+    if (!f.dataPagamento) return "";
     const val = pNum(f.valor);
     const desc = pNum(f.descontoR);
     const abat = pNum(f.abatimentoR);
     const acres = pNum(f.acrescimoR);
-    // Multa e juros só incidem se hoje é posterior ao vencimento
+    // Multa e juros só incidem se a data de pagamento é posterior ao vencimento
     const venc = f.vencimento ? new Date(f.vencimento + "T00:00:00") : null;
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const atrasado = venc != null && hoje > venc;
+    const pago = new Date(f.dataPagamento + "T00:00:00");
+    const atrasado = venc != null && pago > venc;
     const multa = atrasado ? pNum(f.multaR) : 0;
     const juros = atrasado ? pNum(f.jurosR) : 0;
     return fmt2(Math.max(0, val - desc - abat + multa + juros + acres));
@@ -282,11 +283,12 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   };
 
   const setDataPagamento = (v: string) => {
-    setForm(prev => ({
-      ...prev,
-      dataPagamento: v,
-      status: v ? "pago" : prev.status === "pago" ? "pendente" : prev.status,
-    }));
+    setPagoRManual(false);
+    setForm(prev => {
+      const status = (v ? "pago" : prev.status === "pago" ? "pendente" : prev.status) as typeof prev.status;
+      const next = { ...prev, dataPagamento: v, status };
+      return { ...next, pagoR: calcTotal(next) };
+    });
   };
 
   const handleSave = () => {

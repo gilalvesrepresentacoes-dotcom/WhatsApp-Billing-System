@@ -96,15 +96,16 @@ function diasParaVencer(vencimento: string): number {
   return Math.round((venc.getTime() - hoje.getTime()) / 86400000);
 }
 
-function calcValorEfetivo(f: Fatura): number {
+function calcValorEfetivo(f: Fatura): number | null {
+  if (!f.dataPagamento) return null;
   if (f.status === "pago" && f.pagoR != null) return f.pagoR;
   const val = f.valor ?? 0;
   const desc = f.descontoR ?? 0;
   const abat = f.abatimentoR ?? 0;
   const acres = f.acrescimoR ?? 0;
-  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const venc = f.vencimento ? new Date(f.vencimento + "T00:00:00") : null;
-  const atrasado = venc != null && hoje > venc;
+  const pago = new Date(f.dataPagamento + "T00:00:00");
+  const atrasado = venc != null && pago > venc;
   const multa = atrasado ? (f.multaR ?? 0) : 0;
   const juros = atrasado ? (f.jurosR ?? 0) : 0;
   return Math.max(0, val - desc - abat + multa + juros + acres);
@@ -200,11 +201,14 @@ const COL_DEFS: Record<string, {
   },
   pagoR: {
     label: "Pago R$",
-    renderContent: (f) => (
-      <span className="whitespace-nowrap tabular-nums">
-        {formatCurrency(calcValorEfetivo(f))}
-      </span>
-    ),
+    renderContent: (f) => {
+      const v = calcValorEfetivo(f);
+      return (
+        <span className="whitespace-nowrap tabular-nums">
+          {v != null ? formatCurrency(v) : "—"}
+        </span>
+      );
+    },
   },
   status: {
     label: "Status",
