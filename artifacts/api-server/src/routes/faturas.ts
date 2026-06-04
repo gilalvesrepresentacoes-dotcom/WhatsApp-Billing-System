@@ -123,6 +123,7 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
 
   const ultimaAcaoMap: UltimaAcaoMap = new Map();
   for (const e of envios) {
+    if (e.faturaId == null) continue;
     if (!ultimaAcaoMap.has(e.faturaId)) {
       ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
     }

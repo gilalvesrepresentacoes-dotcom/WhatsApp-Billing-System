@@ -5,11 +5,11 @@ import { faturasTable } from "./faturas";
 
 export const enviosTable = pgTable("envios", {
   id: serial("id").primaryKey(),
-  faturaId: integer("fatura_id").notNull().references(() => faturasTable.id, { onDelete: "cascade" }),
+  faturaId: integer("fatura_id").references(() => faturasTable.id, { onDelete: "cascade" }),
   clienteNome: text("cliente_nome").notNull(),
   telefone: text("telefone").notNull(),
   tipoMensagem: text("tipo_mensagem", {
-    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal", "aviso_vencimento"],
+    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal", "aviso_vencimento", "pix"],
   }).notNull(),
   mensagem: text("mensagem"),
   status: text("status", { enum: ["enviado", "simulado", "erro"] }).notNull().default("simulado"),

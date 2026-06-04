@@ -1738,12 +1738,12 @@ components:
 
     Envio:
       type: object
-      required: [id, faturaId, clienteNome, telefone, tipoMensagem, status, criadoEm]
+      required: [id, clienteNome, telefone, tipoMensagem, status, criadoEm]
       properties:
         id:
           type: integer
         faturaId:
-          type: integer
+          type: ["integer", "null"]
         clienteNome:
           type: string
         telefone:
@@ -1761,10 +1761,10 @@ components:
 
     EnvioCreate:
       type: object
-      required: [faturaId, clienteNome, telefone, tipoMensagem]
+      required: [clienteNome, telefone, tipoMensagem]
       properties:
         faturaId:
-          type: integer
+          type: ["integer", "null"]
         clienteNome:
           type: string
         telefone:

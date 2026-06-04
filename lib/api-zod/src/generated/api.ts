@@ -981,7 +981,7 @@ export const PagarFaturaResponse = zod.object({
 export const createEnvioBodyStatusDefault = `simulado`;
 
 export const CreateEnvioBody = zod.object({
-  faturaId: zod.number(),
+  faturaId: zod.number().nullish(),
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
@@ -1025,7 +1025,7 @@ export const ListEnviosQueryParams = zod.object({
 
 export const ListEnviosResponseItem = zod.object({
   id: zod.number(),
-  faturaId: zod.number(),
+  faturaId: zod.number().nullish(),
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
@@ -1063,7 +1063,7 @@ export const EnviarMensagemFaturaParams = zod.object({
 
 export const EnviarMensagemFaturaResponse = zod.object({
   id: zod.number(),
-  faturaId: zod.number(),
+  faturaId: zod.number().nullish(),
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([
@@ -1112,7 +1112,7 @@ export const GetFaturasPorStatusResponse = zod.array(
  */
 export const GetEnviosRecentesResponseItem = zod.object({
   id: zod.number(),
-  faturaId: zod.number(),
+  faturaId: zod.number().nullish(),
   clienteNome: zod.string(),
   telefone: zod.string(),
   tipoMensagem: zod.enum([

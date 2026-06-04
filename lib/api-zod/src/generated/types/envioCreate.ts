@@ -9,7 +9,8 @@ import type { EnvioCreateStatus } from "./envioCreateStatus";
 import type { EnvioCreateTipoMensagem } from "./envioCreateTipoMensagem";
 
 export interface EnvioCreate {
-  faturaId: number;
+  /** @nullable */
+  faturaId?: number | null;
   clienteNome: string;
   telefone: string;
   tipoMensagem: EnvioCreateTipoMensagem;

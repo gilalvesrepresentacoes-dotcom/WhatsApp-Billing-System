@@ -10,7 +10,7 @@ export const historicoMensagensTable = pgTable("historico_mensagens", {
   faturaId: integer("fatura_id").references(() => faturasTable.id, { onDelete: "set null" }),
   clienteNome: text("cliente_nome").notNull(),
   tipoMensagem: text("tipo_mensagem", {
-    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal", "aviso_vencimento"],
+    enum: ["condicao_pagamento", "preventiva", "dia_vencimento", "atraso_curto", "negociacao", "formal", "aviso_vencimento", "pix"],
   }).notNull(),
   mensagem: text("mensagem").notNull(),
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),

@@ -262,7 +262,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
       setCopied(true);
       toast({ title: "Mensagem copiada!" });
       setTimeout(() => setCopied(false), 2500);
-      if (item.faturaId && !savedToHistory) {
+      if (!savedToHistory) {
         setShowConfirmSalvar(true);
       }
     } else {
@@ -281,20 +281,12 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
 
   async function handleSalvarHistorico() {
     setShowConfirmSalvar(false);
-    if (!item.faturaId) {
-      toast({
-        title: "Sem fatura vinculada",
-        description: "Vincule esta extração a uma fatura para salvar no histórico.",
-        variant: "destructive",
-      });
-      return;
-    }
     const raw = (telefone ?? "").replace(/\D/g, "");
     const phone = raw ? (raw.startsWith("55") && raw.length >= 12 ? raw : `55${raw}`) : raw;
     try {
       await createEnvio.mutateAsync({
         data: {
-          faturaId: item.faturaId,
+          faturaId: item.faturaId ?? undefined,
           clienteNome: item.clienteNome ?? "Cliente",
           telefone: phone,
           tipoMensagem: "pix",

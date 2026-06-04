@@ -209,7 +209,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
           const lote = oldIds.slice(i, i + SAVE_BATCH);
           const envioRows = await db.select().from(enviosTable).where(inArray(enviosTable.faturaId, lote));
           for (const e of envioRows) {
-            savedEnvios.push({ ...e, oldFaturaId: e.faturaId });
+            if (e.faturaId != null) savedEnvios.push({ ...e, oldFaturaId: e.faturaId });
           }
           const histRows = await db
             .select({ id: historicoMensagensTable.id, faturaId: historicoMensagensTable.faturaId })

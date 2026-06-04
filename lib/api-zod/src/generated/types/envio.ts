@@ -10,7 +10,8 @@ import type { EnvioTipoMensagem } from "./envioTipoMensagem";
 
 export interface Envio {
   id: number;
-  faturaId: number;
+  /** @nullable */
+  faturaId?: number | null;
   clienteNome: string;
   telefone: string;
   tipoMensagem: EnvioTipoMensagem;

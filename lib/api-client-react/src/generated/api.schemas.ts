@@ -292,7 +292,8 @@ export const EnvioStatus = {
 
 export interface Envio {
   id: number;
-  faturaId: number;
+  /** @nullable */
+  faturaId?: number | null;
   clienteNome: string;
   telefone: string;
   tipoMensagem: EnvioTipoMensagem;
@@ -326,7 +327,8 @@ export const EnvioCreateStatus = {
 } as const;
 
 export interface EnvioCreate {
-  faturaId: number;
+  /** @nullable */
+  faturaId?: number | null;
   clienteNome: string;
   telefone: string;
   tipoMensagem: EnvioCreateTipoMensagem;
