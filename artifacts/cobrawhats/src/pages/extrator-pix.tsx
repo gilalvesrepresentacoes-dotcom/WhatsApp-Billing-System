@@ -412,17 +412,6 @@ export default function ExtratorPix() {
     },
   });
 
-  // Mescla dados reais do boleto extraído (parcela, vencimento, valor) sobre a fatura base
-  const composerFatura = composerFaturaBase && composerPixItem
-    ? {
-        ...composerFaturaBase,
-        parcelaAtual: composerPixItem.parcela ?? composerFaturaBase.parcelaAtual,
-        parcelaTotal: composerPixItem.parcelaTotal ?? composerFaturaBase.parcelaTotal,
-        vencimento: composerPixItem.vencimento ?? composerFaturaBase.vencimento,
-        valor: composerPixItem.valor ?? composerFaturaBase.valor,
-        pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
-      }
-    : composerFaturaBase;
 
   // Historico filters
   const [searchNome, setSearchNome] = useState("");
@@ -443,6 +432,19 @@ export default function ExtratorPix() {
     // como PWA nos celulares dos clientes, que não possui essas rotas no bundle cacheado.
     return `${window.location.origin}${base}/pix/${token}`;
   }
+
+  // Mescla dados reais do boleto extraído (parcela, vencimento, valor) sobre a fatura base.
+  // IMPORTANTE: fica aqui, depois de `base` e `getLinkPublico` serem definidos, para evitar TDZ.
+  const composerFatura = composerFaturaBase && composerPixItem
+    ? {
+        ...composerFaturaBase,
+        parcelaAtual: composerPixItem.parcela ?? composerFaturaBase.parcelaAtual,
+        parcelaTotal: composerPixItem.parcelaTotal ?? composerFaturaBase.parcelaTotal,
+        vencimento: composerPixItem.vencimento ?? composerFaturaBase.vencimento,
+        valor: composerPixItem.valor ?? composerFaturaBase.valor,
+        pixExtracaoLink: getLinkPublico(composerPixItem.token, composerPixItem.shortCode),
+      }
+    : composerFaturaBase;
 
   // ── Processar PDF ────────────────────────────────────────────────────────
   async function processarPdf(file: File) {
