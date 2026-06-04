@@ -199,9 +199,12 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       linkPagamento: fatura.linkPagamento ?? "",
       status: fatura.status,
     };
-    // Recalcula pagoR com os valores reais (incluindo multa/juros derivados dos %)
+    // Para faturas pagas usa o valor registrado; para as demais sempre recalcula
+    // (multa/juros só entram se vencida — regra no calcTotal)
     const pagoRCalculado = calcTotal(baseForm);
-    const pagoRFinal = (fatura.pagoR ?? 0) > 0 ? numStr(fatura.pagoR) : pagoRCalculado;
+    const pagoRFinal = fatura.status === "pago" && (fatura.pagoR ?? 0) > 0
+      ? numStr(fatura.pagoR)
+      : pagoRCalculado;
     setForm({ ...baseForm, pagoR: pagoRFinal });
     setPagoRManual(false);
     setAlterarCarteira(false);
