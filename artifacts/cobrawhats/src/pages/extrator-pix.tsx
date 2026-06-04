@@ -232,22 +232,28 @@ function extrairVencimentoEParcela(texto: string) {
     }
   }
 
-  // Nosso Número — vários formatos: "Nosso Número: 648297...", "Nosso Nº 648 297 930...", etc.
+  // Nosso Número — padrão Cora/BB: rótulo + demais colunas + valor longo (≥15 dígitos)
+  // O PDF tem layout de tabela: "Nosso Número" é cabeçalho e o valor fica na linha seguinte,
+  // mas separado por outras colunas (data, Nº doc, "DV", "N") que ficam entre o rótulo e o valor.
+  // Estratégia 1: buscar ≥15 dígitos consecutivos dentro de 400 chars após "Nosso Número"
+  //   (≥15 exclui data ≤8 e Nº doc ≤9; barcode digitável tem grupos ≤14 nesse contexto)
+  // Estratégia 2: formato "Nosso Número: <valor>" sem outras colunas no meio
   let nossoNumero: string | undefined;
-  const nossoPatterns = [
-    /nosso\s+n[uú]mero\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
-    /nosso\s+n[oº°]\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
-    /n[oº°]\s+nosso\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
-    /n\s*[uú]\s*mero\s+do\s+documento\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
-    /n\.\s*nosso\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
-  ];
-  for (const pat of nossoPatterns) {
-    const m = texto.match(pat);
-    if (m) {
-      // Remove espaços internos para normalizar (ex: "648 297 930" → "648297930")
-      nossoNumero = m[1].replace(/\s+/g, "").trim();
-      if (nossoNumero.length >= 5) break;
-      nossoNumero = undefined; // descarta capturas muito curtas
+  {
+    const nossoPatterns: RegExp[] = [
+      /nosso\s+n[uú]mero[\s\S]{0,400}?(\d{15,20})/i,
+      /nosso\s+n[oº°][\s\S]{0,400}?(\d{15,20})/i,
+      /n[oº°]\s+nosso[\s\S]{0,400}?(\d{15,20})/i,
+      /n\.\s*nosso[\s\S]{0,400}?(\d{15,20})/i,
+      // Formato compacto: rótulo imediatamente seguido do valor (sem outras colunas)
+      /nosso\s+n[uú]mero\s*[:\-]?\s*([\d][\d\s\/\.\-]*[\d])/i,
+    ];
+    for (const pat of nossoPatterns) {
+      const m = texto.match(pat);
+      if (m) {
+        const candidato = m[1].replace(/\s+/g, "").trim();
+        if (candidato.length >= 5) { nossoNumero = candidato; break; }
+      }
     }
   }
 
