@@ -178,6 +178,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const [mensagemGerada, setMensagemGerada] = useState("");
   const [copied, setCopied] = useState(false);
   const [savedToHistory, setSavedToHistory] = useState(false);
+  const [showConfirmSalvar, setShowConfirmSalvar] = useState(false);
   const [editandoModelo, setEditandoModelo] = useState(false);
   const [modoEdicao, setModoEdicao] = useState<ModoTemplate>("padrao");
   const [templateEdit, setTemplateEdit] = useState("");
@@ -194,6 +195,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
     setMensagemGerada(msg);
     setCopied(false);
     setSavedToHistory(false);
+    setShowConfirmSalvar(false);
     setEditandoModelo(false);
   }, [open, item.id, empresa, linkPublico, modoAtivo, templateSalvo]);
 
@@ -275,6 +277,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   }
 
   async function handleSalvarHistorico() {
+    setShowConfirmSalvar(false);
     if (!item.faturaId) {
       toast({
         title: "Sem fatura vinculada",
@@ -306,6 +309,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
   const isEditado = mensagem !== mensagemGerada;
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl w-full max-h-[90vh] flex flex-col">
         <DialogHeader className="shrink-0">
@@ -462,17 +466,52 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
           <Button
             variant={savedToHistory ? "default" : "outline"}
             className={cn("w-full gap-2", savedToHistory && "bg-blue-600 hover:bg-blue-700 text-white")}
-            onClick={handleSalvarHistorico}
+            onClick={() => {
+              if (!item.faturaId) {
+                toast({
+                  title: "Sem fatura vinculada",
+                  description: "Vincule esta extração a uma fatura para salvar no histórico.",
+                  variant: "destructive",
+                });
+                return;
+              }
+              setShowConfirmSalvar(true);
+            }}
             disabled={createEnvio.isPending || savedToHistory}
           >
             {savedToHistory
               ? <><Check className="h-4 w-4" /> Salvo no histórico</>
               : createEnvio.isPending
                 ? <><BookMarked className="h-4 w-4 animate-pulse" /> Salvando...</>
-                : <><BookMarked className="h-4 w-4" /> Salvar no histórico de envios{!item.faturaId && " (vincule uma fatura primeiro)"}</>}
+                : <><BookMarked className="h-4 w-4" /> Salvar no histórico de envios</>}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* Confirmação de salvar no histórico */}
+    <Dialog open={showConfirmSalvar} onOpenChange={setShowConfirmSalvar}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Salvar no Histórico de Envios?</DialogTitle>
+          <DialogDescription>
+            Deseja registrar este envio no Histórico de Envios?
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-2 pt-2">
+          <Button variant="outline" className="flex-1" onClick={() => setShowConfirmSalvar(false)}>
+            Não
+          </Button>
+          <Button
+            className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+            onClick={handleSalvarHistorico}
+            disabled={createEnvio.isPending}
+          >
+            {createEnvio.isPending ? "Salvando..." : "Sim, salvar"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
