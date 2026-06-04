@@ -22,6 +22,7 @@ import {
   useGetFatura,
   getGetFaturaQueryKey,
   useListFaturas,
+  getListFaturasQueryKey,
   type PixExtracao,
   type Fatura,
   FaturaStatus,
@@ -564,6 +565,9 @@ export default function ExtratorPix() {
           qc.setQueryData<PixExtracao[]>(getListarPixExtracoesQueryKey(), (prev) =>
             prev ? [novoItem, ...prev] : [novoItem],
           );
+          // Invalida cache de faturas para que o link salvo no banco apareça imediatamente
+          // no FaturaEditDialog e na lista de faturas sem precisar recarregar a página
+          qc.invalidateQueries({ queryKey: getListFaturasQueryKey() });
           toast({ title: "PIX extraído com sucesso!", description: file.name });
         },
         onError: () => toast({ title: "Erro ao salvar", variant: "destructive" }),

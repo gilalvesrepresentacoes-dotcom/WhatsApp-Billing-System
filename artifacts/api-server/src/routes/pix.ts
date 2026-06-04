@@ -649,7 +649,8 @@ router.patch("/pix/:id/vincular", requireAuth, async (req, res): Promise<void> =
     const [row] = await db.update(pixExtracoesTable)
       .set({
         clienteId: body.clienteId ?? null,
-        faturaId: body.faturaId ?? null,
+        // Só sobrescreve faturaId se vier explicitamente no body (undefined = não alterar)
+        ...(body.faturaId !== undefined ? { faturaId: body.faturaId } : {}),
         ...(body.nossoNumero !== undefined && { nossoNumero: body.nossoNumero }),
       })
       .where(eq(pixExtracoesTable.id, id))
