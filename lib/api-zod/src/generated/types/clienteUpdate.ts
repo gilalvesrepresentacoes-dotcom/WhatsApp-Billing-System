@@ -10,6 +10,7 @@ export interface ClienteUpdate {
   codigoExterno?: string;
   nome?: string;
   cnpj?: string;
+  documento?: string;
   telefone?: string;
   logradouro?: string;
   numero?: string;

@@ -1415,6 +1415,8 @@ components:
           type: string
         cnpj:
           type: ["string", "null"]
+        documento:
+          type: ["string", "null"]
         telefone:
           type: string
         logradouro:
@@ -1460,6 +1462,8 @@ components:
           type: string
         cnpj:
           type: string
+        documento:
+          type: string
         telefone:
           type: string
         logradouro:
@@ -1493,6 +1497,8 @@ components:
         nome:
           type: string
         cnpj:
+          type: string
+        documento:
           type: string
         telefone:
           type: string

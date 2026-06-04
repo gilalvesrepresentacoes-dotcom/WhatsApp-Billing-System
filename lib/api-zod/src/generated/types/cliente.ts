@@ -13,6 +13,8 @@ export interface Cliente {
   nome: string;
   /** @nullable */
   cnpj?: string | null;
+  /** @nullable */
+  documento?: string | null;
   telefone: string;
   /** @nullable */
   logradouro?: string | null;

@@ -379,10 +379,10 @@ function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente
             <Phone className="h-3.5 w-3.5 shrink-0" />
             <span>{cliente.telefone}</span>
           </div>
-          {cliente.cnpj && (
+          {(cliente.cnpj || cliente.documento) && (
             <div className="flex items-center gap-2">
               <CreditCard className="h-3.5 w-3.5 shrink-0" />
-              <span>{formatarCnpjCpf(cliente.cnpj)}</span>
+              <span>{formatarCnpjCpf(cliente.cnpj ?? cliente.documento)}</span>
             </div>
           )}
           {enderecoCompleto && (
@@ -645,7 +645,7 @@ function ClienteFormDialog({
           codigoExterno: clienteToEdit.codigoExterno ?? "",
           nome: clienteToEdit.nome,
           telefone: clienteToEdit.telefone,
-          cnpj: clienteToEdit.cnpj ?? "",
+          cnpj: clienteToEdit.cnpj ?? clienteToEdit.documento ?? "",
           cep: clienteToEdit.cep ?? "",
           logradouro: clienteToEdit.logradouro ?? "",
           numero: clienteToEdit.numero ?? "",
@@ -683,8 +683,16 @@ function ClienteFormDialog({
   };
 
   const onSubmit = (values: ClienteFormValues) => {
+    // Normaliza CPF/CNPJ: 11 dígitos → campo `documento`, 14 dígitos → campo `cnpj`
+    const cnpjDigits = (values.cnpj ?? "").replace(/\D/g, "");
+    const cnpjNorm = cnpjDigits.length === 11
+      ? { cnpj: "", documento: cnpjDigits }
+      : cnpjDigits.length === 14
+        ? { cnpj: cnpjDigits, documento: "" }
+        : { cnpj: "", documento: "" };
+
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === "" ? undefined : v])
+      Object.entries({ ...values, ...cnpjNorm }).map(([k, v]) => [k, v === "" ? undefined : v])
     );
     if (isEditing) {
       updateCliente.mutate(
@@ -1477,7 +1485,7 @@ export default function Clientes() {
                           <span>{cliente.telefone}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{formatarCnpjCpf(cliente.cnpj)}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatarCnpjCpf(cliente.cnpj ?? cliente.documento)}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {[cliente.cidade, cliente.estado].filter(Boolean).join(" / ") || "—"}
                       </TableCell>

@@ -20,6 +20,8 @@ export interface Cliente {
   nome: string;
   /** @nullable */
   cnpj?: string | null;
+  /** @nullable */
+  documento?: string | null;
   telefone: string;
   /** @nullable */
   logradouro?: string | null;
@@ -56,6 +58,7 @@ export interface ClienteInput {
   codigoExterno?: string;
   nome: string;
   cnpj?: string;
+  documento?: string;
   telefone: string;
   logradouro?: string;
   numero?: string;
@@ -74,6 +77,7 @@ export interface ClienteUpdate {
   codigoExterno?: string;
   nome?: string;
   cnpj?: string;
+  documento?: string;
   telefone?: string;
   logradouro?: string;
   numero?: string;
