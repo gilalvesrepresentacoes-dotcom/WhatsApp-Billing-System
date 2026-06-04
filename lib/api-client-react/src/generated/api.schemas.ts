@@ -280,6 +280,7 @@ export const EnvioTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;
 
 export type EnvioStatus = (typeof EnvioStatus)[keyof typeof EnvioStatus];
@@ -315,6 +316,7 @@ export const EnvioCreateTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;
 
 export type EnvioCreateStatus =
@@ -850,6 +852,7 @@ export const HistoricoMensagemTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;
 
 export interface HistoricoMensagem {
@@ -875,6 +878,7 @@ export const HistoricoMensagemInputTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;
 
 export interface HistoricoMensagemInput {
@@ -1130,6 +1134,7 @@ export const ListEnviosTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;
 
 export type ListEnviosStatus =

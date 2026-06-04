@@ -18,4 +18,5 @@ export const ListEnviosTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;

@@ -389,7 +389,7 @@ export function FaturaComposerDialog({
     }
   }
 
-  const tipoEnvio = tipoSelecionado === "pix" || tipoSelecionado === "agrupada" ? "formal" : tipoSelecionado;
+  const tipoEnvio = tipoSelecionado; // salva o tipo real selecionado (pix, agrupada, formal, etc.)
 
   async function handleSalvarEnvio() {
     setSalvandoEnvio(true);

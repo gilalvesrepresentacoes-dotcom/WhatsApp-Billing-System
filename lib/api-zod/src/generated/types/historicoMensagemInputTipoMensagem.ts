@@ -18,4 +18,5 @@ export const HistoricoMensagemInputTipoMensagem = {
   negociacao: "negociacao",
   formal: "formal",
   pix: "pix",
+  agrupada: "agrupada",
 } as const;

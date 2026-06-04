@@ -1521,7 +1521,18 @@ export default function Faturas() {
                             const dt = new Date(fatura.ultimaAcaoEm);
                             const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
                             const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-                            const label = (fatura.ultimaAcaoTipo ?? "mensagem").replace(/_/g, " ");
+                            const ACAO_LABELS: Record<string, string> = {
+                              condicao_pagamento: "Cond. Pagamento",
+                              aviso_vencimento: "Aviso Vencimento",
+                              preventiva: "Preventiva",
+                              dia_vencimento: "Dia Vencimento",
+                              atraso_curto: "Atraso Curto",
+                              negociacao: "Negociação",
+                              formal: "Formal",
+                              pix: "Boleto/CNAB",
+                              agrupada: "Agrupada",
+                            };
+                            const label = ACAO_LABELS[fatura.ultimaAcaoTipo ?? ""] ?? (fatura.ultimaAcaoTipo ?? "Mensagem").replace(/_/g, " ");
                             return (
                               <div className="flex flex-col gap-1.5">
                                 <span className="capitalize font-semibold text-xs text-foreground/75 leading-none">{label}</span>

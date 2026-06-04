@@ -124,9 +124,8 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
   const ultimaAcaoMap: UltimaAcaoMap = new Map();
   for (const e of envios) {
     if (e.faturaId == null) continue;
-    if (!ultimaAcaoMap.has(e.faturaId)) {
-      ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
-    }
+    // Sempre sobrescreve — envios vêm em ordem crescente, o último fica como ação mais recente
+    ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
   }
 
   // Busca extrações PIX — vínculo explícito por faturaId OU auto-match por clienteId+valor+vencimento

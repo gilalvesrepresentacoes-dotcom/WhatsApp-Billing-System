@@ -873,7 +873,7 @@ paths:
           name: tipoMensagem
           schema:
             type: string
-            enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
+            enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix, agrupada]
           required: false
         - in: query
           name: status
@@ -1750,7 +1750,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix, agrupada]
         mensagem:
           type: ["string", "null"]
         status:
@@ -1771,7 +1771,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix, agrupada]
         mensagem:
           type: ["string", "null"]
         status:
@@ -2527,7 +2527,7 @@ components:
           type: string
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix, agrupada]
         mensagem:
           type: string
         criadoEm:
@@ -2541,7 +2541,7 @@ components:
           type: ["integer", "null"]
         tipoMensagem:
           type: string
-          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix]
+          enum: [condicao_pagamento, aviso_vencimento, preventiva, dia_vencimento, atraso_curto, negociacao, formal, pix, agrupada]
         mensagem:
           type: string
 
