@@ -530,17 +530,27 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
       );
       const vencOk = pixVenc != null && String(f.vencimento ?? "").substring(0, 10) === pixVenc;
 
-      // Nota: nosso número pode ser o mesmo para todas as parcelas do mesmo pedido (Cora reutiliza
-      // o ourNumber). Por isso valor+vencimento exato bate nosso-número-sozinho.
+      // Nosso número pode variar por parcela (Cora atribui números distintos por boleto)
       const nossoNumeroOk = !!nossoNumero && !!f.nossoNumero && f.nossoNumero === nossoNumero;
 
-      if (nossoNumeroOk && valorOk && vencOk) return 15; // correspondência perfeita
-      if (valorOk && vencOk)                  return 10; // exato por valor+vencimento
-      if (nossoNumeroOk && valorOk)            return  8;
-      if (nossoNumeroOk && vencOk)             return  7;
-      if (nossoNumeroOk)                       return  5;
-      if (valorOk)                             return  2;
-      if (vencOk)                              return  1;
+      // Número da parcela (campo Descrição: "Parcela 1/2") — discrimina parcelas do mesmo pedido
+      const parcelaOk = parcela != null && f.parcelaAtual != null && f.parcelaAtual === parcela;
+
+      // Tabela de prioridade decrescente
+      if (nossoNumeroOk && valorOk && vencOk && parcelaOk) return 16; // correspondência total
+      if (nossoNumeroOk && valorOk && vencOk)              return 15; // perfeito sem parcela
+      if (valorOk && vencOk && parcelaOk)                  return 13; // valor+venc+parcela (sem nosso)
+      if (valorOk && vencOk)                               return 10; // exato por valor+vencimento
+      if (nossoNumeroOk && valorOk && parcelaOk)           return 10;
+      if (nossoNumeroOk && vencOk && parcelaOk)            return  9;
+      if (nossoNumeroOk && valorOk)                        return  8;
+      if (nossoNumeroOk && vencOk)                         return  7;
+      if (nossoNumeroOk && parcelaOk)                      return  6;
+      if (nossoNumeroOk)                                   return  5;
+      if (valorOk && parcelaOk)                            return  4;
+      if (vencOk && parcelaOk)                             return  3;
+      if (valorOk)                                         return  2;
+      if (vencOk || parcelaOk)                             return  1;
       return 0;
     }
 
@@ -565,21 +575,29 @@ router.post("/pix/salvar", requireAuth, async (req, res): Promise<void> => {
     }
 
     // Estratégia 2: match pelo número do pedido extraído do campo referente
-    // "Referente Ao Pedido 2058" → "2058" → busca fatura por pedidookPedidoNumero
+    // "Referente Ao Pedido 2058" → "2058" → busca faturas por pedidookPedidoNumero
+    // Busca TODAS as parcelas do pedido e aplica o mesmo scoring para escolher a certa
     if (!faturaViaCliente && referente) {
       const pedidoNumMatch = referente.match(/\bpedido\s*[:#]?\s*(\d{3,})\b/i);
       if (pedidoNumMatch) {
         const pedidoNum = pedidoNumMatch[1];
-        const [faturaByPedido] = await db.select()
+        const faturasDoPedido = await db.select()
           .from(faturasTable)
-          .where(and(eq(faturasTable.pedidookPedidoNumero, pedidoNum), ne(faturasTable.status, "pago")))
-          .limit(1);
-        if (faturaByPedido) {
-          const [cli] = await db.select().from(clientesTable)
-            .where(eq(clientesTable.id, faturaByPedido.clienteId)).limit(1);
-          if (cli) {
-            clienteMatch = clienteMatch ?? cli;
-            faturaViaCliente = faturaByPedido;
+          .where(and(eq(faturasTable.pedidookPedidoNumero, pedidoNum), ne(faturasTable.status, "pago")));
+        if (faturasDoPedido.length > 0) {
+          const scored = faturasDoPedido
+            .map((f) => ({ f, score: pontuarFatura(f) }))
+            .sort((a, b) => b.score - a.score);
+          const melhor = scored[0];
+          // Só vincula se houver algum sinal de match, ou se for a única parcela do pedido
+          if (melhor.score > 0 || faturasDoPedido.length === 1) {
+            const faturaByPedido = melhor.f;
+            const [cli] = await db.select().from(clientesTable)
+              .where(eq(clientesTable.id, faturaByPedido.clienteId)).limit(1);
+            if (cli) {
+              clienteMatch = clienteMatch ?? cli;
+              faturaViaCliente = faturaByPedido;
+            }
           }
         }
       }
