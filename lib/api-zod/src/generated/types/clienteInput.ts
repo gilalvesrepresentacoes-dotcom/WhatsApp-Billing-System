@@ -9,9 +9,23 @@
 export interface ClienteInput {
   codigoExterno?: string;
   nome: string;
+  fantasia?: string;
   cnpj?: string;
   documento?: string;
+  ieRg?: string;
+  consumidorFinal?: boolean;
+  produtorRural?: boolean;
+  contribuinte?: string;
+  regimeTributario?: string;
+  inscricaoMunicipal?: string;
+  inscricaoSuframa?: string;
+  limiteCredito?: number;
   telefone: string;
+  email?: string;
+  emailXmlNfe?: string;
+  segmento?: string;
+  atendimento?: string;
+  observacao?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;

@@ -1413,12 +1413,40 @@ components:
           type: ["string", "null"]
         nome:
           type: string
+        fantasia:
+          type: ["string", "null"]
         cnpj:
           type: ["string", "null"]
         documento:
           type: ["string", "null"]
+        ieRg:
+          type: ["string", "null"]
+        consumidorFinal:
+          type: ["boolean", "null"]
+        produtorRural:
+          type: ["boolean", "null"]
+        contribuinte:
+          type: ["string", "null"]
+        regimeTributario:
+          type: ["string", "null"]
+        inscricaoMunicipal:
+          type: ["string", "null"]
+        inscricaoSuframa:
+          type: ["string", "null"]
+        limiteCredito:
+          type: ["number", "null"]
         telefone:
           type: string
+        email:
+          type: ["string", "null"]
+        emailXmlNfe:
+          type: ["string", "null"]
+        segmento:
+          type: ["string", "null"]
+        atendimento:
+          type: ["string", "null"]
+        observacao:
+          type: ["string", "null"]
         logradouro:
           type: ["string", "null"]
         numero:
@@ -1460,11 +1488,39 @@ components:
           type: string
         nome:
           type: string
+        fantasia:
+          type: string
         cnpj:
           type: string
         documento:
           type: string
+        ieRg:
+          type: string
+        consumidorFinal:
+          type: boolean
+        produtorRural:
+          type: boolean
+        contribuinte:
+          type: string
+        regimeTributario:
+          type: string
+        inscricaoMunicipal:
+          type: string
+        inscricaoSuframa:
+          type: string
+        limiteCredito:
+          type: number
         telefone:
+          type: string
+        email:
+          type: string
+        emailXmlNfe:
+          type: string
+        segmento:
+          type: string
+        atendimento:
+          type: string
+        observacao:
           type: string
         logradouro:
           type: string
@@ -1496,11 +1552,39 @@ components:
           type: string
         nome:
           type: string
+        fantasia:
+          type: string
         cnpj:
           type: string
         documento:
           type: string
+        ieRg:
+          type: string
+        consumidorFinal:
+          type: boolean
+        produtorRural:
+          type: boolean
+        contribuinte:
+          type: string
+        regimeTributario:
+          type: string
+        inscricaoMunicipal:
+          type: string
+        inscricaoSuframa:
+          type: string
+        limiteCredito:
+          type: number
         telefone:
+          type: string
+        email:
+          type: string
+        emailXmlNfe:
+          type: string
+        segmento:
+          type: string
+        atendimento:
+          type: string
+        observacao:
           type: string
         logradouro:
           type: string

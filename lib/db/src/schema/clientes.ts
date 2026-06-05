@@ -52,6 +52,13 @@ export const clientesTable = pgTable("clientes", {
   observacao: text("observacao"),
   limiteCredito: numeric("limite_credito", { precision: 14, scale: 2 }),
 
+  consumidorFinal: boolean("consumidor_final").default(false),
+  produtorRural: boolean("produtor_rural").default(false),
+  contribuinte: text("contribuinte"),
+  regimeTributario: text("regime_tributario"),
+  inscricaoMunicipal: text("inscricao_municipal"),
+  inscricaoSuframa: text("inscricao_suframa"),
+
   contatosJson: text("contatos_json"),
   referenciasBancariasJson: text("referencias_bancarias_json"),
   referenciasComerciais: text("referencias_comerciais"),

@@ -43,6 +43,9 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -78,31 +81,82 @@ function formatarCnpjCpf(valor: string | null | undefined): string {
   return aplicarMascaraCnpjCpf(d);
 }
 
+const opt = z.string().optional().or(z.literal(""));
+
 const clienteSchema = z.object({
-  codigoExterno: z.string().optional().or(z.literal("")),
+  codigoExterno: opt,
+  consumidorFinal: z.boolean().default(false),
+  produtorRural: z.boolean().default(false),
   nome: z.string().min(2, "Nome é obrigatório"),
+  fantasia: opt,
+  cnpj: opt,
+  contribuinte: opt,
+  regimeTributario: opt,
+  ieRg: opt,
+  inscricaoMunicipal: opt,
+  inscricaoSuframa: opt,
+  limiteCredito: z.string().optional().or(z.literal("")),
+  email: opt,
+  emailXmlNfe: opt,
   telefone: z.string().min(10, "Telefone inválido"),
-  cnpj: z.string().optional().or(z.literal("")),
-  cep: z.string().optional().or(z.literal("")),
-  logradouro: z.string().optional().or(z.literal("")),
-  numero: z.string().optional().or(z.literal("")),
-  complemento: z.string().optional().or(z.literal("")),
-  bairro: z.string().optional().or(z.literal("")),
-  cidade: z.string().optional().or(z.literal("")),
-  estado: z.string().optional().or(z.literal("")),
-  pontoReferencia: z.string().optional().or(z.literal("")),
-  latitude: z.string().optional().or(z.literal("")),
-  longitude: z.string().optional().or(z.literal("")),
+  atendimento: opt,
+  segmento: opt,
+  observacao: opt,
+  cep: opt,
+  logradouro: opt,
+  numero: opt,
+  complemento: opt,
+  bairro: opt,
+  cidade: opt,
+  estado: opt,
+  pontoReferencia: opt,
+  latitude: opt,
+  longitude: opt,
   consentimento: z.boolean().default(true),
 });
 
 type ClienteFormValues = z.infer<typeof clienteSchema>;
 
+const CONTRIBUINTE_OPTIONS = [
+  { value: "1", label: "1 – Contribuinte ICMS" },
+  { value: "2", label: "2 – Isento de Inscrição Estadual" },
+  { value: "9", label: "9 – Não Contribuinte" },
+];
+
+const REGIME_OPTIONS = [
+  { value: "1", label: "Simples Nacional" },
+  { value: "2", label: "Simples Nacional – Excesso" },
+  { value: "3", label: "Lucro Presumido" },
+  { value: "4", label: "Lucro Real" },
+  { value: "9", label: "Isento" },
+];
+
+const SEGMENTOS_SUGERIDOS = [
+  "BARBEARIA", "BELEZA E ESTÉTICA", "ESTETICA", "MANICURE",
+  "NAIL DESIGNER", "SALAO BELEZA", "STUDIO BELEZA", "STUDIO MEGA HAIR",
+  "ACADEMIA", "ALIMENTAÇÃO", "COMÉRCIO", "CONSTRUÇÃO", "EDUCAÇÃO",
+  "SAÚDE", "SERVIÇOS", "TECNOLOGIA", "TRANSPORTE",
+];
+
 const defaultValues: ClienteFormValues = {
   codigoExterno: "",
+  consumidorFinal: false,
+  produtorRural: false,
   nome: "",
-  telefone: "",
+  fantasia: "",
   cnpj: "",
+  contribuinte: "",
+  regimeTributario: "",
+  ieRg: "",
+  inscricaoMunicipal: "",
+  inscricaoSuframa: "",
+  limiteCredito: "",
+  email: "",
+  emailXmlNfe: "",
+  telefone: "",
+  atendimento: "",
+  segmento: "",
+  observacao: "",
   cep: "",
   logradouro: "",
   numero: "",
@@ -622,8 +676,10 @@ function ClienteFormDialog({
       toast({ title: "CNPJ não encontrado", description: "Verifique o CNPJ ou preencha os dados manualmente.", variant: "destructive" });
       return;
     }
-    const nome = dados.nome_fantasia?.trim() || dados.razao_social?.trim();
-    if (nome && !form.getValues("nome")) form.setValue("nome", nome);
+    // Razão Social → nome; Fantasia → fantasia
+    if (dados.razao_social?.trim() && !form.getValues("nome")) form.setValue("nome", dados.razao_social.trim());
+    if (dados.nome_fantasia?.trim()) form.setValue("fantasia", dados.nome_fantasia.trim());
+    if (dados.email?.trim()) form.setValue("email", dados.email.trim());
     if (dados.logradouro) form.setValue("logradouro", dados.logradouro);
     if (dados.numero) form.setValue("numero", dados.numero);
     if (dados.complemento) form.setValue("complemento", dados.complemento);
@@ -643,9 +699,23 @@ function ClienteFormDialog({
       if (clienteToEdit) {
         form.reset({
           codigoExterno: clienteToEdit.codigoExterno ?? "",
+          consumidorFinal: (clienteToEdit as unknown as { consumidorFinal?: boolean }).consumidorFinal ?? false,
+          produtorRural: (clienteToEdit as unknown as { produtorRural?: boolean }).produtorRural ?? false,
           nome: clienteToEdit.nome,
-          telefone: clienteToEdit.telefone,
+          fantasia: clienteToEdit.fantasia ?? "",
           cnpj: clienteToEdit.cnpj ?? clienteToEdit.documento ?? "",
+          contribuinte: (clienteToEdit as unknown as { contribuinte?: string }).contribuinte ?? "",
+          regimeTributario: (clienteToEdit as unknown as { regimeTributario?: string }).regimeTributario ?? "",
+          ieRg: clienteToEdit.ieRg ?? "",
+          inscricaoMunicipal: (clienteToEdit as unknown as { inscricaoMunicipal?: string }).inscricaoMunicipal ?? "",
+          inscricaoSuframa: (clienteToEdit as unknown as { inscricaoSuframa?: string }).inscricaoSuframa ?? "",
+          limiteCredito: clienteToEdit.limiteCredito != null ? String(clienteToEdit.limiteCredito) : "",
+          email: clienteToEdit.email ?? "",
+          emailXmlNfe: clienteToEdit.emailXmlNfe ?? "",
+          telefone: clienteToEdit.telefone,
+          atendimento: clienteToEdit.atendimento ?? "",
+          segmento: clienteToEdit.segmento ?? "",
+          observacao: clienteToEdit.observacao ?? "",
           cep: clienteToEdit.cep ?? "",
           logradouro: clienteToEdit.logradouro ?? "",
           numero: clienteToEdit.numero ?? "",
@@ -691,8 +761,16 @@ function ClienteFormDialog({
         ? { cnpj: cnpjDigits, documento: "" }
         : { cnpj: "", documento: "" };
 
+    const limiteCreditoNum = values.limiteCredito
+      ? parseFloat(values.limiteCredito.replace(",", "."))
+      : undefined;
+
     const clean = Object.fromEntries(
-      Object.entries({ ...values, ...cnpjNorm }).map(([k, v]) => [k, v === "" ? undefined : v])
+      Object.entries({
+        ...values,
+        ...cnpjNorm,
+        limiteCredito: isNaN(limiteCreditoNum as number) ? undefined : limiteCreditoNum,
+      }).map(([k, v]) => [k, v === "" ? undefined : v])
     );
     if (isEditing) {
       updateCliente.mutate(
@@ -723,6 +801,11 @@ function ClienteFormDialog({
 
   const isSaving = createCliente.isPending || updateCliente.isPending;
 
+  // Valida formato WhatsApp: DDD (2 dígitos) + 9 dígitos (celular) = 11 dígitos
+  const telefoneDigits = (form.watch("telefone") ?? "").replace(/\D/g, "");
+  const telefoneWhatsappOk = telefoneDigits.length === 11 && telefoneDigits[2] === "9";
+  const telefoneInvalido = telefoneDigits.length >= 10 && !telefoneWhatsappOk;
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
@@ -735,38 +818,102 @@ function ClienteFormDialog({
 
         <div className="overflow-y-auto flex-1 pr-1">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-1 pb-2" id="cliente-form">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-2 pb-2" id="cliente-form">
 
+              {/* ── IDENTIFICAÇÃO ── */}
               <SectionTitle>Identificação</SectionTitle>
-              <div className="grid grid-cols-2 gap-3">
+
+              {/* Código + checkboxes */}
+              <div className="flex items-end gap-4">
                 <FormField
                   control={form.control}
                   name="codigoExterno"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="w-36">
                       <FormLabel className="text-xs">Código</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Hash className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                          <Input className="pl-7 h-8 text-sm" placeholder="Código externo" {...field} />
+                          <Input className="pl-7 h-8 text-sm" placeholder="ex: 923" {...field} />
                         </div>
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
+                <div className="flex items-center gap-5 pb-1">
+                  <FormField
+                    control={form.control}
+                    name="consumidorFinal"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center gap-2 space-y-0">
+                        <FormControl>
+                          <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                        <FormLabel className="text-xs font-normal cursor-pointer">É Consumidor Final</FormLabel>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="produtorRural"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center gap-2 space-y-0">
+                        <FormControl>
+                          <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                        <FormLabel className="text-xs font-normal cursor-pointer">É Produtor Rural</FormLabel>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Razão Social */}
+              <FormField
+                control={form.control}
+                name="nome"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Razão Social / Nome <span className="text-destructive">*</span></FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Building2 className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input className="pl-7 h-8 text-sm" placeholder="Nome completo ou razão social" {...field} data-testid="input-cliente-nome" />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Fantasia */}
+              <FormField
+                control={form.control}
+                name="fantasia"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Fantasia</FormLabel>
+                    <FormControl>
+                      <Input className="h-8 text-sm" placeholder="Nome fantasia" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {/* CNPJ/CPF + Contribuinte + Regime */}
+              <div className="grid grid-cols-3 gap-3">
                 <FormField
                   control={form.control}
                   name="cnpj"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs">CPF / CNPJ</FormLabel>
+                      <FormLabel className="text-xs">CNPJ ou CPF</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <CreditCard className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
                           <Input
                             className="pl-7 pr-8 h-8 text-sm"
-                            placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                            placeholder="000.000.000-00 ou CNPJ"
                             {...field}
                             value={field.value ?? ""}
                             onChange={(e) => handleCnpjChange(e.target.value)}
@@ -782,41 +929,203 @@ function ClienteFormDialog({
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="contribuinte"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Contribuinte</FormLabel>
+                      <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {CONTRIBUINTE_OPTIONS.map(o => (
+                            <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="regimeTributario"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Regime Tributário</FormLabel>
+                      <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {REGIME_OPTIONS.map(o => (
+                            <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
+                />
               </div>
-              <FormField
-                control={form.control}
-                name="nome"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Nome <span className="text-destructive">*</span></FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Building2 className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                        <Input className="pl-7 h-8 text-sm" placeholder="Nome completo ou razão social" {...field} data-testid="input-cliente-nome" />
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="telefone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Telefone (WhatsApp) <span className="text-destructive">*</span></FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Phone className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                        <Input className="pl-7 h-8 text-sm" placeholder="Ex: 11999999999" {...field} data-testid="input-cliente-telefone" />
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
+              {/* IE/RG + Inscrição Municipal + Suframa + Limite de Crédito */}
+              <div className="grid grid-cols-4 gap-3">
+                <FormField
+                  control={form.control}
+                  name="ieRg"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">IE ou RG</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="IE / RG" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="inscricaoMunicipal"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Inscrição Municipal</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="IM" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="inscricaoSuframa"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Inscrição Suframa</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Suframa" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="limiteCredito"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Limite de Crédito R$</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="0,00" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* E-mails */}
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">E-mail para cópia do pedido</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" type="email" placeholder="cliente@email.com" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="emailXmlNfe"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">E-mail para XML da NF-e e Boleto</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" type="email" placeholder="nfe@email.com" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Telefone + Rota + Segmento */}
+              <div className="grid grid-cols-3 gap-3">
+                <FormField
+                  control={form.control}
+                  name="telefone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">
+                        Telefone (WhatsApp) <span className="text-destructive">*</span>
+                      </FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Phone className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                          <Input
+                            className={cn("pl-7 pr-8 h-8 text-sm", telefoneInvalido && "border-amber-400 focus-visible:ring-amber-400")}
+                            placeholder="Ex: 11999999999"
+                            {...field}
+                            data-testid="input-cliente-telefone"
+                          />
+                          {telefoneDigits.length >= 10 && (
+                            telefoneWhatsappOk
+                              ? <CheckCircle2 className="absolute right-2 top-2 h-3.5 w-3.5 text-green-500" />
+                              : <AlertTriangle className="absolute right-2 top-2 h-3.5 w-3.5 text-amber-500" />
+                          )}
+                        </div>
+                      </FormControl>
+                      {telefoneInvalido && (
+                        <p className="text-xs text-amber-600">Formato inválido para WhatsApp. Use DDD + 9 dígitos (celular).</p>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="atendimento"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Rota de Atendimento</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Rota / região" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="segmento"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Segmento</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Input
+                            className="h-8 text-sm"
+                            placeholder="Segmento de atuação"
+                            list="segmentos-list"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                          <datalist id="segmentos-list">
+                            {SEGMENTOS_SUGERIDOS.map(s => <option key={s} value={s} />)}
+                          </datalist>
+                        </div>
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* ── ENDEREÇO ── */}
               <SectionTitle>Endereço</SectionTitle>
+
               <div className="grid grid-cols-3 gap-3">
                 <FormField
                   control={form.control}
@@ -842,6 +1151,48 @@ function ClienteFormDialog({
                     </FormItem>
                   )}
                 />
+                <div className="col-span-2">
+                  <FormField
+                    control={form.control}
+                    name="logradouro"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Endereço</FormLabel>
+                        <FormControl>
+                          <Input className="h-8 text-sm" placeholder="Rua / Av. / Travessa..." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-3">
+                <FormField
+                  control={form.control}
+                  name="complemento"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Complemento</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Apto, Bloco..." {...field} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="bairro"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Bairro</FormLabel>
+                      <FormControl>
+                        <Input className="h-8 text-sm" placeholder="Bairro" {...field} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="estado"
@@ -851,7 +1202,6 @@ function ClienteFormDialog({
                       <FormControl>
                         <Input className="h-8 text-sm" placeholder="SP" maxLength={2} {...field} />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
@@ -864,40 +1214,12 @@ function ClienteFormDialog({
                       <FormControl>
                         <Input className="h-8 text-sm" placeholder="Cidade" {...field} data-testid="input-cliente-cidade" />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
-              <FormField
-                control={form.control}
-                name="bairro"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Bairro</FormLabel>
-                    <FormControl>
-                      <Input className="h-8 text-sm" placeholder="Bairro" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+
               <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2">
-                  <FormField
-                    control={form.control}
-                    name="logradouro"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs">Logradouro</FormLabel>
-                        <FormControl>
-                          <Input className="h-8 text-sm" placeholder="Rua / Av. / Travessa..." {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
                 <FormField
                   control={form.control}
                   name="numero"
@@ -907,38 +1229,26 @@ function ClienteFormDialog({
                       <FormControl>
                         <Input className="h-8 text-sm" placeholder="Nº" {...field} />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
+                <div className="col-span-2">
+                  <FormField
+                    control={form.control}
+                    name="pontoReferencia"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Ponto de Referência</FormLabel>
+                        <FormControl>
+                          <Input className="h-8 text-sm" placeholder="Próximo à..." {...field} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
-              <FormField
-                control={form.control}
-                name="complemento"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Complemento</FormLabel>
-                    <FormControl>
-                      <Input className="h-8 text-sm" placeholder="Apto, Bloco, Sala..." {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="pontoReferencia"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Ponto de Referência</FormLabel>
-                    <FormControl>
-                      <Input className="h-8 text-sm" placeholder="Próximo à..." {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
+              {/* ── GEOLOCALIZAÇÃO ── */}
               <SectionTitle>Geolocalização</SectionTitle>
               <div className="grid grid-cols-2 gap-3">
                 <FormField
@@ -950,7 +1260,6 @@ function ClienteFormDialog({
                       <FormControl>
                         <Input className="h-8 text-sm font-mono" placeholder="-23.550520" {...field} />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
@@ -963,7 +1272,6 @@ function ClienteFormDialog({
                       <FormControl>
                         <Input className="h-8 text-sm font-mono" placeholder="-46.633309" {...field} />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
@@ -976,15 +1284,33 @@ function ClienteFormDialog({
                 onClick={handleGeocode}
                 disabled={geocoding}
               >
-                {geocoding ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <LocateFixed className="h-3.5 w-3.5" />
-                )}
+                {geocoding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
                 {geocoding ? "Buscando localização..." : "Buscar Coordenadas pelo Endereço"}
               </Button>
 
+              {/* ── CONFIGURAÇÕES ── */}
               <SectionTitle>Configurações</SectionTitle>
+
+              {/* Observação */}
+              <FormField
+                control={form.control}
+                name="observacao"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Observação</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        className="text-sm min-h-[64px] resize-none"
+                        placeholder="Anotações internas sobre o cliente..."
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {/* Consentimento LGPD */}
               <FormField
                 control={form.control}
                 name="consentimento"

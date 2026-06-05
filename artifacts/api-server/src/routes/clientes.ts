@@ -50,7 +50,11 @@ router.post("/clientes", async (req, res): Promise<void> => {
     return;
   }
 
-  const [cliente] = await db.insert(clientesTable).values(parsed.data).returning();
+  const { limiteCredito: lc1, ...rest1 } = parsed.data;
+  const [cliente] = await db
+    .insert(clientesTable)
+    .values({ ...rest1, ...(lc1 != null ? { limiteCredito: String(lc1) } : {}) })
+    .returning();
   res.status(201).json({ ...cliente, createdAt: cliente.createdAt.toISOString() });
 });
 
@@ -83,9 +87,10 @@ router.patch("/clientes/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const { limiteCredito: lc2, ...rest2 } = parsed.data;
   const [cliente] = await db
     .update(clientesTable)
-    .set(parsed.data)
+    .set({ ...rest2, ...(lc2 != null ? { limiteCredito: String(lc2) } : {}) })
     .where(eq(clientesTable.id, params.data.id))
     .returning();
 

@@ -12,10 +12,38 @@ export interface Cliente {
   codigoExterno?: string | null;
   nome: string;
   /** @nullable */
+  fantasia?: string | null;
+  /** @nullable */
   cnpj?: string | null;
   /** @nullable */
   documento?: string | null;
+  /** @nullable */
+  ieRg?: string | null;
+  /** @nullable */
+  consumidorFinal?: boolean | null;
+  /** @nullable */
+  produtorRural?: boolean | null;
+  /** @nullable */
+  contribuinte?: string | null;
+  /** @nullable */
+  regimeTributario?: string | null;
+  /** @nullable */
+  inscricaoMunicipal?: string | null;
+  /** @nullable */
+  inscricaoSuframa?: string | null;
+  /** @nullable */
+  limiteCredito?: number | null;
   telefone: string;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  emailXmlNfe?: string | null;
+  /** @nullable */
+  segmento?: string | null;
+  /** @nullable */
+  atendimento?: string | null;
+  /** @nullable */
+  observacao?: string | null;
   /** @nullable */
   logradouro?: string | null;
   /** @nullable */

@@ -19,10 +19,38 @@ export interface Cliente {
   codigoExterno?: string | null;
   nome: string;
   /** @nullable */
+  fantasia?: string | null;
+  /** @nullable */
   cnpj?: string | null;
   /** @nullable */
   documento?: string | null;
+  /** @nullable */
+  ieRg?: string | null;
+  /** @nullable */
+  consumidorFinal?: boolean | null;
+  /** @nullable */
+  produtorRural?: boolean | null;
+  /** @nullable */
+  contribuinte?: string | null;
+  /** @nullable */
+  regimeTributario?: string | null;
+  /** @nullable */
+  inscricaoMunicipal?: string | null;
+  /** @nullable */
+  inscricaoSuframa?: string | null;
+  /** @nullable */
+  limiteCredito?: number | null;
   telefone: string;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  emailXmlNfe?: string | null;
+  /** @nullable */
+  segmento?: string | null;
+  /** @nullable */
+  atendimento?: string | null;
+  /** @nullable */
+  observacao?: string | null;
   /** @nullable */
   logradouro?: string | null;
   /** @nullable */
@@ -57,9 +85,23 @@ export interface Cliente {
 export interface ClienteInput {
   codigoExterno?: string;
   nome: string;
+  fantasia?: string;
   cnpj?: string;
   documento?: string;
+  ieRg?: string;
+  consumidorFinal?: boolean;
+  produtorRural?: boolean;
+  contribuinte?: string;
+  regimeTributario?: string;
+  inscricaoMunicipal?: string;
+  inscricaoSuframa?: string;
+  limiteCredito?: number;
   telefone: string;
+  email?: string;
+  emailXmlNfe?: string;
+  segmento?: string;
+  atendimento?: string;
+  observacao?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;
@@ -76,9 +118,23 @@ export interface ClienteInput {
 export interface ClienteUpdate {
   codigoExterno?: string;
   nome?: string;
+  fantasia?: string;
   cnpj?: string;
   documento?: string;
+  ieRg?: string;
+  consumidorFinal?: boolean;
+  produtorRural?: boolean;
+  contribuinte?: string;
+  regimeTributario?: string;
+  inscricaoMunicipal?: string;
+  inscricaoSuframa?: string;
+  limiteCredito?: number;
   telefone?: string;
+  email?: string;
+  emailXmlNfe?: string;
+  segmento?: string;
+  atendimento?: string;
+  observacao?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;
