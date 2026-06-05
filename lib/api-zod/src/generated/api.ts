@@ -1354,12 +1354,6 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
     ),
-  integracaoApiKey: zod
-    .string()
-    .nullish()
-    .describe(
-      "Chave de API estática para integrações externas (ex: VisitFlow)",
-    ),
   updatedAt: zod.string().optional(),
 });
 
@@ -1532,12 +1526,6 @@ export const UpdateConfiguracoesResponse = zod.object({
     .nullish()
     .describe(
       "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
-    ),
-  integracaoApiKey: zod
-    .string()
-    .nullish()
-    .describe(
-      "Chave de API estática para integrações externas (ex: VisitFlow)",
     ),
   updatedAt: zod.string().optional(),
 });

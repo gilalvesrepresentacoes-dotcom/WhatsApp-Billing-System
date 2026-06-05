@@ -38,7 +38,6 @@ export const configuracoesTable = pgTable("configuracoes", {
   infinitepayHandle: text("infinitepay_handle"),
   infinitepayAutoEmitir: boolean("infinitepay_auto_emitir").notNull().default(false),
   pedidookLojaUrl: text("pedidook_loja_url"),
-  integracaoApiKey: text("integracao_api_key"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
