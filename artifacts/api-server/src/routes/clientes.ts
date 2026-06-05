@@ -31,6 +31,7 @@ router.get("/clientes", async (req, res): Promise<void> => {
     results = results.filter(
       (c) =>
         c.nome.toLowerCase().includes(search) ||
+        (c.codigoExterno && c.codigoExterno.toLowerCase().includes(search)) ||
         (c.telefone && c.telefone.includes(search)) ||
         (c.cnpj && c.cnpj.includes(search)) ||
         (c.documento && c.documento.includes(search))

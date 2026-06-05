@@ -1754,7 +1754,7 @@ export default function Clientes() {
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="search"
-              placeholder="Buscar clientes..."
+              placeholder="Buscar por código ou nome..."
               className="pl-8"
               value={search}
               onChange={handleSearch}
