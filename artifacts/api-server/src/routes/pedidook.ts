@@ -493,7 +493,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
   // registro manual original e exclui o duplicado do PedidoOk.
   await db.execute(sql`
     WITH pairs AS (
-      SELECT DISTINCT ON (c1.id)
+      -- DISTINCT ON (c2.pedidook_cliente_id) garante que cada pid aparece
+      -- no máximo uma vez → sem violação de unique constraint em link_manual
+      SELECT DISTINCT ON (c2.pedidook_cliente_id)
         c1.id                       AS manual_id,
         c2.id                       AS dup_id,
         c2.pedidook_cliente_id      AS pid
@@ -503,7 +505,13 @@ export async function executarSync(alteradoApos?: string): Promise<{
         AND c1.id != c2.id
       WHERE c1.pedidook_cliente_id IS NULL
         AND c2.pedidook_cliente_id IS NOT NULL
-      ORDER BY c1.id, c2.id
+        AND NOT EXISTS (
+          SELECT 1 FROM clientes cx
+          WHERE cx.pedidook_cliente_id = c2.pedidook_cliente_id
+            AND cx.id != c2.id
+            AND cx.id != c1.id
+        )
+      ORDER BY c2.pedidook_cliente_id, c1.id
     ),
     upd_faturas AS (
       UPDATE faturas
