@@ -52,6 +52,8 @@ export interface Cliente {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  categoria?: string | null;
+  /** @nullable */
   logradouro?: string | null;
   /** @nullable */
   numero?: string | null;
@@ -102,6 +104,7 @@ export interface ClienteInput {
   segmento?: string;
   atendimento?: string;
   observacao?: string;
+  categoria?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;
@@ -135,6 +138,7 @@ export interface ClienteUpdate {
   segmento?: string;
   atendimento?: string;
   observacao?: string;
+  categoria?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;

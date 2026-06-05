@@ -26,6 +26,7 @@ export interface ClienteInput {
   segmento?: string;
   atendimento?: string;
   observacao?: string;
+  categoria?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;

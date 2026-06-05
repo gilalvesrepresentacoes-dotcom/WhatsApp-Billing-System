@@ -26,6 +26,7 @@ export interface ClienteUpdate {
   segmento?: string;
   atendimento?: string;
   observacao?: string;
+  categoria?: string;
   logradouro?: string;
   numero?: string;
   complemento?: string;

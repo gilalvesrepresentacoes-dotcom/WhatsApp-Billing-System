@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock, UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, TableProperties, RefreshCw, ChevronDown, Store, Copy, KeyRound, ExternalLink } from "lucide-react";
+import { Search, Plus, Edit2, Phone, AlertTriangle, MapPin, CreditCard, ChevronRight, FileText, Loader2, LocateFixed, Hash, Building2, User, MessageCircle, Clock, UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, X, TableProperties, RefreshCw, ChevronDown, Store, Copy, KeyRound, ExternalLink, Star, Sparkles, Users, Eye, Send, Download, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import {
@@ -83,6 +83,12 @@ function formatarCnpjCpf(valor: string | null | undefined): string {
 
 const opt = z.string().optional().or(z.literal(""));
 
+const CATEGORIA_OPTIONS = [
+  { value: "Regular", label: "Regular" },
+  { value: "Premium", label: "Premium" },
+  { value: "Novo Prospecto", label: "Novo Prospecto" },
+];
+
 const clienteSchema = z.object({
   codigoExterno: opt,
   consumidorFinal: z.boolean().default(false),
@@ -101,6 +107,7 @@ const clienteSchema = z.object({
   telefone: z.string().min(10, "Telefone inválido"),
   atendimento: opt,
   segmento: opt,
+  categoria: opt,
   observacao: opt,
   cep: opt,
   logradouro: opt,
@@ -161,6 +168,7 @@ const defaultValues: ClienteFormValues = {
   telefone: "",
   atendimento: "",
   segmento: "",
+  categoria: "Regular",
   observacao: "",
   cep: "",
   logradouro: "",
@@ -720,6 +728,7 @@ function ClienteFormDialog({
           telefone: clienteToEdit.telefone,
           atendimento: clienteToEdit.atendimento ?? "",
           segmento: clienteToEdit.segmento ?? "",
+          categoria: (clienteToEdit as unknown as { categoria?: string }).categoria ?? "Regular",
           observacao: clienteToEdit.observacao ?? "",
           cep: clienteToEdit.cep ?? "",
           logradouro: clienteToEdit.logradouro ?? "",
@@ -1127,6 +1136,29 @@ function ClienteFormDialog({
                   )}
                 />
               </div>
+
+              {/* Categoria */}
+              <FormField
+                control={form.control}
+                name="categoria"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Categoria</FormLabel>
+                    <Select value={field.value ?? "Regular"} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {CATEGORIA_OPTIONS.map(o => (
+                          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
 
               {/* ── ENDEREÇO ── */}
               <SectionTitle>Endereço</SectionTitle>
@@ -1671,6 +1703,162 @@ function ImportarClientesDialog({
   );
 }
 
+// ── CategoriaBadge ─────────────────────────────────────────────────────────────
+
+function CategoriaBadge({ categoria }: { categoria: string | null | undefined }) {
+  const cat = categoria ?? "Regular";
+  if (cat === "Premium")
+    return (
+      <Badge className="bg-yellow-50 text-yellow-700 border border-yellow-200 hover:bg-yellow-50 gap-1">
+        <Star className="h-3 w-3" />Premium
+      </Badge>
+    );
+  if (cat === "Novo Prospecto")
+    return (
+      <Badge className="bg-green-50 text-green-700 border border-green-200 hover:bg-green-50 gap-1">
+        <Sparkles className="h-3 w-3" />Novo Prospecto
+      </Badge>
+    );
+  return (
+    <Badge variant="outline" className="text-muted-foreground gap-1">
+      <Users className="h-3 w-3" />Regular
+    </Badge>
+  );
+}
+
+// ── ClienteCard ────────────────────────────────────────────────────────────────
+
+function ClienteCard({
+  cliente,
+  index,
+  onView,
+  onEdit,
+}: {
+  cliente: Cliente;
+  index: number;
+  onView: () => void;
+  onEdit: () => void;
+}) {
+  const c = cliente as unknown as { categoria?: string };
+  const enderecoPartes = [cliente.logradouro, cliente.numero, cliente.fantasia, cliente.bairro].filter(Boolean);
+  const enderecoCompleto = enderecoPartes.join(", ");
+  const cidadeCep = [
+    cliente.cidade,
+    cliente.cep ? `CEP: ${cliente.cep.replace(/\D/g, "").replace(/^(\d{5})(\d{3})$/, "$1$2")}` : null,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+  const hasGps = !!(cliente.latitude && cliente.longitude);
+  const whatsappLink = `https://wa.me/55${(cliente.telefone ?? "").replace(/\D/g, "")}`;
+  const gpsLink = hasGps
+    ? `https://www.google.com/maps?q=${cliente.latitude},${cliente.longitude}`
+    : "#";
+
+  return (
+    <div className="rounded-lg border bg-white p-4 shadow-sm">
+      {/* Top row */}
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs border rounded px-1.5 py-0.5 text-muted-foreground font-mono bg-muted/30">
+            #{index}
+          </span>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onView} title="Ver perfil">
+            <Eye className="h-3.5 w-3.5 text-blue-500" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit} title="Editar">
+            <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+          </Button>
+        </div>
+        <CategoriaBadge categoria={c.categoria} />
+      </div>
+
+      <div className="flex gap-4">
+        <div className="flex-1 min-w-0">
+          {/* Name */}
+          <h3 className="font-bold text-base leading-tight">{cliente.nome}</h3>
+          {cliente.fantasia && (
+            <p className="text-sm text-muted-foreground">Fantasia: {cliente.fantasia}</p>
+          )}
+          {(cliente.cnpj || cliente.documento) && (
+            <p className="text-sm text-muted-foreground">
+              CNPJ/CPF: {formatarCnpjCpf(cliente.cnpj ?? cliente.documento)}
+            </p>
+          )}
+
+          {/* Phone + city */}
+          <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2">
+            {cliente.telefone && (
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Phone className="h-3.5 w-3.5 shrink-0" />
+                {cliente.telefone}
+              </span>
+            )}
+            {cidadeCep && (
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                {cidadeCep}
+              </span>
+            )}
+          </div>
+
+          {/* WhatsApp row */}
+          {cliente.telefone && (
+            <div className="flex items-center gap-1 mt-1">
+              <MessageCircle className="h-3.5 w-3.5 text-green-500 shrink-0" />
+              <span className="text-sm text-muted-foreground">{cliente.telefone}</span>
+              <a href={whatsappLink} target="_blank" rel="noreferrer">
+                <Button variant="ghost" size="icon" className="h-6 w-6" title="Enviar WhatsApp">
+                  <Send className="h-3 w-3 text-muted-foreground" />
+                </Button>
+              </a>
+            </div>
+          )}
+
+          {/* Address */}
+          {enderecoCompleto && (
+            <div className="mt-2 text-sm">
+              <p className="text-xs font-medium text-muted-foreground">Endereço:</p>
+              <p className="text-muted-foreground">{enderecoCompleto}</p>
+            </div>
+          )}
+
+          {/* Observations */}
+          {cliente.observacao && (
+            <div className="mt-2 rounded-md bg-blue-50 px-3 py-2 text-sm">
+              <p className="text-xs font-semibold text-blue-700 mb-0.5">Observações:</p>
+              <p className="text-blue-600 whitespace-pre-line">{cliente.observacao}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Right side buttons */}
+        <div className="flex flex-col gap-2 shrink-0 w-32">
+          <Button
+            size="sm"
+            className="flex-col h-auto py-2 gap-0.5"
+            onClick={onView}
+          >
+            <Eye className="h-4 w-4" />
+            <span className="text-xs leading-tight">Ver Perfil</span>
+            <span className="text-xs leading-tight">Completo</span>
+          </Button>
+          <a href={hasGps ? gpsLink : undefined} target={hasGps ? "_blank" : undefined} rel="noreferrer">
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full text-xs"
+              disabled={!hasGps}
+            >
+              <MapPin className="h-3.5 w-3.5 mr-1" />
+              {hasGps ? "Ver GPS" : "Sem GPS"}
+            </Button>
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Página principal ──────────────────────────────────────────────────────────
 
 export default function Clientes() {
@@ -1681,19 +1869,36 @@ export default function Clientes() {
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
-  // Persiste busca
   useEffect(() => { pageState.set("clientes.search", search); }, [search, pageState]);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Para stats (total sem filtro) e lista filtrada
+  const { data: allClientes } = useListClientes({});
   const { data: clientes, isLoading } = useListClientes({
     search: debouncedSearch || undefined,
   });
-  const { getRowProps: getRowPropsCliente, handleKeyDown: handleTableKeyDown } = useTableKeyboard(clientes?.length ?? 0);
 
-  // Restaura cliente selecionado ao voltar para esta tela
+  const countPremium = useMemo(
+    () => allClientes?.filter((c) => (c as unknown as { categoria?: string }).categoria === "Premium").length ?? 0,
+    [allClientes],
+  );
+  const countRegular = useMemo(
+    () =>
+      allClientes?.filter((c) => {
+        const cat = (c as unknown as { categoria?: string }).categoria;
+        return !cat || cat === "Regular";
+      }).length ?? 0,
+    [allClientes],
+  );
+  const countProspecto = useMemo(
+    () => allClientes?.filter((c) => (c as unknown as { categoria?: string }).categoria === "Novo Prospecto").length ?? 0,
+    [allClientes],
+  );
+
   useEffect(() => {
     if (!clientes) return;
     const storedId = pageState.get<number | null>("clientes.selectedId");
@@ -1731,124 +1936,160 @@ export default function Clientes() {
     }
   };
 
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/pedidook/sync", { method: "POST" });
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
+        toast({ title: "Sincronização concluída", description: "Clientes e faturas atualizados." });
+      } else {
+        toast({ title: "Erro na sincronização", description: "Verifique a configuração do PedidoOk.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Erro na sincronização", variant: "destructive" });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (!clientes || clientes.length === 0) {
+      toast({ title: "Nenhum cliente para exportar" });
+      return;
+    }
+    const rows = clientes.map((c) => ({
+      "Código": c.codigoExterno ?? "",
+      "Nome": c.nome,
+      "Fantasia": c.fantasia ?? "",
+      "CNPJ/CPF": formatarCnpjCpf(c.cnpj ?? c.documento),
+      "Telefone": c.telefone,
+      "E-mail": c.email ?? "",
+      "CEP": c.cep ?? "",
+      "Logradouro": c.logradouro ?? "",
+      "Número": c.numero ?? "",
+      "Bairro": c.bairro ?? "",
+      "Cidade": c.cidade ?? "",
+      "Estado": c.estado ?? "",
+      "Categoria": (c as unknown as { categoria?: string }).categoria ?? "Regular",
+      "Segmento": c.segmento ?? "",
+      "Observação": c.observacao ?? "",
+    }));
+    const schema = Object.keys(rows[0]).map((k) => ({
+      header: k,
+      cell: (row: typeof rows[0]) => row[k as keyof typeof rows[0]] ?? "",
+      width: Math.max(k.length + 2, 16),
+    }));
+    await writeXlsxFile(rows, { columns: schema }).toFile("clientes.xlsx");
+    toast({ title: "Excel exportado", description: `${rows.length} clientes exportados.` });
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0">
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+    <div className="space-y-5 animate-in fade-in duration-500 overflow-y-auto flex-1 min-h-0 pb-6">
+
+      {/* ── Header ── */}
+      <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Clientes</h2>
-          <p className="text-muted-foreground">Gerencie sua base de clientes e contatos.</p>
+          <h2 className="text-3xl font-bold tracking-tight">Base de Clientes</h2>
+          <p className="text-muted-foreground text-sm">Gerencie informações de todos os seus clientes</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" /> Importar Excel
-          </Button>
+        <div className="flex flex-wrap gap-2">
           <Button onClick={openCreateDialog} data-testid="button-novo-cliente">
             <Plus className="mr-2 h-4 w-4" /> Novo Cliente
+          </Button>
+          <Button variant="outline" onClick={handleSync} disabled={syncing}>
+            <RefreshCw className={cn("mr-2 h-4 w-4", syncing && "animate-spin")} /> Sincronizar
+          </Button>
+          <Button variant="outline" onClick={handleExportExcel}>
+            <Download className="mr-2 h-4 w-4" /> Exportar Excel
+          </Button>
+          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
+            <Upload className="mr-2 h-4 w-4" /> Importar CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setIsImportDialogOpen(true)}
+            className="text-orange-600 border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+          >
+            <FileSpreadsheet className="mr-2 h-4 w-4" /> Importar Excel
           </Button>
         </div>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Buscar por código ou nome..."
-              className="pl-8"
-              value={search}
-              onChange={handleSearch}
-              data-testid="input-search-clientes"
+      {/* ── Stats ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-lg border bg-white p-5 flex justify-between items-center shadow-sm">
+          <div>
+            <p className="text-sm text-muted-foreground">Clientes Premium</p>
+            <p className="text-4xl font-bold mt-1">{countPremium}</p>
+          </div>
+          <div className="h-12 w-12 rounded-full bg-yellow-50 flex items-center justify-center shrink-0">
+            <Star className="h-6 w-6 text-yellow-400" />
+          </div>
+        </div>
+        <div className="rounded-lg border bg-white p-5 flex justify-between items-center shadow-sm">
+          <div>
+            <p className="text-sm text-muted-foreground">Clientes Regular</p>
+            <p className="text-4xl font-bold mt-1">{countRegular}</p>
+          </div>
+          <div className="h-12 w-12 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+            <Users className="h-6 w-6 text-blue-400" />
+          </div>
+        </div>
+        <div className="rounded-lg border bg-white p-5 flex justify-between items-center shadow-sm">
+          <div>
+            <p className="text-sm text-muted-foreground">Clientes Novo Prospecto</p>
+            <p className="text-4xl font-bold mt-1">{countProspecto}</p>
+          </div>
+          <div className="h-12 w-12 rounded-full bg-green-50 flex items-center justify-center shrink-0">
+            <Sparkles className="h-6 w-6 text-green-400" />
+          </div>
+        </div>
+      </div>
+
+      {/* ── Search ── */}
+      <div className="rounded-lg border bg-white p-5 shadow-sm">
+        <h3 className="font-semibold mb-3">Buscar Clientes</h3>
+        <div className="relative">
+          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Buscar por código, nome, fantasia, CNPJ/CPF, cidade, bairro..."
+            className="pl-10 h-11"
+            value={search}
+            onChange={handleSearch}
+            data-testid="input-search-clientes"
+          />
+        </div>
+      </div>
+
+      {/* ── Cards ── */}
+      <div className="space-y-3">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-lg border bg-white p-4 shadow-sm">
+              <Skeleton className="h-5 w-48 mb-2" />
+              <Skeleton className="h-4 w-32 mb-1" />
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ))
+        ) : clientes && clientes.length > 0 ? (
+          clientes.map((cliente, i) => (
+            <ClienteCard
+              key={cliente.id}
+              cliente={cliente}
+              index={i + 1}
+              onView={() => handleSelectCliente(cliente)}
+              onEdit={() => openEditDialog(cliente)}
             />
+          ))
+        ) : (
+          <div className="rounded-lg border bg-white p-12 text-center shadow-sm">
+            <AlertTriangle className="mx-auto h-8 w-8 mb-2 text-muted-foreground opacity-20" />
+            <p className="text-muted-foreground">Nenhum cliente encontrado.</p>
           </div>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border outline-none" tabIndex={0} onKeyDown={handleTableKeyDown}>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-20">Código</TableHead>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Telefone</TableHead>
-                  <TableHead>CNPJ/CPF</TableHead>
-                  <TableHead>Cidade / UF</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell><Skeleton className="h-4 w-[50px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-[80px] ml-auto" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : clientes && clientes.length > 0 ? (
-                  clientes.map((cliente, i) => (
-                    <TableRow
-                      key={cliente.id}
-                      {...getRowPropsCliente(i)}
-                      className={cn(
-                        "animate-in fade-in slide-in-from-bottom-2 cursor-pointer",
-                        selectedCliente?.id === cliente.id && "bg-muted/50"
-                      )}
-                      style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
-                      onClick={() => handleSelectCliente(cliente)}
-                      onDoubleClick={() => openEditDialog(cliente)}
-                      data-testid={`row-cliente-${cliente.id}`}
-                    >
-                      <TableCell className="text-muted-foreground text-xs font-mono">
-                        {cliente.codigoExterno || "—"}
-                      </TableCell>
-                      <TableCell className="font-medium" data-testid={`text-cliente-nome-${cliente.id}`}>
-                        <div className="flex items-center gap-1.5">
-                          {cliente.nome}
-                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Phone className="h-3 w-3 text-muted-foreground" />
-                          <span>{cliente.telefone}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{formatarCnpjCpf(cliente.cnpj ?? cliente.documento)}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {[cliente.cidade, cliente.estado].filter(Boolean).join(" / ") || "—"}
-                      </TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end items-center gap-1 flex-wrap">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(cliente)}
-                            data-testid={`button-edit-cliente-${cliente.id}`}
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
-                      <div className="flex flex-col items-center justify-center text-muted-foreground">
-                        <AlertTriangle className="h-8 w-8 mb-2 opacity-20" />
-                        <p>Nenhum cliente encontrado.</p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
       {/* Detail slide-out */}
       <Sheet open={!!selectedCliente} onOpenChange={(open) => !open && handleSelectCliente(null)}>
@@ -1874,12 +2115,11 @@ export default function Clientes() {
         onSuccess={handleFormSuccess}
       />
 
-      {/* Import Excel Dialog */}
+      {/* Import Dialog */}
       <ImportarClientesDialog
         open={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
       />
-
     </div>
   );
 }

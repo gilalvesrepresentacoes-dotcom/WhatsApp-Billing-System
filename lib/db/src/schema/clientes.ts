@@ -50,6 +50,7 @@ export const clientesTable = pgTable("clientes", {
   segmento: text("segmento"),
   atendimento: text("atendimento"),
   observacao: text("observacao"),
+  categoria: text("categoria").default("Regular"),
   limiteCredito: numeric("limite_credito", { precision: 14, scale: 2 }),
 
   consumidorFinal: boolean("consumidor_final").default(false),

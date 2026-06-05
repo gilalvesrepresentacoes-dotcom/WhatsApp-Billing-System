@@ -45,6 +45,8 @@ export interface Cliente {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  categoria?: string | null;
+  /** @nullable */
   logradouro?: string | null;
   /** @nullable */
   numero?: string | null;

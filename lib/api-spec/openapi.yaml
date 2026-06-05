@@ -1447,6 +1447,8 @@ components:
           type: ["string", "null"]
         observacao:
           type: ["string", "null"]
+        categoria:
+          type: ["string", "null"]
         logradouro:
           type: ["string", "null"]
         numero:
@@ -1522,6 +1524,8 @@ components:
           type: string
         observacao:
           type: string
+        categoria:
+          type: string
         logradouro:
           type: string
         numero:
@@ -1585,6 +1589,8 @@ components:
         atendimento:
           type: string
         observacao:
+          type: string
+        categoria:
           type: string
         logradouro:
           type: string
