@@ -1864,7 +1864,6 @@ function ClienteCard({
 export default function Clientes() {
   const pageState = usePageState();
   const [search, setSearch] = useState(pageState.get<string>("clientes.search") ?? "");
-  const [debouncedSearch, setDebouncedSearch] = useState(pageState.get<string>("clientes.search") ?? "");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [clienteToEdit, setClienteToEdit] = useState<Cliente | null>(null);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
@@ -1876,11 +1875,29 @@ export default function Clientes() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Para stats (total sem filtro) e lista filtrada
-  const { data: allClientes } = useListClientes({});
-  const { data: clientes, isLoading } = useListClientes({
-    search: debouncedSearch || undefined,
-  });
+  // Uma única query — filtragem e stats feitos client-side para evitar chamadas duplas
+  const { data: allClientes, isLoading } = useListClientes({});
+
+  const clientes = useMemo(() => {
+    if (!allClientes) return allClientes;
+    if (!search.trim()) return allClientes;
+    const q = search.toLowerCase();
+    return allClientes.filter((c) =>
+      [
+        c.nome,
+        c.fantasia,
+        c.codigoExterno,
+        c.cnpj,
+        c.documento,
+        c.cidade,
+        c.bairro,
+        c.telefone,
+        c.email,
+      ]
+        .filter(Boolean)
+        .some((v) => (v as string).toLowerCase().includes(q)),
+    );
+  }, [allClientes, search]);
 
   const countPremium = useMemo(
     () => allClientes?.filter((c) => (c as unknown as { categoria?: string }).categoria === "Premium").length ?? 0,
@@ -1900,14 +1917,14 @@ export default function Clientes() {
   );
 
   useEffect(() => {
-    if (!clientes) return;
+    if (!allClientes) return;
     const storedId = pageState.get<number | null>("clientes.selectedId");
     if (storedId != null) {
-      const found = clientes.find((c) => c.id === storedId);
+      const found = allClientes.find((c) => c.id === storedId);
       if (found) setSelectedCliente(found);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientes]);
+  }, [allClientes]);
 
   const handleSelectCliente = useCallback((cliente: Cliente | null) => {
     setSelectedCliente(cliente);
@@ -1916,7 +1933,6 @@ export default function Clientes() {
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
-    setTimeout(() => setDebouncedSearch(e.target.value), 500);
   };
 
   const openCreateDialog = () => {
