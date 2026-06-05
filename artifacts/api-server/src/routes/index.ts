@@ -14,6 +14,7 @@ import pixRouter from "./pix";
 import coraRouter from "./cora";
 import pedidookRouter from "./pedidook";
 import infinitepayRouter from "./infinitepay";
+import syncRouter from "./sync";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(configuracoesRouter);
 router.use(excelRouter);
 router.use(relatoriosRouter);
 router.use(backupsRouter);
+router.use(syncRouter);
 
 export default router;

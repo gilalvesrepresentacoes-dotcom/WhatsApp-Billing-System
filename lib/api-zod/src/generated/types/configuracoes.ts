@@ -104,5 +104,10 @@ export interface Configuracoes {
    * @nullable
    */
   pedidookLojaUrl?: string | null;
+  /**
+   * Chave de API estática para integrações externas (ex: VisitFlow)
+   * @nullable
+   */
+  readonly integracaoApiKey?: string | null;
   updatedAt?: string;
 }

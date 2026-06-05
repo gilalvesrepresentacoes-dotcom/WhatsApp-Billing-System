@@ -2017,6 +2017,10 @@ components:
         pedidookLojaUrl:
           type: ["string", "null"]
           description: "URL da loja B2B PedidoOk (ex: https://suaconta.pedidook.com.br)"
+        integracaoApiKey:
+          type: ["string", "null"]
+          description: "Chave de API estática para integrações externas (ex: VisitFlow)"
+          readOnly: true
         updatedAt:
           type: string
 
@@ -2093,6 +2097,7 @@ components:
           type: string
 
     HabilitarLojaInput:
+
       type: object
       properties:
         senha:

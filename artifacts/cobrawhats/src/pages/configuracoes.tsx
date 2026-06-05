@@ -33,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus, KeyRound, Link2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -1108,6 +1108,7 @@ export default function Configuracoes() {
       <InfinitepayCard />
       <CoraCard />
       <PedidookCard />
+      <VisitFlowCard />
       <SecurityCardLink />
       <ZonaDePerigo />
 
@@ -1778,6 +1779,136 @@ function PedidookCard() {
         >
           <RefreshCw className={cn("h-4 w-4", sincronizar.isPending && "animate-spin")} />
           {sincronizar.isPending ? "Sincronizando..." : "Sincronizar Agora"}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function VisitFlowCard() {
+  const { data: config, refetch } = useGetConfiguracoes();
+  const { toast } = useToast();
+  const [showKey, setShowKey] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+
+  const apiKey = config?.integracaoApiKey ?? "";
+  const endpointUrl = `${window.location.origin}/api/sync/clientes`;
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      toast({ title: `${label} copiado!` });
+    });
+  };
+
+  const handleRegenerate = async () => {
+    if (!confirm("Gerar uma nova chave invalidará a chave atual. Continuar?")) return;
+    setRegenerating(true);
+    try {
+      const token = (await import("@/components/auth-guard")).getAuthToken();
+      const res = await fetch("/api/configuracoes/regenerar-api-key", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Erro ao regenerar chave");
+      await refetch();
+      toast({ title: "Chave de API regenerada com sucesso" });
+    } catch {
+      toast({ title: "Erro ao regenerar chave", variant: "destructive" });
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Link2 className="h-5 w-5 text-primary" />
+          <CardTitle>Integração VisitFlow (API externa)</CardTitle>
+        </div>
+        <CardDescription>
+          Permite que sistemas externos (como o VisitFlow) sincronizem clientes para o CobraWhats — somente entrada.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Endpoint */}
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">Endpoint de sincronização</p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 bg-muted px-3 py-2 rounded text-xs font-mono break-all">
+              POST {endpointUrl}
+            </code>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={() => copyToClipboard(endpointUrl, "URL")}
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* API Key */}
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium flex items-center gap-2">
+            <KeyRound className="h-4 w-4" /> Chave de API
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 bg-muted px-3 py-2 rounded text-xs font-mono break-all">
+              {apiKey ? (showKey ? apiKey : "•".repeat(32)) : "Carregando..."}
+            </code>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={() => setShowKey((v) => !v)}
+              title={showKey ? "Ocultar" : "Mostrar"}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={() => copyToClipboard(apiKey, "Chave de API")}
+              disabled={!apiKey}
+              title="Copiar chave"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Instruções */}
+        <div className="bg-muted/50 rounded-lg p-4 text-sm space-y-2">
+          <p className="font-medium">Como usar no VisitFlow:</p>
+          <ol className="list-decimal list-inside space-y-1 text-xs text-muted-foreground">
+            <li>No VisitFlow, configure a URL acima como destino de sincronização</li>
+            <li>
+              Adicione o header <code className="bg-background px-1 rounded">Authorization: Bearer &lt;chave&gt;</code>
+            </li>
+            <li>Envie um JSON com os campos do cliente (nome e telefone são obrigatórios)</li>
+            <li>A sincronização é somente de entrada — VisitFlow → CobraWhats</li>
+          </ol>
+          <p className="text-xs text-muted-foreground mt-2">
+            Campos suportados: <code className="bg-background px-1 rounded">codigoExterno</code>, <code className="bg-background px-1 rounded">nome</code>, <code className="bg-background px-1 rounded">telefone</code>, <code className="bg-background px-1 rounded">cnpj</code>, <code className="bg-background px-1 rounded">email</code>, <code className="bg-background px-1 rounded">segmento</code>, endereço e outros.
+          </p>
+        </div>
+      </CardContent>
+      <CardFooter className="border-t bg-muted/50 px-6 py-4 flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleRegenerate}
+          disabled={regenerating}
+          className="gap-2"
+        >
+          <RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} />
+          {regenerating ? "Regenerando..." : "Regenerar Chave"}
         </Button>
       </CardFooter>
     </Card>
