@@ -1098,6 +1098,127 @@ export interface RelatorioRecebimentos {
   grupos: RelatorioRecebimentoGrupo[];
 }
 
+export type VisitaTipo = (typeof VisitaTipo)[keyof typeof VisitaTipo];
+
+export const VisitaTipo = {
+  visita: "visita",
+  ligacao: "ligacao",
+  email: "email",
+  reuniao: "reuniao",
+  whatsapp: "whatsapp",
+  outro: "outro",
+} as const;
+
+export type VisitaStatus = (typeof VisitaStatus)[keyof typeof VisitaStatus];
+
+export const VisitaStatus = {
+  pendente: "pendente",
+  realizado: "realizado",
+  cancelado: "cancelado",
+} as const;
+
+export interface Visita {
+  id: number;
+  clienteId: number;
+  clienteNome: string;
+  data: string;
+  /** @nullable */
+  hora?: string | null;
+  tipo: VisitaTipo;
+  status: VisitaStatus;
+  /** @nullable */
+  vendedor?: string | null;
+  /** @nullable */
+  observacao?: string | null;
+  /** @nullable */
+  importadoEm?: string | null;
+  /** @nullable */
+  importadoPlanilha?: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export type CriarVisitaInputTipo =
+  (typeof CriarVisitaInputTipo)[keyof typeof CriarVisitaInputTipo];
+
+export const CriarVisitaInputTipo = {
+  visita: "visita",
+  ligacao: "ligacao",
+  email: "email",
+  reuniao: "reuniao",
+  whatsapp: "whatsapp",
+  outro: "outro",
+} as const;
+
+export type CriarVisitaInputStatus =
+  (typeof CriarVisitaInputStatus)[keyof typeof CriarVisitaInputStatus];
+
+export const CriarVisitaInputStatus = {
+  pendente: "pendente",
+  realizado: "realizado",
+  cancelado: "cancelado",
+} as const;
+
+export interface CriarVisitaInput {
+  clienteId: number;
+  clienteNome: string;
+  data: string;
+  /** @nullable */
+  hora?: string | null;
+  tipo: CriarVisitaInputTipo;
+  status: CriarVisitaInputStatus;
+  /** @nullable */
+  vendedor?: string | null;
+  /** @nullable */
+  observacao?: string | null;
+}
+
+export type AtualizarVisitaInputTipo =
+  (typeof AtualizarVisitaInputTipo)[keyof typeof AtualizarVisitaInputTipo];
+
+export const AtualizarVisitaInputTipo = {
+  visita: "visita",
+  ligacao: "ligacao",
+  email: "email",
+  reuniao: "reuniao",
+  whatsapp: "whatsapp",
+  outro: "outro",
+} as const;
+
+export type AtualizarVisitaInputStatus =
+  (typeof AtualizarVisitaInputStatus)[keyof typeof AtualizarVisitaInputStatus];
+
+export const AtualizarVisitaInputStatus = {
+  pendente: "pendente",
+  realizado: "realizado",
+  cancelado: "cancelado",
+} as const;
+
+export interface AtualizarVisitaInput {
+  data?: string;
+  /** @nullable */
+  hora?: string | null;
+  tipo?: AtualizarVisitaInputTipo;
+  status?: AtualizarVisitaInputStatus;
+  /** @nullable */
+  vendedor?: string | null;
+  /** @nullable */
+  observacao?: string | null;
+}
+
+export type ImportarVisitasResultDetalhesErrosItem = {
+  linha?: number;
+  erro?: string;
+};
+
+export interface ImportarVisitasResult {
+  inseridos: number;
+  ignorados: number;
+  erros: number;
+  linhasProcessadas: number;
+  detalhesErros?: ImportarVisitasResultDetalhesErrosItem[];
+}
+
 export type GetRelatorioRecebimentosParams = {
   /**
    * Data início no formato YYYY-MM-DD
@@ -1211,4 +1332,38 @@ export type DownloadBackup200 = { [key: string]: unknown };
 export type SincronizarFaturaPedidook200 = {
   ok: boolean;
   mensagem: string;
+};
+
+export type ListarVisitasParams = {
+  clienteId?: number;
+  status?: ListarVisitasStatus;
+  tipo?: ListarVisitasTipo;
+  dataInicio?: string;
+  dataFim?: string;
+  vendedor?: string;
+};
+
+export type ListarVisitasStatus =
+  (typeof ListarVisitasStatus)[keyof typeof ListarVisitasStatus];
+
+export const ListarVisitasStatus = {
+  pendente: "pendente",
+  realizado: "realizado",
+  cancelado: "cancelado",
+} as const;
+
+export type ListarVisitasTipo =
+  (typeof ListarVisitasTipo)[keyof typeof ListarVisitasTipo];
+
+export const ListarVisitasTipo = {
+  visita: "visita",
+  ligacao: "ligacao",
+  email: "email",
+  reuniao: "reuniao",
+  whatsapp: "whatsapp",
+  outro: "outro",
+} as const;
+
+export type ExcluirVisita200 = {
+  ok?: boolean;
 };

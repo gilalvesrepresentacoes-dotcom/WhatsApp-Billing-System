@@ -16,6 +16,7 @@ import {
   UserCog,
   Zap,
   QrCode,
+  CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetDashboardStats, useLogout } from "@workspace/api-client-react";
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/faturas", label: "Faturas", icon: FileText },
   { href: "/cobranca-ativa", label: "Cobrança Ativa", icon: Zap },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/envios", label: "Envios", icon: Send },
   { href: "/relatorios", label: "Relatórios", icon: BarChart2 },
   { href: "/backups", label: "Backups", icon: DatabaseBackup },

@@ -19,6 +19,7 @@ import type {
 import type {
   AlterarSenhaUsuarioInput,
   AtualizarUsuarioInput,
+  AtualizarVisitaInput,
   AuthCredenciais,
   AuthLoginResult,
   AuthOkResult,
@@ -40,11 +41,13 @@ import type {
   CoraWebhookEndpoint,
   CoraWebhookInput,
   CriarUsuarioInput,
+  CriarVisitaInput,
   DashboardStats,
   Devedor,
   DownloadBackup200,
   Envio,
   EnvioCreate,
+  ExcluirVisita200,
   Fatura,
   FaturaInput,
   FaturaUpdate,
@@ -58,6 +61,7 @@ import type {
   ImportarExcelRequest,
   ImportarExcelResult,
   ImportarLiquidadasResult,
+  ImportarVisitasResult,
   InfinitepayAgrupadoInput,
   InfinitepayAgrupadoResult,
   InfinitepayEmitirResult,
@@ -66,6 +70,7 @@ import type {
   ListClientesParams,
   ListEnviosParams,
   ListFaturasParams,
+  ListarVisitasParams,
   MarcarPagoLote200,
   MarcarPagoLoteInput,
   PedidookStatus,
@@ -84,6 +89,7 @@ import type {
   StatusCount,
   UsuarioItem,
   VerificarSenhaInput,
+  Visita,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -5857,4 +5863,528 @@ export const useSincronizarFaturaPedidook = <
   TContext
 > => {
   return useMutation(getSincronizarFaturaPedidookMutationOptions(options));
+};
+
+/**
+ * @summary Lista visitas com filtros opcionais
+ */
+export const getListarVisitasUrl = (params?: ListarVisitasParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/visitas?${stringifiedParams}`
+    : `/api/visitas`;
+};
+
+export const listarVisitas = async (
+  params?: ListarVisitasParams,
+  options?: RequestInit,
+): Promise<Visita[]> => {
+  return customFetch<Visita[]>(getListarVisitasUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListarVisitasQueryKey = (params?: ListarVisitasParams) => {
+  return [`/api/visitas`, ...(params ? [params] : [])] as const;
+};
+
+export const getListarVisitasQueryOptions = <
+  TData = Awaited<ReturnType<typeof listarVisitas>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListarVisitasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listarVisitas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListarVisitasQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listarVisitas>>> = ({
+    signal,
+  }) => listarVisitas(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listarVisitas>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListarVisitasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listarVisitas>>
+>;
+export type ListarVisitasQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Lista visitas com filtros opcionais
+ */
+
+export function useListarVisitas<
+  TData = Awaited<ReturnType<typeof listarVisitas>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListarVisitasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listarVisitas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListarVisitasQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Cria uma nova visita
+ */
+export const getCriarVisitaUrl = () => {
+  return `/api/visitas`;
+};
+
+export const criarVisita = async (
+  criarVisitaInput: CriarVisitaInput,
+  options?: RequestInit,
+): Promise<Visita> => {
+  return customFetch<Visita>(getCriarVisitaUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(criarVisitaInput),
+  });
+};
+
+export const getCriarVisitaMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarVisita>>,
+    TError,
+    { data: BodyType<CriarVisitaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof criarVisita>>,
+  TError,
+  { data: BodyType<CriarVisitaInput> },
+  TContext
+> => {
+  const mutationKey = ["criarVisita"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof criarVisita>>,
+    { data: BodyType<CriarVisitaInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return criarVisita(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CriarVisitaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof criarVisita>>
+>;
+export type CriarVisitaMutationBody = BodyType<CriarVisitaInput>;
+export type CriarVisitaMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cria uma nova visita
+ */
+export const useCriarVisita = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof criarVisita>>,
+    TError,
+    { data: BodyType<CriarVisitaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof criarVisita>>,
+  TError,
+  { data: BodyType<CriarVisitaInput> },
+  TContext
+> => {
+  return useMutation(getCriarVisitaMutationOptions(options));
+};
+
+/**
+ * @summary Importa visitas de planilha Excel/CSV
+ */
+export const getImportarVisitasExcelUrl = () => {
+  return `/api/visitas/importar`;
+};
+
+export const importarVisitasExcel = async (
+  importarExcelRequest: ImportarExcelRequest,
+  options?: RequestInit,
+): Promise<ImportarVisitasResult> => {
+  return customFetch<ImportarVisitasResult>(getImportarVisitasExcelUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(importarExcelRequest),
+  });
+};
+
+export const getImportarVisitasExcelMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importarVisitasExcel>>,
+    TError,
+    { data: BodyType<ImportarExcelRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importarVisitasExcel>>,
+  TError,
+  { data: BodyType<ImportarExcelRequest> },
+  TContext
+> => {
+  const mutationKey = ["importarVisitasExcel"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importarVisitasExcel>>,
+    { data: BodyType<ImportarExcelRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importarVisitasExcel(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportarVisitasExcelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importarVisitasExcel>>
+>;
+export type ImportarVisitasExcelMutationBody = BodyType<ImportarExcelRequest>;
+export type ImportarVisitasExcelMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Importa visitas de planilha Excel/CSV
+ */
+export const useImportarVisitasExcel = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importarVisitasExcel>>,
+    TError,
+    { data: BodyType<ImportarExcelRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importarVisitasExcel>>,
+  TError,
+  { data: BodyType<ImportarExcelRequest> },
+  TContext
+> => {
+  return useMutation(getImportarVisitasExcelMutationOptions(options));
+};
+
+/**
+ * @summary Busca visita por ID
+ */
+export const getBuscarVisitaUrl = (id: number) => {
+  return `/api/visitas/${id}`;
+};
+
+export const buscarVisita = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Visita> => {
+  return customFetch<Visita>(getBuscarVisitaUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getBuscarVisitaQueryKey = (id: number) => {
+  return [`/api/visitas/${id}`] as const;
+};
+
+export const getBuscarVisitaQueryOptions = <
+  TData = Awaited<ReturnType<typeof buscarVisita>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof buscarVisita>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getBuscarVisitaQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof buscarVisita>>> = ({
+    signal,
+  }) => buscarVisita(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof buscarVisita>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type BuscarVisitaQueryResult = NonNullable<
+  Awaited<ReturnType<typeof buscarVisita>>
+>;
+export type BuscarVisitaQueryError = ErrorType<void>;
+
+/**
+ * @summary Busca visita por ID
+ */
+
+export function useBuscarVisita<
+  TData = Awaited<ReturnType<typeof buscarVisita>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof buscarVisita>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getBuscarVisitaQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Atualiza uma visita
+ */
+export const getAtualizarVisitaUrl = (id: number) => {
+  return `/api/visitas/${id}`;
+};
+
+export const atualizarVisita = async (
+  id: number,
+  atualizarVisitaInput: AtualizarVisitaInput,
+  options?: RequestInit,
+): Promise<Visita> => {
+  return customFetch<Visita>(getAtualizarVisitaUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(atualizarVisitaInput),
+  });
+};
+
+export const getAtualizarVisitaMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof atualizarVisita>>,
+    TError,
+    { id: number; data: BodyType<AtualizarVisitaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof atualizarVisita>>,
+  TError,
+  { id: number; data: BodyType<AtualizarVisitaInput> },
+  TContext
+> => {
+  const mutationKey = ["atualizarVisita"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof atualizarVisita>>,
+    { id: number; data: BodyType<AtualizarVisitaInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return atualizarVisita(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AtualizarVisitaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof atualizarVisita>>
+>;
+export type AtualizarVisitaMutationBody = BodyType<AtualizarVisitaInput>;
+export type AtualizarVisitaMutationError = ErrorType<void>;
+
+/**
+ * @summary Atualiza uma visita
+ */
+export const useAtualizarVisita = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof atualizarVisita>>,
+    TError,
+    { id: number; data: BodyType<AtualizarVisitaInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof atualizarVisita>>,
+  TError,
+  { id: number; data: BodyType<AtualizarVisitaInput> },
+  TContext
+> => {
+  return useMutation(getAtualizarVisitaMutationOptions(options));
+};
+
+/**
+ * @summary Exclui uma visita
+ */
+export const getExcluirVisitaUrl = (id: number) => {
+  return `/api/visitas/${id}`;
+};
+
+export const excluirVisita = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExcluirVisita200> => {
+  return customFetch<ExcluirVisita200>(getExcluirVisitaUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getExcluirVisitaMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof excluirVisita>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof excluirVisita>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["excluirVisita"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof excluirVisita>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return excluirVisita(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExcluirVisitaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof excluirVisita>>
+>;
+
+export type ExcluirVisitaMutationError = ErrorType<void>;
+
+/**
+ * @summary Exclui uma visita
+ */
+export const useExcluirVisita = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof excluirVisita>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof excluirVisita>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getExcluirVisitaMutationOptions(options));
 };

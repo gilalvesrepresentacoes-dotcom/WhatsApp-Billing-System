@@ -1843,3 +1843,167 @@ export const SincronizarFaturaPedidookResponse = zod.object({
   ok: zod.boolean(),
   mensagem: zod.string(),
 });
+
+/**
+ * @summary Lista visitas com filtros opcionais
+ */
+export const ListarVisitasQueryParams = zod.object({
+  clienteId: zod.coerce.number().optional(),
+  status: zod.enum(["pendente", "realizado", "cancelado"]).optional(),
+  tipo: zod
+    .enum(["visita", "ligacao", "email", "reuniao", "whatsapp", "outro"])
+    .optional(),
+  dataInicio: zod.coerce.string().optional(),
+  dataFim: zod.coerce.string().optional(),
+  vendedor: zod.coerce.string().optional(),
+});
+
+export const ListarVisitasResponseItem = zod.object({
+  id: zod.number(),
+  clienteId: zod.number(),
+  clienteNome: zod.string(),
+  data: zod.string(),
+  hora: zod.string().nullish(),
+  tipo: zod.enum([
+    "visita",
+    "ligacao",
+    "email",
+    "reuniao",
+    "whatsapp",
+    "outro",
+  ]),
+  status: zod.enum(["pendente", "realizado", "cancelado"]),
+  vendedor: zod.string().nullish(),
+  observacao: zod.string().nullish(),
+  importadoEm: zod.string().nullish(),
+  importadoPlanilha: zod.string().nullish(),
+  criadoEm: zod.string(),
+  atualizadoEm: zod.string(),
+});
+export const ListarVisitasResponse = zod.array(ListarVisitasResponseItem);
+
+/**
+ * @summary Cria uma nova visita
+ */
+export const CriarVisitaBody = zod.object({
+  clienteId: zod.number(),
+  clienteNome: zod.string(),
+  data: zod.string(),
+  hora: zod.string().nullish(),
+  tipo: zod.enum([
+    "visita",
+    "ligacao",
+    "email",
+    "reuniao",
+    "whatsapp",
+    "outro",
+  ]),
+  status: zod.enum(["pendente", "realizado", "cancelado"]),
+  vendedor: zod.string().nullish(),
+  observacao: zod.string().nullish(),
+});
+
+/**
+ * @summary Importa visitas de planilha Excel/CSV
+ */
+export const ImportarVisitasExcelBody = zod.object({
+  dados: zod.string().describe("Base64-encoded Excel file content"),
+  nomeArquivo: zod.string().optional(),
+});
+
+export const ImportarVisitasExcelResponse = zod.object({
+  inseridos: zod.number(),
+  ignorados: zod.number(),
+  erros: zod.number(),
+  linhasProcessadas: zod.number(),
+  detalhesErros: zod
+    .array(
+      zod.object({
+        linha: zod.number().optional(),
+        erro: zod.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Busca visita por ID
+ */
+export const BuscarVisitaParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const BuscarVisitaResponse = zod.object({
+  id: zod.number(),
+  clienteId: zod.number(),
+  clienteNome: zod.string(),
+  data: zod.string(),
+  hora: zod.string().nullish(),
+  tipo: zod.enum([
+    "visita",
+    "ligacao",
+    "email",
+    "reuniao",
+    "whatsapp",
+    "outro",
+  ]),
+  status: zod.enum(["pendente", "realizado", "cancelado"]),
+  vendedor: zod.string().nullish(),
+  observacao: zod.string().nullish(),
+  importadoEm: zod.string().nullish(),
+  importadoPlanilha: zod.string().nullish(),
+  criadoEm: zod.string(),
+  atualizadoEm: zod.string(),
+});
+
+/**
+ * @summary Atualiza uma visita
+ */
+export const AtualizarVisitaParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AtualizarVisitaBody = zod.object({
+  data: zod.string().optional(),
+  hora: zod.string().nullish(),
+  tipo: zod
+    .enum(["visita", "ligacao", "email", "reuniao", "whatsapp", "outro"])
+    .optional(),
+  status: zod.enum(["pendente", "realizado", "cancelado"]).optional(),
+  vendedor: zod.string().nullish(),
+  observacao: zod.string().nullish(),
+});
+
+export const AtualizarVisitaResponse = zod.object({
+  id: zod.number(),
+  clienteId: zod.number(),
+  clienteNome: zod.string(),
+  data: zod.string(),
+  hora: zod.string().nullish(),
+  tipo: zod.enum([
+    "visita",
+    "ligacao",
+    "email",
+    "reuniao",
+    "whatsapp",
+    "outro",
+  ]),
+  status: zod.enum(["pendente", "realizado", "cancelado"]),
+  vendedor: zod.string().nullish(),
+  observacao: zod.string().nullish(),
+  importadoEm: zod.string().nullish(),
+  importadoPlanilha: zod.string().nullish(),
+  criadoEm: zod.string(),
+  atualizadoEm: zod.string(),
+});
+
+/**
+ * @summary Exclui uma visita
+ */
+export const ExcluirVisitaParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ExcluirVisitaResponse = zod.object({
+  ok: zod.boolean().optional(),
+});

@@ -8,3 +8,4 @@ export * from "./usuarios";
 export * from "./sessoes";
 export * from "./importacoes";
 export * from "./pix-extracoes";
+export * from "./visitas";

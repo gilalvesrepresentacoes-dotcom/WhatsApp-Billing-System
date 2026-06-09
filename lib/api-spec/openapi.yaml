@@ -8,6 +8,8 @@ servers:
   - url: /api
     description: Base API path
 tags:
+  - name: visitas
+    description: Visit and activity agenda operations
   - name: health
     description: Health operations
   - name: clientes
@@ -1384,6 +1386,152 @@ paths:
           description: Fatura não encontrada
         "503":
           description: Erro na API do PedidoOk
+
+  /visitas:
+    get:
+      operationId: listarVisitas
+      tags: [visitas]
+      summary: Lista visitas com filtros opcionais
+      parameters:
+        - in: query
+          name: clienteId
+          schema:
+            type: integer
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pendente, realizado, cancelado]
+        - in: query
+          name: tipo
+          schema:
+            type: string
+            enum: [visita, ligacao, email, reuniao, whatsapp, outro]
+        - in: query
+          name: dataInicio
+          schema:
+            type: string
+        - in: query
+          name: dataFim
+          schema:
+            type: string
+        - in: query
+          name: vendedor
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lista de visitas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Visita"
+    post:
+      operationId: criarVisita
+      tags: [visitas]
+      summary: Cria uma nova visita
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CriarVisitaInput"
+      responses:
+        "201":
+          description: Visita criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Visita"
+
+  /visitas/importar:
+    post:
+      operationId: importarVisitasExcel
+      tags: [visitas]
+      summary: Importa visitas de planilha Excel/CSV
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportarExcelRequest"
+      responses:
+        "200":
+          description: Resultado da importação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportarVisitasResult"
+
+  /visitas/{id}:
+    get:
+      operationId: buscarVisita
+      tags: [visitas]
+      summary: Busca visita por ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Visita encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Visita"
+        "404":
+          description: Visita não encontrada
+    patch:
+      operationId: atualizarVisita
+      tags: [visitas]
+      summary: Atualiza uma visita
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AtualizarVisitaInput"
+      responses:
+        "200":
+          description: Visita atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Visita"
+        "404":
+          description: Visita não encontrada
+    delete:
+      operationId: excluirVisita
+      tags: [visitas]
+      summary: Exclui uma visita
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Visita excluída
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        "404":
+          description: Visita não encontrada
 
 components:
   schemas:
@@ -2861,3 +3009,99 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RelatorioRecebimentoGrupo"
+
+    Visita:
+      type: object
+      required: [id, clienteId, clienteNome, data, tipo, status, criadoEm, atualizadoEm]
+      properties:
+        id:
+          type: integer
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        data:
+          type: string
+        hora:
+          type: ["string", "null"]
+        tipo:
+          type: string
+          enum: [visita, ligacao, email, reuniao, whatsapp, outro]
+        status:
+          type: string
+          enum: [pendente, realizado, cancelado]
+        vendedor:
+          type: ["string", "null"]
+        observacao:
+          type: ["string", "null"]
+        importadoEm:
+          type: ["string", "null"]
+        importadoPlanilha:
+          type: ["string", "null"]
+        criadoEm:
+          type: string
+        atualizadoEm:
+          type: string
+
+    CriarVisitaInput:
+      type: object
+      required: [clienteId, clienteNome, data, tipo, status]
+      properties:
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        data:
+          type: string
+        hora:
+          type: ["string", "null"]
+        tipo:
+          type: string
+          enum: [visita, ligacao, email, reuniao, whatsapp, outro]
+        status:
+          type: string
+          enum: [pendente, realizado, cancelado]
+        vendedor:
+          type: ["string", "null"]
+        observacao:
+          type: ["string", "null"]
+
+    AtualizarVisitaInput:
+      type: object
+      properties:
+        data:
+          type: string
+        hora:
+          type: ["string", "null"]
+        tipo:
+          type: string
+          enum: [visita, ligacao, email, reuniao, whatsapp, outro]
+        status:
+          type: string
+          enum: [pendente, realizado, cancelado]
+        vendedor:
+          type: ["string", "null"]
+        observacao:
+          type: ["string", "null"]
+
+    ImportarVisitasResult:
+      type: object
+      required: [inseridos, ignorados, erros, linhasProcessadas]
+      properties:
+        inseridos:
+          type: integer
+        ignorados:
+          type: integer
+        erros:
+          type: integer
+        linhasProcessadas:
+          type: integer
+        detalhesErros:
+          type: array
+          items:
+            type: object
+            properties:
+              linha:
+                type: integer
+              erro:
+                type: string

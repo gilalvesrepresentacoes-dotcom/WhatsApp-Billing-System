@@ -19,6 +19,7 @@ import Backups from "@/pages/backups";
 import Usuarios from "@/pages/usuarios";
 import CobrancaAtiva from "@/pages/cobranca-ativa";
 import ExtratorPix from "@/pages/extrator-pix";
+import Agenda from "@/pages/agenda";
 import PixLinkPublico from "@/pages/pix-link-publico";
 import PixShortCodePage from "@/pages/pix-short-code";
 import NotFound from "@/pages/not-found";
@@ -54,6 +55,7 @@ function Router() {
         <Route path="/usuarios" component={Usuarios} />
         <Route path="/cobranca-ativa" component={CobrancaAtiva} />
         <Route path="/extrator-pix" component={ExtratorPix} />
+        <Route path="/agenda" component={Agenda} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
