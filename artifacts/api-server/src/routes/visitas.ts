@@ -7,7 +7,6 @@ import { requireAuth } from "../middleware";
 import { logger } from "../lib/logger";
 
 const router = Router();
-router.use(requireAuth);
 
 type VisitaTipo = "visita" | "ligacao" | "email" | "reuniao" | "whatsapp" | "outro";
 type VisitaStatus = "pendente" | "realizado" | "cancelado";
@@ -138,7 +137,7 @@ function normalizarStatus(raw: unknown): VisitaStatus {
   return "pendente";
 }
 
-router.get("/visitas", async (req, res): Promise<void> => {
+router.get("/visitas", requireAuth, async (req, res): Promise<void> => {
   const { clienteId, status, tipo, dataInicio, dataFim, vendedor } = req.query;
 
   const conditions = [];
@@ -167,7 +166,7 @@ router.get("/visitas", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/visitas", async (req, res): Promise<void> => {
+router.post("/visitas", requireAuth, async (req, res): Promise<void> => {
   const { clienteId, clienteNome, data, hora, tipo, status, vendedor, observacao } = req.body;
 
   if (!clienteId || !clienteNome || !data) {
@@ -208,7 +207,7 @@ router.post("/visitas", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/visitas/importar", async (req, res): Promise<void> => {
+router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> => {
   const { arquivo, nomeArquivo } = req.body;
 
   if (!arquivo) {
@@ -314,7 +313,7 @@ router.post("/visitas/importar", async (req, res): Promise<void> => {
   });
 });
 
-router.get("/visitas/:id", async (req, res): Promise<void> => {
+router.get("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
@@ -328,7 +327,7 @@ router.get("/visitas/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.patch("/visitas/:id", async (req, res): Promise<void> => {
+router.patch("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
@@ -373,7 +372,7 @@ router.patch("/visitas/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.delete("/visitas/:id", async (req, res): Promise<void> => {
+router.delete("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
