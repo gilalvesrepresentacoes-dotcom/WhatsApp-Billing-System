@@ -153,13 +153,18 @@ router.get("/visitas", async (req, res): Promise<void> => {
   if (dataFim) conditions.push(lte(visitasTable.data, String(dataFim)));
   if (vendedor) conditions.push(ilike(visitasTable.vendedor, `%${vendedor}%`));
 
-  const visitas = await db
-    .select()
-    .from(visitasTable)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(visitasTable.data), desc(visitasTable.criadoEm));
+  try {
+    const visitas = await db
+      .select()
+      .from(visitasTable)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(visitasTable.data), desc(visitasTable.criadoEm));
 
-  res.json(visitas);
+    res.json(visitas);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao listar visitas");
+    res.status(500).json({ erro: "Erro ao listar visitas" });
+  }
 });
 
 router.post("/visitas", async (req, res): Promise<void> => {
@@ -176,21 +181,31 @@ router.post("/visitas", async (req, res): Promise<void> => {
     return;
   }
 
-  const [visita] = await db
-    .insert(visitasTable)
-    .values({
-      clienteId: Number(clienteId),
-      clienteNome: String(clienteNome),
-      data: dataStr,
-      hora: str(hora),
-      tipo: TIPOS_VALIDOS.includes(tipo) ? tipo : "visita",
-      status: STATUS_VALIDOS.includes(status) ? status : "pendente",
-      vendedor: str(vendedor),
-      observacao: str(observacao),
-    })
-    .returning();
+  try {
+    const [visita] = await db
+      .insert(visitasTable)
+      .values({
+        clienteId: Number(clienteId),
+        clienteNome: String(clienteNome),
+        data: dataStr,
+        hora: str(hora),
+        tipo: TIPOS_VALIDOS.includes(tipo) ? tipo : "visita",
+        status: STATUS_VALIDOS.includes(status) ? status : "pendente",
+        vendedor: str(vendedor),
+        observacao: str(observacao),
+      })
+      .returning();
 
-  res.status(201).json(visita);
+    res.status(201).json(visita);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao criar visita");
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes("foreign key") || msg.includes("violates")) {
+      res.status(400).json({ erro: "Cliente não encontrado (ID inválido)" });
+    } else {
+      res.status(500).json({ erro: "Erro ao criar visita" });
+    }
+  }
 });
 
 router.post("/visitas/importar", async (req, res): Promise<void> => {
@@ -303,10 +318,14 @@ router.get("/visitas/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
-  const [visita] = await db.select().from(visitasTable).where(eq(visitasTable.id, id)).limit(1);
-  if (!visita) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
-
-  res.json(visita);
+  try {
+    const [visita] = await db.select().from(visitasTable).where(eq(visitasTable.id, id)).limit(1);
+    if (!visita) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
+    res.json(visita);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao buscar visita");
+    res.status(500).json({ erro: "Erro ao buscar visita" });
+  }
 });
 
 router.patch("/visitas/:id", async (req, res): Promise<void> => {
@@ -314,7 +333,14 @@ router.patch("/visitas/:id", async (req, res): Promise<void> => {
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
   const { data, hora, tipo, status, vendedor, observacao } = req.body;
-  const updates: Record<string, unknown> = {};
+  const updates: Partial<{
+    data: string;
+    hora: string | null;
+    tipo: "visita" | "ligacao" | "email" | "reuniao" | "whatsapp" | "outro";
+    status: "pendente" | "realizado" | "cancelado";
+    vendedor: string | null;
+    observacao: string | null;
+  }> = {};
 
   if (data !== undefined) {
     const d = parseData(data);
@@ -332,25 +358,33 @@ router.patch("/visitas/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [updated] = await db
-    .update(visitasTable)
-    .set(updates)
-    .where(eq(visitasTable.id, id))
-    .returning();
+  try {
+    const [updated] = await db
+      .update(visitasTable)
+      .set(updates)
+      .where(eq(visitasTable.id, id))
+      .returning();
 
-  if (!updated) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
-
-  res.json(updated);
+    if (!updated) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
+    res.json(updated);
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao atualizar visita");
+    res.status(500).json({ erro: "Erro ao atualizar visita" });
+  }
 });
 
 router.delete("/visitas/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
-  const [deleted] = await db.delete(visitasTable).where(eq(visitasTable.id, id)).returning();
-  if (!deleted) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
-
-  res.json({ ok: true });
+  try {
+    const [deleted] = await db.delete(visitasTable).where(eq(visitasTable.id, id)).returning();
+    if (!deleted) { res.status(404).json({ erro: "Visita não encontrada" }); return; }
+    res.json({ ok: true });
+  } catch (e) {
+    logger.error({ err: e }, "Erro ao excluir visita");
+    res.status(500).json({ erro: "Erro ao excluir visita" });
+  }
 });
 
 export default router;
