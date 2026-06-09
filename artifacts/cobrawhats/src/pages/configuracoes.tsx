@@ -1798,16 +1798,26 @@ function PedidookCard() {
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="outline" onClick={handleCloseImportCrm}>Fechar</Button>
-          <Button
-            onClick={handleImportarCrm}
-            disabled={!arquivoCrm || importarVisitas.isPending}
-            className="gap-2"
+        <div className="flex items-center justify-between pt-1">
+          <a
+            href="/api/visitas/importar/template"
+            download="template_visitas_crm.xlsx"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            <Upload className="h-4 w-4" />
-            {importarVisitas.isPending ? "Importando..." : "Importar"}
-          </Button>
+            <FileSpreadsheet className="h-3.5 w-3.5 text-green-600" />
+            Baixar planilha modelo
+          </a>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleCloseImportCrm}>Fechar</Button>
+            <Button
+              onClick={handleImportarCrm}
+              disabled={!arquivoCrm || importarVisitas.isPending}
+              className="gap-2"
+            >
+              <Upload className="h-4 w-4" />
+              {importarVisitas.isPending ? "Importando..." : "Importar"}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

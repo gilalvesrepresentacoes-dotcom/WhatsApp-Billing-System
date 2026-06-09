@@ -230,6 +230,103 @@ router.post("/visitas", requireAuth, async (req, res): Promise<void> => {
   }
 });
 
+router.get("/visitas/importar/template", requireAuth, async (_req, res): Promise<void> => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "CobraWhats";
+  workbook.created = new Date();
+
+  const ws = workbook.addWorksheet("Visitas CRM");
+
+  const colunas = [
+    { header: "Código do Cliente", key: "codigo_do_cliente", width: 22 },
+    { header: "CPF/CNPJ",          key: "cpf_cnpj",          width: 20 },
+    { header: "Cliente",            key: "cliente",            width: 30 },
+    { header: "Data",               key: "data",               width: 14 },
+    { header: "Atividade",          key: "atividade",          width: 18 },
+    { header: "Situação",           key: "situacao",           width: 16 },
+    { header: "Anotação",           key: "anotacao",           width: 40 },
+    { header: "Pedido",             key: "pedido",             width: 16 },
+    { header: "Finalizada em",      key: "finalizada_em",      width: 16 },
+    { header: "Motivo sem sucesso", key: "motivo_sem_sucesso", width: 30 },
+    { header: "Vendedores",         key: "vendedores",         width: 22 },
+    { header: "Observação",         key: "observacao",         width: 40 },
+    { header: "ID",                 key: "id",                 width: 12 },
+  ];
+
+  ws.columns = colunas;
+
+  // ── Cabeçalho estilizado ──────────────────────────────────────────────────
+  const headerRow = ws.getRow(1);
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E7A4F" } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = {
+      bottom: { style: "thin", color: { argb: "FF0F5C39" } },
+      right:  { style: "thin", color: { argb: "FF0F5C39" } },
+    };
+  });
+  headerRow.height = 28;
+
+  // ── Linha de dicas (linha 2, cinza) ───────────────────────────────────────
+  const dicas = [
+    "Código no PedidoOk ou código externo",
+    "Ex: 12.345.678/0001-90 ou 123.456.789-00",
+    "Nome completo do cliente",
+    "DD/MM/AAAA",
+    "visita / ligacao / email / reuniao / whatsapp / outro",
+    "pendente / realizado / cancelado",
+    "Texto livre da anotação",
+    "Número do pedido relacionado",
+    "DD/MM/AAAA (quando finalizada)",
+    "Motivo caso não realizada",
+    "Nome do vendedor responsável",
+    "Observações adicionais",
+    "ID da anotação no PedidoOk (para reimportação sem duplicata)",
+  ];
+  const dicaRow = ws.addRow(dicas);
+  dicaRow.eachCell((cell) => {
+    cell.font = { italic: true, color: { argb: "FF666666" }, size: 9 };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF5F5F5" } };
+    cell.alignment = { wrapText: true };
+  });
+  dicaRow.height = 40;
+
+  // ── Exemplos ──────────────────────────────────────────────────────────────
+  const exemplos = [
+    { codigo_do_cliente: "CLI-001",        cpf_cnpj: "",                    cliente: "Empresa Alpha Ltda",   data: "10/06/2025", atividade: "visita",   situacao: "realizado",  anotacao: "Reunião sobre renovação de contrato",     pedido: "PED-2025-001", finalizada_em: "10/06/2025", motivo_sem_sucesso: "",                    vendedores: "João Silva",  observacao: "",                    id: "" },
+    { codigo_do_cliente: "",               cpf_cnpj: "12.345.678/0001-90",  cliente: "Beta Comércio ME",     data: "11/06/2025", atividade: "ligacao",  situacao: "realizado",  anotacao: "Cliente confirma interesse no produto",   pedido: "",             finalizada_em: "11/06/2025", motivo_sem_sucesso: "",                    vendedores: "Maria Santos", observacao: "Ligar na semana que vem",    id: "" },
+    { codigo_do_cliente: "",               cpf_cnpj: "",                    cliente: "Carlos Pereira",       data: "12/06/2025", atividade: "whatsapp", situacao: "cancelado",  anotacao: "Cliente não atendeu",                      pedido: "",             finalizada_em: "",           motivo_sem_sucesso: "Número inexistente",   vendedores: "Ana Lima",    observacao: "",                    id: "" },
+    { codigo_do_cliente: "CLI-042",        cpf_cnpj: "987.654.321-00",      cliente: "Diana Oliveira",       data: "13/06/2025", atividade: "email",    situacao: "pendente",   anotacao: "Enviado proposta comercial por e-mail",    pedido: "PED-2025-007", finalizada_em: "",           motivo_sem_sucesso: "",                    vendedores: "João Silva",  observacao: "Aguardando retorno",          id: "" },
+  ];
+
+  exemplos.forEach((ex, idx) => {
+    const dataRow = ws.addRow(ex);
+    dataRow.eachCell((cell) => {
+      cell.alignment = { vertical: "top", wrapText: true };
+      cell.fill = {
+        type: "pattern", pattern: "solid",
+        fgColor: { argb: idx % 2 === 0 ? "FFFFFFFF" : "FFF9FFF9" },
+      };
+      cell.border = {
+        bottom: { style: "hair", color: { argb: "FFDDDDDD" } },
+        right:  { style: "hair", color: { argb: "FFDDDDDD" } },
+      };
+    });
+    dataRow.height = 22;
+  });
+
+  // ── Freeze pane no cabeçalho ──────────────────────────────────────────────
+  ws.views = [{ state: "frozen", xSplit: 0, ySplit: 1, activeCell: "A3" }];
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", 'attachment; filename="template_visitas_crm.xlsx"');
+
+  type XlsxWriteFn = (stream: import("stream").Writable) => Promise<void>;
+  await (workbook.xlsx.write as XlsxWriteFn)(res as unknown as import("stream").Writable);
+  res.end();
+});
+
 router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> => {
   const { arquivo, nomeArquivo } = req.body;
 

@@ -444,12 +444,22 @@ function ImportarModal({ onClose, onImported }: { onClose: () => void; onImporte
           )}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Fechar</Button>
-          <Button onClick={handleImportar} disabled={!arquivo || importar.isPending}>
-            {importar.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Importar
-          </Button>
+        <DialogFooter className="flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <a
+            href="/api/visitas/importar/template"
+            download="template_visitas_crm.xlsx"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-green-600" />
+            Baixar planilha modelo
+          </a>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Fechar</Button>
+            <Button onClick={handleImportar} disabled={!arquivo || importar.isPending}>
+              {importar.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Importar
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
