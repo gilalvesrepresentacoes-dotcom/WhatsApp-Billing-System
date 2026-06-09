@@ -274,28 +274,13 @@ export async function executarSync(alteradoApos?: string): Promise<{
       logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk antes do sync");
     }
 
-    // ── Limpeza de clientes PedidoOk ─────────────────────────────────────────
-    // Remove clientes originados do PedidoOk que não possuem faturas vinculadas
-    // (faturas manuais preservam o cliente). Após a limpeza, o upsert reimporta
-    // todos os clientes com dados atualizados, eliminando registros obsoletos.
-    // Clientes com histórico de mensagens NÃO são apagados para preservar o
-    // histórico — o upsert seguinte os atualizará via onConflictDoUpdate.
-    try {
-      const rc = await db.execute(sql`
-        DELETE FROM clientes
-        WHERE pedidook_cliente_id IS NOT NULL
-          AND NOT EXISTS (
-            SELECT 1 FROM faturas WHERE faturas.cliente_id = clientes.id
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM historico_mensagens WHERE historico_mensagens.cliente_id = clientes.id
-          )
-      `);
-      const clientesRemovidos = typeof rc.rowCount === "number" ? rc.rowCount : 0;
-      logger.info({ clientesRemovidos }, "Clientes PedidoOk removidos para resync completo");
-    } catch (e) {
-      logger.warn({ err: e }, "Falha ao limpar clientes PedidoOk antes do sync");
-    }
+    // NOTA: A limpeza prévia de clientes PedidoOk foi removida intencionalmente.
+    // O passo anterior apaga TODAS as faturas PedidoOk, o que tornava a condição
+    // "sem faturas" verdadeira para quase todos os clientes — fazendo o DELETE
+    // apagar registros que o upsert seguinte precisaria recriar, gerando duplicatas
+    // quando o pre-link por telefone/CNPJ falhava.
+    // O upsert com ON CONFLICT (pedidook_cliente_id) DO UPDATE atualiza os registros
+    // existentes in-place; não há necessidade de apagar e recriar.
   }
 
   // Indexa cobranças por id_pedido (apenas não excluídas, com id_pedido preenchido)
