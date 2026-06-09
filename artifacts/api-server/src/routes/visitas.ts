@@ -119,22 +119,40 @@ async function workbookToRows(buffer: Buffer<ArrayBufferLike>, filename?: string
 }
 
 function normalizarTipo(raw: unknown): VisitaTipo {
-  const s = String(raw ?? "").toLowerCase().trim();
-  if (s.includes("ligac") || s === "call" || s === "telefone" || s === "fone") return "ligacao";
+  const s = String(raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (s.includes("ligac") || s === "call" || s === "telefone" || s === "fone" || s === "telefonema") return "ligacao";
   if (s.includes("email") || s === "e-mail" || s === "correio") return "email";
   if (s.includes("reuni") || s === "meeting") return "reuniao";
   if (s.includes("whatsapp") || s === "wpp" || s === "zap") return "whatsapp";
-  if (s.includes("visita") || s === "visit") return "visita";
-  if (TIPOS_VALIDOS.includes(s as VisitaTipo)) return s as VisitaTipo;
+  if (s.includes("visita") || s === "visit" || s === "presencial") return "visita";
+  const orig = String(raw ?? "").toLowerCase().trim();
+  if (TIPOS_VALIDOS.includes(orig as VisitaTipo)) return orig as VisitaTipo;
   return "outro";
 }
 
 function normalizarStatus(raw: unknown): VisitaStatus {
-  const s = String(raw ?? "").toLowerCase().trim();
-  if (s.includes("realiz") || s === "concluido" || s === "feito" || s === "done" || s === "ok" || s === "completed") return "realizado";
-  if (s.includes("cancel") || s === "cancelada") return "cancelado";
-  if (STATUS_VALIDOS.includes(s as VisitaStatus)) return s as VisitaStatus;
+  const s = String(raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (s.includes("realiz") || s === "concluido" || s === "feito" || s === "done" || s === "ok" || s === "completed" || s === "finalizado" || s === "finalizada") return "realizado";
+  if (s.includes("cancel") || s === "cancelada" || s.includes("sem sucesso") || s.includes("nao realiz") || s.includes("insucesso")) return "cancelado";
+  const orig = String(raw ?? "").toLowerCase().trim();
+  if (STATUS_VALIDOS.includes(orig as VisitaStatus)) return orig as VisitaStatus;
   return "pendente";
+}
+
+// Normaliza chave de coluna: lowercase + sem acentos + sem espaços extras
+function normCol(h: string): string {
+  return h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+// Busca um valor no row tentando múltiplas variações de nome de coluna
+function col(row: Record<string, unknown>, ...keys: string[]): unknown {
+  for (const k of keys) {
+    if (k in row) return row[k];
+    const norm = normCol(k);
+    const found = Object.keys(row).find((rk) => normCol(rk) === norm);
+    if (found) return row[found];
+  }
+  return undefined;
 }
 
 router.get("/visitas", requireAuth, async (req, res): Promise<void> => {
@@ -232,8 +250,9 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
     const row = rows[i];
     const linhaNum = i + 2;
 
-    const rawData =
-      row["data"] ?? row["data_visita"] ?? row["date"] ?? row["data_atividade"] ?? row["dt_visita"];
+    // ── Data ─────────────────────────────────────────────────────────────────
+    // PedidoOk CRM: "Data" | genérico: "data_visita", "data_atividade", etc.
+    const rawData = col(row, "data", "data_visita", "date", "data_atividade", "dt_visita");
     const dataStr = parseData(rawData);
 
     if (!dataStr) {
@@ -242,10 +261,10 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
       continue;
     }
 
-    const rawCliente =
-      str(row["cliente"] ?? row["cliente_nome"] ?? row["nome_cliente"] ?? row["client"] ?? row["nome"]);
-    const rawClienteId =
-      row["cliente_id"] ?? row["id_cliente"] ?? row["pedidook_cliente_id"] ?? row["cod_cliente"] ?? row["codigo_cliente"];
+    // ── Cliente ───────────────────────────────────────────────────────────────
+    // PedidoOk CRM: "Cliente" | genérico: "cliente_nome", "nome_cliente", etc.
+    const rawCliente = str(col(row, "cliente", "cliente_nome", "nome_cliente", "client", "nome"));
+    const rawClienteId = col(row, "cliente_id", "id_cliente", "pedidook_cliente_id", "cod_cliente", "codigo_cliente");
 
     let clienteId: number | null = null;
     let clienteNome = rawCliente ?? "";
@@ -260,9 +279,7 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
       const cl = await db
         .select({ id: clientesTable.id, nome: clientesTable.nome })
         .from(clientesTable)
-        .where(
-          sql`unaccent(lower(${clientesTable.nome})) = unaccent(lower(${clienteNome}))`,
-        )
+        .where(sql`unaccent(lower(${clientesTable.nome})) = unaccent(lower(${clienteNome}))`)
         .limit(1);
       if (cl[0]) {
         clienteId = cl[0].id;
@@ -281,11 +298,73 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
       continue;
     }
 
-    const rawTipo = row["tipo"] ?? row["tipo_atividade"] ?? row["type"] ?? row["modalidade"];
-    const rawStatus = row["status"] ?? row["situacao"] ?? row["state"];
-    const rawVendedor = str(row["vendedor"] ?? row["vendedor_nome"] ?? row["rep"] ?? row["representante"]);
-    const rawObs = str(row["observacao"] ?? row["obs"] ?? row["observation"] ?? row["descricao"] ?? row["nota"] ?? row["notas"]);
-    const rawHora = str(row["hora"] ?? row["horario"] ?? row["time"] ?? row["hora_visita"]);
+    // ── Campos comuns ─────────────────────────────────────────────────────────
+    // PedidoOk CRM: "Atividade" = tipo | "Situação" = status | "Vendedores" = vendedor
+    const rawTipo    = col(row, "atividade", "tipo", "tipo_atividade", "type", "modalidade");
+    const rawStatus  = col(row, "situacao", "status", "state");
+    const rawVendedor = str(col(row, "vendedores", "vendedor", "vendedor_nome", "rep", "representante"));
+    const rawObs     = str(col(row, "observacao", "obs", "observation", "descricao", "nota", "notas"));
+    const rawHora    = str(col(row, "hora", "horario", "time", "hora_visita"));
+
+    // ── Campos CRM PedidoOk ───────────────────────────────────────────────────
+    // "ID" = pedidookAnotacaoId (chave de dedup)
+    // "Anotação" = anotacao | "Pedido" = numeroPedido
+    // "Finalizada em" = finalizadaEm | "Motivo sem sucesso" = motivoSemSucesso
+    const rawAnotacaoId   = str(col(row, "id", "pedidook_anotacao_id", "anotacao_id"));
+    const rawAnotacao     = str(col(row, "anotacao", "anotação"));
+    const rawNumeroPedido = str(col(row, "pedido", "numero_pedido", "num_pedido", "numeropedido"));
+    const rawFinalizadaEm = col(row, "finalizada em", "finalizada_em", "data_finalizacao", "data finalizacao");
+    const rawMotivoSS     = str(col(row, "motivo sem sucesso", "motivo_sem_sucesso", "motivosemsucesso", "motivo"));
+
+    // Converte "Finalizada em" para Date
+    let finalizadaEmDate: Date | null = null;
+    if (rawFinalizadaEm != null && rawFinalizadaEm !== "") {
+      if (rawFinalizadaEm instanceof Date) {
+        finalizadaEmDate = rawFinalizadaEm;
+      } else {
+        const ds = parseData(rawFinalizadaEm);
+        if (ds) finalizadaEmDate = new Date(`${ds}T00:00:00`);
+      }
+    }
+
+    // ── Dedup por pedidookAnotacaoId ─────────────────────────────────────────
+    // Se a planilha veio do PedidoOk e tem ID, atualiza o registro existente
+    // em vez de inserir duplicata.
+    if (rawAnotacaoId) {
+      const [existing] = await db
+        .select({ id: visitasTable.id })
+        .from(visitasTable)
+        .where(eq(visitasTable.pedidookAnotacaoId, rawAnotacaoId))
+        .limit(1);
+
+      if (existing) {
+        try {
+          await db.update(visitasTable).set({
+            clienteId,
+            clienteNome,
+            data: dataStr,
+            hora: rawHora,
+            tipo: normalizarTipo(rawTipo),
+            status: normalizarStatus(rawStatus),
+            vendedor: rawVendedor,
+            observacao: rawObs,
+            anotacao: rawAnotacao,
+            numeroPedido: rawNumeroPedido,
+            finalizadaEm: finalizadaEmDate,
+            motivoSemSucesso: rawMotivoSS,
+            importadoEm: new Date(),
+            importadoPlanilha: nomeArquivo ?? null,
+          }).where(eq(visitasTable.id, existing.id));
+          inseridos++;
+        } catch (e) {
+          erros++;
+          const msg = e instanceof Error ? e.message : String(e);
+          detalhesErros.push({ linha: linhaNum, erro: msg });
+          logger.error({ err: e }, "Erro ao atualizar visita da planilha");
+        }
+        continue;
+      }
+    }
 
     try {
       await db.insert(visitasTable).values({
@@ -297,6 +376,11 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
         status: normalizarStatus(rawStatus),
         vendedor: rawVendedor,
         observacao: rawObs,
+        pedidookAnotacaoId: rawAnotacaoId,
+        anotacao: rawAnotacao,
+        numeroPedido: rawNumeroPedido,
+        finalizadaEm: finalizadaEmDate,
+        motivoSemSucesso: rawMotivoSS,
         importadoEm: new Date(),
         importadoPlanilha: nomeArquivo ?? null,
       });
