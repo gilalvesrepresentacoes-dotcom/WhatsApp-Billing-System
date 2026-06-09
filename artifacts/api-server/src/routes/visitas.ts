@@ -328,14 +328,15 @@ router.get("/visitas/importar/template", async (_req, res): Promise<void> => {
 });
 
 router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> => {
-  const { arquivo, nomeArquivo } = req.body;
+  const { dados, arquivo, nomeArquivo } = req.body;
+  const base64 = dados ?? arquivo;
 
-  if (!arquivo) {
-    res.status(400).json({ erro: "Campo 'arquivo' (base64) é obrigatório" });
+  if (!base64) {
+    res.status(400).json({ erro: "Campo 'dados' (base64) é obrigatório" });
     return;
   }
 
-  const buffer = Buffer.from(arquivo, "base64");
+  const buffer = Buffer.from(base64, "base64");
   const rows = await workbookToRows(buffer, nomeArquivo ?? null);
 
   let inseridos = 0;
