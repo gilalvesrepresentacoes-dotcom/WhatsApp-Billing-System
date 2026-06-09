@@ -1750,6 +1750,12 @@ function PedidookCard() {
               <p className="font-mono bg-muted rounded px-1 py-0.5 text-[11px] leading-5">
                 ID · Data · Atividade · Situação · Cliente · Anotação · Pedido · Finalizada em · Motivo sem sucesso · Vendedores · Observação
               </p>
+              <p className="mt-1"><strong>Identificação do cliente (por prioridade):</strong></p>
+              <ol className="list-decimal list-inside space-y-0.5 text-muted-foreground">
+                <li><span className="font-mono text-[11px]">CPF/CNPJ · CPF · CNPJ · Documento</span> — mais preciso</li>
+                <li><span className="font-mono text-[11px]">Código · Código do Cliente · Cod. Cliente</span></li>
+                <li><span className="font-mono text-[11px]">Cliente</span> (nome) — fallback</li>
+              </ol>
               <p className="mt-1 text-muted-foreground">Registros com mesmo <strong>ID</strong> são atualizados (sem duplicatas). Formatos: <strong>.xlsx, .xls, .csv</strong></p>
             </AlertDescription>
           </Alert>

@@ -264,35 +264,55 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
     // ── Cliente ───────────────────────────────────────────────────────────────
     // PedidoOk CRM: "Cliente" | genérico: "cliente_nome", "nome_cliente", etc.
     const rawCliente = str(col(row, "cliente", "cliente_nome", "nome_cliente", "client", "nome"));
-    const rawClienteId = col(row, "cliente_id", "id_cliente", "pedidook_cliente_id", "cod_cliente", "codigo_cliente");
+
+    // Prioridade 1: CPF/CNPJ (limpa pontuação para comparação)
+    const rawDocumento = str(col(row, "cpf/cnpj", "cpf", "cnpj", "documento", "doc", "cpf_cnpj", "cpfcnpj"));
+    // Prioridade 2: Código do cliente (PedidoOk ID ou código externo)
+    const rawCodigo = str(col(row, "codigo_cliente", "cod_cliente", "codigo", "codigo do cliente", "cod. cliente", "pedidook_cliente_id", "id_cliente", "cliente_id"));
 
     let clienteId: number | null = null;
     let clienteNome = rawCliente ?? "";
 
-    if (rawClienteId && !isNaN(Number(rawClienteId))) {
-      clienteId = Number(rawClienteId);
-      if (!clienteNome) {
-        const cl = await db.select({ nome: clientesTable.nome }).from(clientesTable).where(eq(clientesTable.id, clienteId)).limit(1);
-        clienteNome = cl[0]?.nome ?? String(clienteId);
+    // Lookup prioritário por CPF/CNPJ
+    if (!clienteId && rawDocumento) {
+      const docLimpo = rawDocumento.replace(/\D/g, "");
+      if (docLimpo.length >= 11) {
+        const cl = await db
+          .select({ id: clientesTable.id, nome: clientesTable.nome })
+          .from(clientesTable)
+          .where(sql`regexp_replace(coalesce(${clientesTable.cnpj}, ${clientesTable.documento}, ''), '[^0-9]', '', 'g') = ${docLimpo}`)
+          .limit(1);
+        if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
       }
-    } else if (clienteNome) {
+    }
+
+    // Lookup por código PedidoOk / código externo
+    if (!clienteId && rawCodigo) {
+      const cl = await db
+        .select({ id: clientesTable.id, nome: clientesTable.nome })
+        .from(clientesTable)
+        .where(sql`${clientesTable.pedidookClienteId} = ${rawCodigo} OR ${clientesTable.codigoExterno} = ${rawCodigo}`)
+        .limit(1);
+      if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
+    }
+
+    // Fallback: busca por nome
+    if (!clienteId && clienteNome) {
       const cl = await db
         .select({ id: clientesTable.id, nome: clientesTable.nome })
         .from(clientesTable)
         .where(sql`unaccent(lower(${clientesTable.nome})) = unaccent(lower(${clienteNome}))`)
         .limit(1);
-      if (cl[0]) {
-        clienteId = cl[0].id;
-        clienteNome = cl[0].nome;
-      }
+      if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
     }
 
     if (!clienteId) {
       ignorados++;
-      if (rawCliente || rawClienteId) {
+      const identificador = rawDocumento ?? rawCodigo ?? rawCliente;
+      if (identificador) {
         detalhesErros.push({
           linha: linhaNum,
-          erro: `Cliente não encontrado: "${rawCliente ?? rawClienteId}" — visita ignorada`,
+          erro: `Cliente não encontrado: "${identificador}" — visita ignorada`,
         });
       }
       continue;
