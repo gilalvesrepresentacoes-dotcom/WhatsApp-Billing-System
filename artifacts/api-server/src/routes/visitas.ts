@@ -484,13 +484,54 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
       }
     }
 
+    // ── Dedup por (clienteId + data + tipo) para linhas sem ID ───────────────
+    // Evita duplicatas ao reimportar planilhas manuais ou sem coluna ID.
+    const tipoNorm = normalizarTipo(rawTipo);
+    if (!rawAnotacaoId) {
+      const [dup] = await db
+        .select({ id: visitasTable.id })
+        .from(visitasTable)
+        .where(and(
+          eq(visitasTable.clienteId, clienteId),
+          eq(visitasTable.data, dataStr),
+          eq(visitasTable.tipo, tipoNorm),
+        ))
+        .limit(1);
+
+      if (dup) {
+        // Atualiza em vez de duplicar
+        try {
+          await db.update(visitasTable).set({
+            clienteNome,
+            hora: rawHora,
+            status: normalizarStatus(rawStatus),
+            vendedor: rawVendedor,
+            observacao: rawObs,
+            anotacao: rawAnotacao,
+            numeroPedido: rawNumeroPedido,
+            finalizadaEm: finalizadaEmDate,
+            motivoSemSucesso: rawMotivoSS,
+            importadoEm: new Date(),
+            importadoPlanilha: nomeArquivo ?? null,
+          }).where(eq(visitasTable.id, dup.id));
+          inseridos++;
+        } catch (e) {
+          erros++;
+          const msg = e instanceof Error ? e.message : String(e);
+          detalhesErros.push({ linha: linhaNum, erro: msg });
+          logger.error({ err: e }, "Erro ao atualizar visita (dedup data+tipo)");
+        }
+        continue;
+      }
+    }
+
     try {
       await db.insert(visitasTable).values({
         clienteId,
         clienteNome,
         data: dataStr,
         hora: rawHora,
-        tipo: normalizarTipo(rawTipo),
+        tipo: tipoNorm,
         status: normalizarStatus(rawStatus),
         vendedor: rawVendedor,
         observacao: rawObs,
