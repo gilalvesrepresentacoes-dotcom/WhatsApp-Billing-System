@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useGetConfiguracoes, 
@@ -21,6 +21,7 @@ import {
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
   getGetDashboardStatsQueryKey,
+  useImportarVisitasExcel,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus, FileSpreadsheet, Upload, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -1605,10 +1606,53 @@ function PedidookCard() {
   const { data: configuracoes } = useGetConfiguracoes();
   const updateConfig = useUpdateConfiguracoes();
   const sincronizar = useSincronizarPedidook();
+  const importarVisitas = useImportarVisitasExcel();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [propagando, setPropagando] = useState(false);
   const [lojaUrl, setLojaUrl] = useState("");
+  const [importCrmOpen, setImportCrmOpen] = useState(false);
+  const [arquivoCrm, setArquivoCrm] = useState<{ base64: string; nome: string } | null>(null);
+  const [resultadoCrm, setResultadoCrm] = useState<{
+    inseridos: number; ignorados: number; erros: number; linhasProcessadas: number;
+    detalhesErros?: { linha?: number; erro?: string }[];
+  } | null>(null);
+  const fileRefCrm = useRef<HTMLInputElement>(null);
+
+  const handleFileCrm = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = (reader.result as string).split(",")[1];
+      setArquivoCrm({ base64: b64, nome: file.name });
+      setResultadoCrm(null);
+    };
+    reader.readAsDataURL(file);
+  }, []);
+
+  const handleImportarCrm = async () => {
+    if (!arquivoCrm) return;
+    try {
+      const res = await importarVisitas.mutateAsync({
+        data: { dados: arquivoCrm.base64, nomeArquivo: arquivoCrm.nome },
+      });
+      setResultadoCrm(res);
+      if (res.inseridos > 0) {
+        toast({ title: `${res.inseridos} visita(s) do CRM importada(s) com sucesso!` });
+      } else {
+        toast({ title: "Importação concluída", description: `${res.ignorados} linha(s) ignoradas, ${res.erros} erro(s).` });
+      }
+    } catch {
+      toast({ title: "Erro ao importar planilha do CRM", variant: "destructive" });
+    }
+  };
+
+  const handleCloseImportCrm = () => {
+    setImportCrmOpen(false);
+    setArquivoCrm(null);
+    setResultadoCrm(null);
+  };
 
   useEffect(() => {
     if (configuracoes?.pedidookLojaUrl != null) {
@@ -1684,6 +1728,84 @@ function PedidookCard() {
   const configurado = status?.configurado ?? false;
 
   return (
+    <>
+    {/* ── Modal importação CRM PedidoOk ─────────────────────────────────────── */}
+    <Dialog open={importCrmOpen} onOpenChange={(o) => { if (!o) handleCloseImportCrm(); }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5 text-green-600" />
+            Importar Visitas do CRM PedidoOk
+          </DialogTitle>
+          <DialogDescription>
+            Exporte o relatório de anotações no PedidoOk (botão "Relatório" na tela CRM) e importe aqui.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs space-y-1">
+              <p><strong>Colunas reconhecidas do CRM PedidoOk:</strong></p>
+              <p className="font-mono bg-muted rounded px-1 py-0.5 text-[11px] leading-5">
+                ID · Data · Atividade · Situação · Cliente · Anotação · Pedido · Finalizada em · Motivo sem sucesso · Vendedores · Observação
+              </p>
+              <p className="mt-1 text-muted-foreground">Registros com mesmo <strong>ID</strong> são atualizados (sem duplicatas). Formatos: <strong>.xlsx, .xls, .csv</strong></p>
+            </AlertDescription>
+          </Alert>
+
+          <div
+            className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-accent/50 transition-colors"
+            onClick={() => fileRefCrm.current?.click()}
+          >
+            <input ref={fileRefCrm} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileCrm} />
+            {arquivoCrm ? (
+              <div className="space-y-1">
+                <FileSpreadsheet className="w-8 h-8 mx-auto text-green-600" />
+                <p className="font-medium text-sm">{arquivoCrm.nome}</p>
+                <p className="text-xs text-muted-foreground">Clique para trocar</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
+                <p className="font-medium text-sm">Clique para selecionar a planilha</p>
+                <p className="text-xs text-muted-foreground">.xlsx, .xls, .csv</p>
+              </div>
+            )}
+          </div>
+
+          {resultadoCrm && (
+            <div className="rounded-lg border p-3 space-y-1.5 text-sm">
+              <div className="flex gap-4">
+                <span className="text-green-700 font-medium">✓ {resultadoCrm.inseridos} importada(s)</span>
+                {resultadoCrm.ignorados > 0 && <span className="text-muted-foreground">{resultadoCrm.ignorados} ignorada(s)</span>}
+                {resultadoCrm.erros > 0 && <span className="text-destructive">{resultadoCrm.erros} erro(s)</span>}
+              </div>
+              {resultadoCrm.detalhesErros && resultadoCrm.detalhesErros.length > 0 && (
+                <div className="text-xs text-destructive space-y-0.5 max-h-24 overflow-auto">
+                  {resultadoCrm.detalhesErros.slice(0, 5).map((e, i) => (
+                    <p key={i}>Linha {e.linha}: {e.erro}</p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="outline" onClick={handleCloseImportCrm}>Fechar</Button>
+          <Button
+            onClick={handleImportarCrm}
+            disabled={!arquivoCrm || importarVisitas.isPending}
+            className="gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            {importarVisitas.isPending ? "Importando..." : "Importar"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
@@ -1760,7 +1882,16 @@ function PedidookCard() {
           </div>
         )}
       </CardContent>
-      <CardFooter className="border-t bg-muted/50 px-6 py-4 flex gap-2 justify-end">
+      <CardFooter className="border-t bg-muted/50 px-6 py-4 flex flex-wrap gap-2 justify-end">
+        <Button
+          variant="outline"
+          onClick={() => setImportCrmOpen(true)}
+          className="gap-2"
+          title="Importa visitas/anotações do CRM PedidoOk via planilha Excel exportada"
+        >
+          <FileSpreadsheet className="h-4 w-4 text-green-600" />
+          Importar CRM
+        </Button>
         <Button
           variant="outline"
           onClick={handlePropagar}
@@ -1781,6 +1912,7 @@ function PedidookCard() {
         </Button>
       </CardFooter>
     </Card>
+    </>
   );
 }
 
