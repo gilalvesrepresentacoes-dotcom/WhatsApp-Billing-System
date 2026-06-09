@@ -167,7 +167,8 @@ router.get("/visitas", requireAuth, async (req, res): Promise<void> => {
 });
 
 router.post("/visitas", requireAuth, async (req, res): Promise<void> => {
-  const { clienteId, clienteNome, data, hora, tipo, status, vendedor, observacao } = req.body;
+  const { clienteId, clienteNome, data, hora, tipo, status, vendedor, observacao,
+    numeroPedido, anotacao, finalizadaEm, motivoSemSucesso } = req.body;
 
   if (!clienteId || !clienteNome || !data) {
     res.status(400).json({ erro: "clienteId, clienteNome e data são obrigatórios" });
@@ -192,6 +193,10 @@ router.post("/visitas", requireAuth, async (req, res): Promise<void> => {
         status: STATUS_VALIDOS.includes(status) ? status : "pendente",
         vendedor: str(vendedor),
         observacao: str(observacao),
+        numeroPedido: str(numeroPedido),
+        anotacao: str(anotacao),
+        finalizadaEm: finalizadaEm ? new Date(finalizadaEm) : null,
+        motivoSemSucesso: str(motivoSemSucesso),
       })
       .returning();
 
@@ -331,7 +336,7 @@ router.patch("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ erro: "ID inválido" }); return; }
 
-  const { data, hora, tipo, status, vendedor, observacao } = req.body;
+  const { data, hora, tipo, status, vendedor, observacao, numeroPedido, anotacao, finalizadaEm, motivoSemSucesso } = req.body;
   const updates: Partial<{
     data: string;
     hora: string | null;
@@ -339,6 +344,10 @@ router.patch("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
     status: "pendente" | "realizado" | "cancelado";
     vendedor: string | null;
     observacao: string | null;
+    numeroPedido: string | null;
+    anotacao: string | null;
+    finalizadaEm: Date | null;
+    motivoSemSucesso: string | null;
   }> = {};
 
   if (data !== undefined) {
@@ -351,6 +360,10 @@ router.patch("/visitas/:id", requireAuth, async (req, res): Promise<void> => {
   if (status !== undefined && STATUS_VALIDOS.includes(status)) updates.status = status;
   if (vendedor !== undefined) updates.vendedor = str(vendedor);
   if (observacao !== undefined) updates.observacao = str(observacao);
+  if (numeroPedido !== undefined) updates.numeroPedido = str(numeroPedido);
+  if (anotacao !== undefined) updates.anotacao = str(anotacao);
+  if (finalizadaEm !== undefined) updates.finalizadaEm = finalizadaEm ? new Date(finalizadaEm) : null;
+  if (motivoSemSucesso !== undefined) updates.motivoSemSucesso = str(motivoSemSucesso);
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ erro: "Nenhum campo válido para atualizar" });

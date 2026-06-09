@@ -1131,6 +1131,16 @@ export interface Visita {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  pedidookAnotacaoId?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  anotacao?: string | null;
+  /** @nullable */
+  finalizadaEm?: string | null;
+  /** @nullable */
+  motivoSemSucesso?: string | null;
+  /** @nullable */
   importadoEm?: string | null;
   /** @nullable */
   importadoPlanilha?: string | null;
@@ -1171,6 +1181,14 @@ export interface CriarVisitaInput {
   vendedor?: string | null;
   /** @nullable */
   observacao?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  anotacao?: string | null;
+  /** @nullable */
+  finalizadaEm?: string | null;
+  /** @nullable */
+  motivoSemSucesso?: string | null;
 }
 
 export type AtualizarVisitaInputTipo =
@@ -1204,6 +1222,14 @@ export interface AtualizarVisitaInput {
   vendedor?: string | null;
   /** @nullable */
   observacao?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  anotacao?: string | null;
+  /** @nullable */
+  finalizadaEm?: string | null;
+  /** @nullable */
+  motivoSemSucesso?: string | null;
 }
 
 export type ImportarVisitasResultDetalhesErrosItem = {

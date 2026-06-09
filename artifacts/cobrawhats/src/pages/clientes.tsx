@@ -7,12 +7,14 @@ import {
   useUpdateCliente, 
   useListFaturas,
   useListHistoricoMensagens,
+  useListarVisitas,
   useImportarExcel,
   useHabilitarLojaCliente,
   getListClientesQueryKey,
   Cliente,
   type ImportarExcelResult,
   type HabilitarLojaResult,
+  type Visita,
 } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
@@ -287,9 +289,66 @@ const TIPO_COLOR: Record<string, string> = {
   formal: "bg-red-100 text-red-700",
 };
 
+const VISITA_TIPO_LABEL: Record<string, string> = {
+  visita: "Visita",
+  ligacao: "Ligação",
+  email: "E-mail",
+  reuniao: "Reunião",
+  whatsapp: "WhatsApp",
+  outro: "Outro",
+};
+
+const VISITA_STATUS_COLOR: Record<string, string> = {
+  realizado: "bg-green-100 text-green-800 border-green-200",
+  pendente: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  cancelado: "bg-gray-100 text-gray-600 border-gray-200",
+};
+
+function VisitaCard({ v }: { v: Visita }) {
+  const dataFmt = formatDate(v.data);
+  const horaFmt = v.hora ? ` ${v.hora}` : "";
+  const finalizadaFmt = v.finalizadaEm
+    ? new Date(v.finalizadaEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
+  return (
+    <div className="rounded-lg border px-3 py-2.5 text-sm space-y-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={cn("text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0", VISITA_STATUS_COLOR[v.status] ?? "bg-gray-100 text-gray-600")}>
+            {v.status === "realizado" ? "✓ Realizado" : v.status === "cancelado" ? "✕ Cancelado" : "⏳ Pendente"}
+          </span>
+          <span className="text-[11px] text-muted-foreground shrink-0">{VISITA_TIPO_LABEL[v.tipo] ?? v.tipo}</span>
+        </div>
+        <span className="text-[11px] text-muted-foreground shrink-0">{dataFmt}{horaFmt}</span>
+      </div>
+      {v.anotacao && (
+        <p className="text-xs text-foreground/80 whitespace-pre-wrap line-clamp-3">{v.anotacao}</p>
+      )}
+      {v.observacao && !v.anotacao && (
+        <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-2">{v.observacao}</p>
+      )}
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5">
+        {v.numeroPedido && (
+          <span className="text-[11px] text-muted-foreground"><span className="font-medium text-foreground/70">Pedido:</span> #{v.numeroPedido}</span>
+        )}
+        {v.vendedor && (
+          <span className="text-[11px] text-muted-foreground"><span className="font-medium text-foreground/70">Vendedor:</span> {v.vendedor}</span>
+        )}
+        {finalizadaFmt && (
+          <span className="text-[11px] text-muted-foreground"><span className="font-medium text-foreground/70">Finalizada em:</span> {finalizadaFmt}</span>
+        )}
+        {v.motivoSemSucesso && (
+          <span className="text-[11px] text-muted-foreground"><span className="font-medium text-foreground/70">Motivo:</span> {v.motivoSemSucesso}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente; onEdit: () => void; onClienteUpdated?: () => void }) {
   const { data: faturas, isLoading } = useListFaturas({ clienteId: cliente.id });
   const { data: historico, isLoading: historicoLoading } = useListHistoricoMensagens(cliente.id);
+  const { data: visitas, isLoading: visitasLoading } = useListarVisitas({ clienteId: cliente.id });
   const habilitarLoja = useHabilitarLojaCliente();
   const { toast } = useToast();
   const [lojaDialog, setLojaDialog] = useState<HabilitarLojaResult | null>(null);
@@ -507,6 +566,10 @@ function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente
             <FileText className="h-3.5 w-3.5" />
             Faturas {faturas && faturas.length > 0 && <span className="text-xs opacity-70">({faturas.length})</span>}
           </TabsTrigger>
+          <TabsTrigger value="visitas" className="flex-1 gap-1.5">
+            <Users className="h-3.5 w-3.5" />
+            Visitas {visitas && visitas.length > 0 && <span className="text-xs opacity-70">({visitas.length})</span>}
+          </TabsTrigger>
           <TabsTrigger value="historico" className="flex-1 gap-1.5">
             <MessageCircle className="h-3.5 w-3.5" />
             Histórico {historico && historico.length > 0 && <span className="text-xs opacity-70">({historico.length})</span>}
@@ -587,6 +650,27 @@ function ClienteDetail({ cliente, onEdit, onClienteUpdated }: { cliente: Cliente
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <FileText className="h-8 w-8 mb-2 opacity-20" />
               <p className="text-sm">Nenhuma fatura para este cliente.</p>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="visitas" className="flex-1 overflow-auto mt-3">
+          {visitasLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : visitas && visitas.length > 0 ? (
+            <div className="space-y-2">
+              {[...visitas].sort((a, b) => b.data.localeCompare(a.data)).map((v) => (
+                <VisitaCard key={v.id} v={v} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <Users className="h-8 w-8 mb-2 opacity-20" />
+              <p className="text-sm">Nenhuma visita registrada para este cliente.</p>
             </div>
           )}
         </TabsContent>

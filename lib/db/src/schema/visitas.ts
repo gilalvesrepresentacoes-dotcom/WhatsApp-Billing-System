@@ -23,6 +23,13 @@ export const visitasTable = pgTable("visitas", {
   vendedor: text("vendedor"),
   observacao: text("observacao"),
 
+  // Campos do CRM PedidoOk
+  pedidookAnotacaoId: text("pedidook_anotacao_id"),
+  numeroPedido: text("numero_pedido"),
+  anotacao: text("anotacao"),
+  finalizadaEm: timestamp("finalizada_em", { withTimezone: true }),
+  motivoSemSucesso: text("motivo_sem_sucesso"),
+
   importadoEm: timestamp("importado_em", { withTimezone: true }),
   importadoPlanilha: text("importado_planilha"),
 

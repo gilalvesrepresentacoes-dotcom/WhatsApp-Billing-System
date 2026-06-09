@@ -1875,6 +1875,11 @@ export const ListarVisitasResponseItem = zod.object({
   status: zod.enum(["pendente", "realizado", "cancelado"]),
   vendedor: zod.string().nullish(),
   observacao: zod.string().nullish(),
+  pedidookAnotacaoId: zod.string().nullish(),
+  numeroPedido: zod.string().nullish(),
+  anotacao: zod.string().nullish(),
+  finalizadaEm: zod.string().nullish(),
+  motivoSemSucesso: zod.string().nullish(),
   importadoEm: zod.string().nullish(),
   importadoPlanilha: zod.string().nullish(),
   criadoEm: zod.string(),
@@ -1901,6 +1906,10 @@ export const CriarVisitaBody = zod.object({
   status: zod.enum(["pendente", "realizado", "cancelado"]),
   vendedor: zod.string().nullish(),
   observacao: zod.string().nullish(),
+  numeroPedido: zod.string().nullish(),
+  anotacao: zod.string().nullish(),
+  finalizadaEm: zod.string().nullish(),
+  motivoSemSucesso: zod.string().nullish(),
 });
 
 /**
@@ -1950,6 +1959,11 @@ export const BuscarVisitaResponse = zod.object({
   status: zod.enum(["pendente", "realizado", "cancelado"]),
   vendedor: zod.string().nullish(),
   observacao: zod.string().nullish(),
+  pedidookAnotacaoId: zod.string().nullish(),
+  numeroPedido: zod.string().nullish(),
+  anotacao: zod.string().nullish(),
+  finalizadaEm: zod.string().nullish(),
+  motivoSemSucesso: zod.string().nullish(),
   importadoEm: zod.string().nullish(),
   importadoPlanilha: zod.string().nullish(),
   criadoEm: zod.string(),
@@ -1972,6 +1986,10 @@ export const AtualizarVisitaBody = zod.object({
   status: zod.enum(["pendente", "realizado", "cancelado"]).optional(),
   vendedor: zod.string().nullish(),
   observacao: zod.string().nullish(),
+  numeroPedido: zod.string().nullish(),
+  anotacao: zod.string().nullish(),
+  finalizadaEm: zod.string().nullish(),
+  motivoSemSucesso: zod.string().nullish(),
 });
 
 export const AtualizarVisitaResponse = zod.object({
@@ -1991,6 +2009,11 @@ export const AtualizarVisitaResponse = zod.object({
   status: zod.enum(["pendente", "realizado", "cancelado"]),
   vendedor: zod.string().nullish(),
   observacao: zod.string().nullish(),
+  pedidookAnotacaoId: zod.string().nullish(),
+  numeroPedido: zod.string().nullish(),
+  anotacao: zod.string().nullish(),
+  finalizadaEm: zod.string().nullish(),
+  motivoSemSucesso: zod.string().nullish(),
   importadoEm: zod.string().nullish(),
   importadoPlanilha: zod.string().nullish(),
   criadoEm: zod.string(),

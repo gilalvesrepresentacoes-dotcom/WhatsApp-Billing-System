@@ -3034,6 +3034,16 @@ components:
           type: ["string", "null"]
         observacao:
           type: ["string", "null"]
+        pedidookAnotacaoId:
+          type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        anotacao:
+          type: ["string", "null"]
+        finalizadaEm:
+          type: ["string", "null"]
+        motivoSemSucesso:
+          type: ["string", "null"]
         importadoEm:
           type: ["string", "null"]
         importadoPlanilha:
@@ -3065,6 +3075,14 @@ components:
           type: ["string", "null"]
         observacao:
           type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        anotacao:
+          type: ["string", "null"]
+        finalizadaEm:
+          type: ["string", "null"]
+        motivoSemSucesso:
+          type: ["string", "null"]
 
     AtualizarVisitaInput:
       type: object
@@ -3082,6 +3100,14 @@ components:
         vendedor:
           type: ["string", "null"]
         observacao:
+          type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        anotacao:
+          type: ["string", "null"]
+        finalizadaEm:
+          type: ["string", "null"]
+        motivoSemSucesso:
           type: ["string", "null"]
 
     ImportarVisitasResult:

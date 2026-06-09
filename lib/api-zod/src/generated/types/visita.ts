@@ -22,6 +22,16 @@ export interface Visita {
   /** @nullable */
   observacao?: string | null;
   /** @nullable */
+  pedidookAnotacaoId?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  anotacao?: string | null;
+  /** @nullable */
+  finalizadaEm?: string | null;
+  /** @nullable */
+  motivoSemSucesso?: string | null;
+  /** @nullable */
   importadoEm?: string | null;
   /** @nullable */
   importadoPlanilha?: string | null;

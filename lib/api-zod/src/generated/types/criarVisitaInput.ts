@@ -20,4 +20,12 @@ export interface CriarVisitaInput {
   vendedor?: string | null;
   /** @nullable */
   observacao?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  /** @nullable */
+  anotacao?: string | null;
+  /** @nullable */
+  finalizadaEm?: string | null;
+  /** @nullable */
+  motivoSemSucesso?: string | null;
 }
