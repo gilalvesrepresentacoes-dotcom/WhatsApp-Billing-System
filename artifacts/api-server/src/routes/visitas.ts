@@ -394,12 +394,12 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
       }
     }
 
-    // Fallback: busca por nome
+    // Fallback: busca por nome (ilike = case-insensitive sem extensão)
     if (!clienteId && clienteNome) {
       const cl = await db
         .select({ id: clientesTable.id, nome: clientesTable.nome })
         .from(clientesTable)
-        .where(sql`unaccent(lower(${clientesTable.nome})) = unaccent(lower(${clienteNome}))`)
+        .where(ilike(clientesTable.nome, clienteNome))
         .limit(1);
       if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
     }
