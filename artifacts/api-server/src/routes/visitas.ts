@@ -265,15 +265,25 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
     // PedidoOk CRM: "Cliente" | genérico: "cliente_nome", "nome_cliente", etc.
     const rawCliente = str(col(row, "cliente", "cliente_nome", "nome_cliente", "client", "nome"));
 
-    // Prioridade 1: CPF/CNPJ (limpa pontuação para comparação)
+    // Prioridade 1: Código do cliente (PedidoOk ID ou código externo)
+    const rawCodigo = str(col(row, "codigo do cliente", "codigo_cliente", "cod. cliente", "cod_cliente", "codigo", "pedidook_cliente_id", "id_cliente", "cliente_id"));
+    // Prioridade 2: CPF/CNPJ (limpa pontuação para comparação)
     const rawDocumento = str(col(row, "cpf/cnpj", "cpf", "cnpj", "documento", "doc", "cpf_cnpj", "cpfcnpj"));
-    // Prioridade 2: Código do cliente (PedidoOk ID ou código externo)
-    const rawCodigo = str(col(row, "codigo_cliente", "cod_cliente", "codigo", "codigo do cliente", "cod. cliente", "pedidook_cliente_id", "id_cliente", "cliente_id"));
 
     let clienteId: number | null = null;
     let clienteNome = rawCliente ?? "";
 
-    // Lookup prioritário por CPF/CNPJ
+    // Lookup prioritário por código PedidoOk / código externo
+    if (!clienteId && rawCodigo) {
+      const cl = await db
+        .select({ id: clientesTable.id, nome: clientesTable.nome })
+        .from(clientesTable)
+        .where(sql`${clientesTable.pedidookClienteId} = ${rawCodigo} OR ${clientesTable.codigoExterno} = ${rawCodigo}`)
+        .limit(1);
+      if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
+    }
+
+    // Lookup por CPF/CNPJ
     if (!clienteId && rawDocumento) {
       const docLimpo = rawDocumento.replace(/\D/g, "");
       if (docLimpo.length >= 11) {
@@ -284,16 +294,6 @@ router.post("/visitas/importar", requireAuth, async (req, res): Promise<void> =>
           .limit(1);
         if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
       }
-    }
-
-    // Lookup por código PedidoOk / código externo
-    if (!clienteId && rawCodigo) {
-      const cl = await db
-        .select({ id: clientesTable.id, nome: clientesTable.nome })
-        .from(clientesTable)
-        .where(sql`${clientesTable.pedidookClienteId} = ${rawCodigo} OR ${clientesTable.codigoExterno} = ${rawCodigo}`)
-        .limit(1);
-      if (cl[0]) { clienteId = cl[0].id; clienteNome = cl[0].nome; }
     }
 
     // Fallback: busca por nome
