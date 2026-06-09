@@ -230,7 +230,7 @@ router.post("/visitas", requireAuth, async (req, res): Promise<void> => {
   }
 });
 
-router.get("/visitas/importar/template", requireAuth, async (_req, res): Promise<void> => {
+router.get("/visitas/importar/template", async (_req, res): Promise<void> => {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "CobraWhats";
   workbook.created = new Date();
