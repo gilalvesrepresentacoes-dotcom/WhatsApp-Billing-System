@@ -1,7 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { db, configuracoesTable, backupsTable, usuariosTable, enviosTable, historicoMensagensTable, pixExtracoesTable } from "@workspace/db";
-import { desc, count } from "drizzle-orm";
+import { desc, count, sql } from "drizzle-orm";
 import { criarBackupInterno } from "./routes/backups";
 import { executarSync } from "./routes/pedidook";
 import { isPedidookConfigured } from "./services/pedidook";
@@ -50,6 +50,62 @@ app.listen(port, async (err) => {
     }
   } catch (e) {
     logger.warn({ err: e }, "Erro ao criar usuário admin padrão");
+  }
+
+  // Deduplicação automática de clientes (idempotente — não faz nada se já limpo)
+  try {
+    const dupCheck = await db.execute<{ grupos: string }>(sql`
+      SELECT COUNT(*) as grupos FROM (
+        SELECT LOWER(TRIM(nome)) FROM clientes
+        GROUP BY LOWER(TRIM(nome)) HAVING COUNT(*) > 1
+      ) t
+    `);
+    const grupos = Number(dupCheck.rows[0]?.grupos ?? 0);
+    if (grupos > 0) {
+      logger.info({ grupos }, "Deduplicando clientes na inicialização...");
+
+      await db.execute(sql`
+        UPDATE faturas SET cliente_id = c.canonical_id
+        FROM (
+          SELECT cl.id, k.canonical_id
+          FROM clientes cl
+          JOIN (
+            SELECT LOWER(TRIM(nome)) AS nome_key, MIN(id) AS canonical_id
+            FROM clientes GROUP BY LOWER(TRIM(nome)) HAVING COUNT(*) > 1
+          ) k ON LOWER(TRIM(cl.nome)) = k.nome_key AND cl.id != k.canonical_id
+        ) c
+        WHERE faturas.cliente_id = c.id
+      `);
+
+      await db.execute(sql`
+        UPDATE visitas SET cliente_id = c.canonical_id
+        FROM (
+          SELECT cl.id, k.canonical_id
+          FROM clientes cl
+          JOIN (
+            SELECT LOWER(TRIM(nome)) AS nome_key, MIN(id) AS canonical_id
+            FROM clientes GROUP BY LOWER(TRIM(nome)) HAVING COUNT(*) > 1
+          ) k ON LOWER(TRIM(cl.nome)) = k.nome_key AND cl.id != k.canonical_id
+        ) c
+        WHERE visitas.cliente_id = c.id
+      `);
+
+      const deleted = await db.execute<{ id: number }>(sql`
+        DELETE FROM clientes
+        WHERE id IN (
+          SELECT cl.id FROM clientes cl
+          JOIN (
+            SELECT LOWER(TRIM(nome)) AS nome_key, MIN(id) AS canonical_id
+            FROM clientes GROUP BY LOWER(TRIM(nome)) HAVING COUNT(*) > 1
+          ) k ON LOWER(TRIM(cl.nome)) = k.nome_key AND cl.id != k.canonical_id
+        )
+        RETURNING id
+      `);
+
+      logger.info({ removidos: deleted.rows.length }, "Deduplicação de clientes concluída");
+    }
+  } catch (e) {
+    logger.warn({ err: e }, "Erro na deduplicação automática de clientes");
   }
 
   // Migração de dados: inserir envios e historico_mensagens do desenvolvimento
