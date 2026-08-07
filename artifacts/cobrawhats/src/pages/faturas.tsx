@@ -111,6 +111,74 @@ function calcValorEfetivo(f: Fatura): number | null {
   return Math.max(0, val - desc - abat + multa + juros + acres);
 }
 
+/** Detalha o valor que será cobrado no link InfinitePay, espelhando a lógica do servidor */
+interface DetalheValorLink {
+  base: number;
+  desconto: number;
+  abatimento: number;
+  multa: number;
+  multaPercent: number;
+  multaFonte: "salvo" | "percentual" | "nenhum";
+  juros: number;
+  jurosMensalPercent: number;
+  jurosFonte: "salvo" | "percentual" | "nenhum";
+  acrescimo: number;
+  efetivo: number;
+  estaVencida: boolean;
+  diasAtraso: number;
+}
+
+function detalharValorParaLink(f: Fatura): DetalheValorLink {
+  const base       = f.valor        ?? 0;
+  const desconto   = f.descontoR    ?? 0;
+  const abatimento = f.abatimentoR  ?? 0;
+  const acrescimo  = f.acrescimoR   ?? 0;
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = f.vencimento ? new Date(f.vencimento + "T00:00:00") : null;
+  const estaVencida = venc !== null && venc < hoje;
+  const diasAtraso = estaVencida && venc
+    ? Math.round((hoje.getTime() - venc.getTime()) / 86400000)
+    : 0;
+
+  let multa = 0;
+  let multaFonte: DetalheValorLink["multaFonte"] = "nenhum";
+  let juros = 0;
+  let jurosFonte: DetalheValorLink["jurosFonte"] = "nenhum";
+
+  if (estaVencida) {
+    const multaRVal = f.multaR ?? 0;
+    if (multaRVal > 0) {
+      multa = multaRVal; multaFonte = "salvo";
+    } else {
+      const pct = f.multaPercent ?? 0;
+      if (pct > 0) { multa = base * pct / 100; multaFonte = "percentual"; }
+    }
+
+    const jurosRVal = f.jurosR ?? 0;
+    if (jurosRVal > 0) {
+      juros = jurosRVal; jurosFonte = "salvo";
+    } else {
+      const pct = f.jurosMensalPercent ?? 0;
+      if (pct > 0) { juros = base * pct / 100; jurosFonte = "percentual"; }
+    }
+  }
+
+  const efetivo = Math.max(
+    Math.round((base - desconto - abatimento + multa + juros + acrescimo) * 100) / 100,
+    0.01
+  );
+
+  return {
+    base, desconto, abatimento, multa, juros, acrescimo, efetivo,
+    estaVencida, diasAtraso,
+    multaFonte, jurosFonte,
+    multaPercent: f.multaPercent ?? 0,
+    jurosMensalPercent: f.jurosMensalPercent ?? 0,
+  };
+}
+
 function BadgeVencer({ vencimento }: { vencimento: string }) {
   const dias = diasParaVencer(vencimento);
   if (dias < 0) return null;
@@ -526,6 +594,7 @@ export default function Faturas() {
   const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
   const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
   const [confirmarLinkAgrupadoOpen, setConfirmarLinkAgrupadoOpen] = useState(false);
+  const [confirmarLinkInfinitepayFatura, setConfirmarLinkInfinitepayFatura] = useState<Fatura | null>(null);
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
@@ -595,7 +664,12 @@ export default function Faturas() {
     });
   }
 
-  async function handleEmitirLinkInfinitepay(fatura: Fatura) {
+  function handleEmitirLinkInfinitepay(fatura: Fatura) {
+    setConfirmarLinkInfinitepayFatura(fatura);
+  }
+
+  async function handleConfirmarEmissaoLink(fatura: Fatura) {
+    setConfirmarLinkInfinitepayFatura(null);
     try {
       const res = await emitirLinkInfinitepay.mutateAsync({ id: fatura.id });
       await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
@@ -1818,25 +1892,138 @@ export default function Faturas() {
         />
       )}
 
+      {/* Confirmação antes de gerar link individual InfinitePay */}
+      {confirmarLinkInfinitepayFatura && (() => {
+        const det = detalharValorParaLink(confirmarLinkInfinitepayFatura);
+        const fatura = confirmarLinkInfinitepayFatura;
+        return (
+          <AlertDialog open onOpenChange={(open) => { if (!open) setConfirmarLinkInfinitepayFatura(null); }}>
+            <AlertDialogContent className="max-w-sm">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-violet-600" />
+                  Gerar link InfinitePay
+                </AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-3 text-sm">
+                    <p className="text-muted-foreground">
+                      Fatura de <strong className="text-foreground">{fatura.clienteNome ?? "—"}</strong>
+                      {fatura.descricao ? <> — {fatura.descricao}</> : null}
+                    </p>
+
+                    {det.estaVencida && (
+                      <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400 font-medium">
+                        <CalendarClock className="h-4 w-4 shrink-0" />
+                        {det.diasAtraso} {det.diasAtraso === 1 ? "dia" : "dias"} de atraso
+                      </div>
+                    )}
+
+                    <div className="rounded-lg border bg-muted/40 px-3 py-2.5 space-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Valor original</span>
+                        <span>{formatCurrency(det.base)}</span>
+                      </div>
+                      {det.desconto > 0 && (
+                        <div className="flex justify-between text-green-700 dark:text-green-400">
+                          <span>Desconto</span>
+                          <span>− {formatCurrency(det.desconto)}</span>
+                        </div>
+                      )}
+                      {det.abatimento > 0 && (
+                        <div className="flex justify-between text-green-700 dark:text-green-400">
+                          <span>Abatimento</span>
+                          <span>− {formatCurrency(det.abatimento)}</span>
+                        </div>
+                      )}
+                      {det.multa > 0 && (
+                        <div className="flex justify-between text-red-600 dark:text-red-400">
+                          <span>
+                            Multa{det.multaFonte === "percentual" ? ` (${Number(det.multaPercent).toFixed(2)}%)` : ""}
+                          </span>
+                          <span>+ {formatCurrency(det.multa)}</span>
+                        </div>
+                      )}
+                      {det.juros > 0 && (
+                        <div className="flex justify-between text-red-600 dark:text-red-400">
+                          <span>
+                            Juros{det.jurosFonte === "percentual" ? ` (${Number(det.jurosMensalPercent).toFixed(4)}% a.m.)` : ""}
+                          </span>
+                          <span>+ {formatCurrency(det.juros)}</span>
+                        </div>
+                      )}
+                      {det.acrescimo > 0 && (
+                        <div className="flex justify-between text-red-600 dark:text-red-400">
+                          <span>Acréscimo</span>
+                          <span>+ {formatCurrency(det.acrescimo)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-semibold border-t pt-1.5 mt-1 text-sm">
+                        <span>Valor a Cobrar</span>
+                        <span>{formatCurrency(det.efetivo)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={() => handleConfirmarEmissaoLink(fatura)}>
+                  Gerar link
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        );
+      })()}
+
       {/* Confirmação antes de gerar link agrupado InfinitePay */}
       <AlertDialog open={confirmarLinkAgrupadoOpen} onOpenChange={setConfirmarLinkAgrupadoOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-violet-600" />
               Gerar link agrupado InfinitePay?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Será gerado <strong>1 link de pagamento único</strong> somando o valor de todas as{" "}
-              <strong>{selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""} selecionada{selectedIds.size > 1 ? "s" : ""}</strong>.
-              {" "}Total:{" "}
-              <strong>
-                {formatCurrency(
-                  (displayFaturas ?? [])
-                    .filter((f) => selectedIds.has(f.id))
-                    .reduce((s, f) => s + f.valor, 0)
-                )}
-              </strong>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm">
+                <p className="text-muted-foreground">
+                  Será gerado <strong className="text-foreground">1 link de pagamento único</strong> para as{" "}
+                  <strong className="text-foreground">{selectedIds.size} fatura{selectedIds.size > 1 ? "s" : ""}</strong> selecionadas.
+                </p>
+                {(() => {
+                  const faturasSel = (displayFaturas ?? []).filter((f) => selectedIds.has(f.id));
+                  const detalhes = faturasSel.map((f) => ({ f, det: detalharValorParaLink(f) }));
+                  const totalEfetivo = detalhes.reduce((s, { det }) => s + det.efetivo, 0);
+                  const algumAtrasado = detalhes.some(({ det }) => det.estaVencida);
+                  return (
+                    <div className="space-y-2">
+                      {algumAtrasado && (
+                        <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400 text-xs font-medium">
+                          <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                          Há faturas em atraso — multa e juros incluídos automaticamente.
+                        </div>
+                      )}
+                      <div className="rounded-lg border bg-muted/40 px-3 py-2 space-y-1.5 text-xs max-h-52 overflow-y-auto">
+                        {detalhes.map(({ f, det }) => (
+                          <div key={f.id} className="flex justify-between gap-2">
+                            <span className="text-muted-foreground truncate">
+                              {f.descricao ?? f.numeroPedido ?? `#${f.id}`}
+                              {det.estaVencida && (
+                                <span className="ml-1 text-orange-500">({det.diasAtraso}d atraso)</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-medium">{formatCurrency(det.efetivo)}</span>
+                          </div>
+                        ))}
+                        <div className="flex justify-between font-semibold border-t pt-1.5 mt-1 text-sm">
+                          <span>Total</span>
+                          <span>{formatCurrency(totalEfetivo)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
