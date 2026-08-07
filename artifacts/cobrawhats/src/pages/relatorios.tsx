@@ -5,11 +5,14 @@ import writeXlsxFile from "write-excel-file/browser";
 import {
   useGetRelatorioStats,
   useGetRelatorioRecebimentos,
+  useGetInfinitepayBaixas,
   useListClientes,
   useGetConfiguracoes,
   type Cliente,
   type RelatorioRecebimentoLinha,
   type RelatorioRecebimentos,
+  type InfinitepayBaixaLinha,
+  type InfinitepayBaixasResponse,
 } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import {
@@ -36,7 +39,7 @@ import {
 import {
   TrendingUp, TrendingDown, Banknote, AlertCircle, CheckCircle2, Users,
   FileDown, FileSpreadsheet, Filter, CalendarRange, RefreshCw,
-  ChevronUp, ChevronDown, ChevronsUpDown, Percent, Receipt, Info,
+  ChevronUp, ChevronDown, ChevronsUpDown, Percent, Receipt, Info, Zap, CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -1011,6 +1014,272 @@ function TabResumo() {
   );
 }
 
+// ── Exportações InfinitePay Baixas ─────────────────────────────────────────────
+
+function exportarPdfBaixas(dados: InfinitepayBaixasResponse, empresa: string) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  doc.setFontSize(16);
+  doc.setTextColor(109, 40, 217);
+  doc.text("Relatório de Baixas InfinitePay", 14, 18);
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text(empresa, 14, 25);
+  doc.text(
+    `Período: ${formatDate(dados.dataInicio)} a ${formatDate(dados.dataFim)}  |  Emitido em: ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+    14, 30
+  );
+
+  autoTable(doc, {
+    startY: 36,
+    head: [["Total Recebido", "Qtd. Baixas", "Ticket Médio", ...dados.totais.porMetodo.map((m) => m.label)]],
+    body: [[
+      formatCurrency(dados.totais.totalRecebido),
+      String(dados.totais.quantidadeBaixas),
+      formatCurrency(dados.totais.ticketMedio),
+      ...dados.totais.porMetodo.map((m) => `${formatCurrency(m.total)} (${m.count}x)`),
+    ]],
+    theme: "grid",
+    headStyles: { fillColor: [109, 40, 217], fontSize: 7, cellPadding: 2 },
+    bodyStyles: { fontSize: 8, fontStyle: "bold" },
+  });
+
+  const lastY = (doc as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 60;
+  autoTable(doc, {
+    startY: lastY + 8,
+    head: [["Data Pagamento", "Cliente", "Pedido/Descrição", "Vencimento", "Valor R$", "Pago R$", "Método", "Dias Atraso"]],
+    body: dados.linhas.map((l) => [
+      formatDate(l.dataPagamento),
+      l.clienteNome,
+      l.numeroPedido ? `#${l.numeroPedido}` : (l.descricao ?? "—"),
+      l.vencimento ? formatDate(l.vencimento) : "—",
+      formatCurrency(l.valor),
+      l.pagoR != null ? formatCurrency(l.pagoR) : "—",
+      l.captureMethodLabel,
+      l.diasAtraso > 0 ? `${l.diasAtraso}d` : "Em dia",
+    ]),
+    theme: "striped",
+    headStyles: { fillColor: [109, 40, 217], fontSize: 7, cellPadding: 1.5 },
+    bodyStyles: { fontSize: 7 },
+    columnStyles: { 1: { cellWidth: 40 }, 2: { cellWidth: 35 } },
+  });
+
+  const total = doc.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text(`Página ${i} de ${total}  —  Gerado por CobraWhats`, 14, doc.internal.pageSize.height - 5);
+  }
+  doc.save(`infinitepay_baixas_${dados.dataInicio}_${dados.dataFim}.pdf`);
+}
+
+async function exportarExcelBaixas(dados: InfinitepayBaixasResponse, empresa: string) {
+  type ExcelRow = Record<string, string | number>;
+  const resumoRows: ExcelRow[] = [
+    { Empresa: empresa, Período: `${formatDate(dados.dataInicio)} a ${formatDate(dados.dataFim)}`, "Emitido em": new Date().toLocaleDateString("pt-BR") },
+    {},
+    { "Total Recebido": dados.totais.totalRecebido, "Qtd. Baixas": dados.totais.quantidadeBaixas, "Ticket Médio": dados.totais.ticketMedio },
+  ];
+  const detalheRows: ExcelRow[] = dados.linhas.map((l) => ({
+    "Data Pagamento": l.dataPagamento,
+    "Cliente": l.clienteNome,
+    "Pedido": l.numeroPedido ?? "",
+    "Descrição": l.descricao ?? "",
+    "Vencimento": l.vencimento,
+    "Valor R$": l.valor,
+    "Pago R$": l.pagoR ?? l.valor,
+    "Método": l.captureMethodLabel,
+    "Dias Atraso": l.diasAtraso,
+  }));
+  function makeSchema(rows: ExcelRow[]) {
+    if (!rows.length) return [];
+    return Object.keys(rows[0]).map((key) => ({
+      header: key,
+      cell: (row: ExcelRow) => row[key] != null ? String(row[key]) : "",
+      width: 20,
+    }));
+  }
+  const allRows: ExcelRow[] = [...resumoRows, { "": "--- DETALHAMENTO ---" }, ...detalheRows];
+  const schema = makeSchema(detalheRows.length > 0 ? detalheRows : resumoRows);
+  await writeXlsxFile(allRows, { columns: schema }).toFile(
+    `infinitepay_baixas_${dados.dataInicio}_${dados.dataFim}.xlsx`
+  );
+}
+
+// ── Tab: Baixas InfinitePay ────────────────────────────────────────────────────
+
+const METHOD_COLORS: Record<string, string> = {
+  pix:         "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  credit:      "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  credit_card: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  debit:       "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+  debit_card:  "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+};
+
+function TabBaixasInfinitepay({ empresa }: { empresa: string }) {
+  const [[dataInicio, dataFim], setRange] = useState<[string, string]>(mesAtual);
+  const [preset, setPreset] = useState<Preset>("mes_atual");
+
+  const { data, isLoading, refetch } = useGetInfinitepayBaixas({ dataInicio, dataFim });
+
+  function handlePreset(p: Preset) {
+    setPreset(p);
+    if (p !== "personalizado") {
+      const pObj = PRESETS.find((x) => x.value === p);
+      if (pObj) setRange(pObj.fn());
+    }
+  }
+
+  const linhas: InfinitepayBaixaLinha[] = data?.linhas ?? [];
+  const totais = data?.totais;
+
+  return (
+    <div className="space-y-4">
+      {/* Filtros */}
+      <Card>
+        <CardContent className="pt-4 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <Select value={preset} onValueChange={(v) => handlePreset(v as Preset)}>
+              <SelectTrigger className="h-7 w-36 text-xs">
+                <SelectValue placeholder="Período" />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESETS.map((p) => <SelectItem key={p.value} value={p.value} className="text-xs">{p.label}</SelectItem>)}
+                <SelectItem value="personalizado" className="text-xs">Personalizado</SelectItem>
+              </SelectContent>
+            </Select>
+            <CalendarRange className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <Input type="date" value={dataInicio} onChange={(e) => { setRange([e.target.value, dataFim]); setPreset("personalizado"); }} className="h-7 w-36 text-xs" />
+            <span className="text-xs text-muted-foreground">até</span>
+            <Input type="date" value={dataFim}    onChange={(e) => { setRange([dataInicio, e.target.value]); setPreset("personalizado"); }} className="h-7 w-36 text-xs" />
+            <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs ml-auto" onClick={() => refetch()}>
+              <RefreshCw className="h-3 w-3" /> Atualizar
+            </Button>
+            {data && (
+              <>
+                <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => exportarPdfBaixas(data, empresa)}>
+                  <FileDown className="h-3 w-3" /> PDF
+                </Button>
+                <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => exportarExcelBaixas(data, empresa)}>
+                  <FileSpreadsheet className="h-3 w-3" /> Excel
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card>
+          <CardContent className="pt-4 pb-3">
+            <p className="text-xs text-muted-foreground mb-1">Total Recebido</p>
+            {isLoading ? <Skeleton className="h-7 w-28" /> : (
+              <p className="text-2xl font-bold text-violet-600 dark:text-violet-400">{formatCurrency(totais?.totalRecebido ?? 0)}</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3">
+            <p className="text-xs text-muted-foreground mb-1">Qtd. Baixas</p>
+            {isLoading ? <Skeleton className="h-7 w-16" /> : (
+              <p className="text-2xl font-bold">{totais?.quantidadeBaixas ?? 0}</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3">
+            <p className="text-xs text-muted-foreground mb-1">Ticket Médio</p>
+            {isLoading ? <Skeleton className="h-7 w-24" /> : (
+              <p className="text-2xl font-bold">{formatCurrency(totais?.ticketMedio ?? 0)}</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3">
+            <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
+              <CreditCard className="h-3 w-3" /> Por Método
+            </p>
+            {isLoading ? <Skeleton className="h-7 w-full" /> : (
+              <div className="flex flex-wrap gap-1">
+                {(totais?.porMetodo ?? []).map((m) => (
+                  <span key={m.method} className={cn("text-xs font-medium px-2 py-0.5 rounded-full", METHOD_COLORS[m.method.toLowerCase()] ?? "bg-muted text-muted-foreground")}>
+                    {m.label} · {m.count}x · {formatCurrency(m.total)}
+                  </span>
+                ))}
+                {!totais?.porMetodo?.length && <span className="text-xs text-muted-foreground">—</span>}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Tabela */}
+      <Card>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Zap className="h-4 w-4 text-violet-500" />
+            Baixas automáticas via InfinitePay
+            {!isLoading && <span className="text-xs font-normal text-muted-foreground">({linhas.length} registro{linhas.length !== 1 ? "s" : ""})</span>}
+          </CardTitle>
+          <CardDescription className="text-xs">Faturas marcadas como pagas automaticamente via webhook InfinitePay no período.</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-6 space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
+          ) : linhas.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground text-sm">Nenhuma baixa automática InfinitePay no período.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Data Pagamento</TableHead>
+                    <TableHead className="text-xs">Cliente</TableHead>
+                    <TableHead className="text-xs">Pedido / Descrição</TableHead>
+                    <TableHead className="text-xs">Vencimento</TableHead>
+                    <TableHead className="text-xs text-right">Valor R$</TableHead>
+                    <TableHead className="text-xs text-right">Pago R$</TableHead>
+                    <TableHead className="text-xs">Método</TableHead>
+                    <TableHead className="text-xs text-right">Atraso</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {linhas.map((l) => (
+                    <TableRow key={l.id}>
+                      <TableCell className="text-xs font-medium">{formatDate(l.dataPagamento)}</TableCell>
+                      <TableCell className="text-xs max-w-[160px] truncate">{l.clienteNome}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[140px] truncate">
+                        {l.numeroPedido ? `#${l.numeroPedido}` : (l.descricao ?? "—")}
+                      </TableCell>
+                      <TableCell className="text-xs">{l.vencimento ? formatDate(l.vencimento) : "—"}</TableCell>
+                      <TableCell className="text-xs font-mono tabular-nums text-right">{formatCurrency(l.valor)}</TableCell>
+                      <TableCell className="text-xs font-mono tabular-nums text-right font-semibold">
+                        {l.pagoR != null ? formatCurrency(l.pagoR) : formatCurrency(l.valor)}
+                      </TableCell>
+                      <TableCell>
+                        <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full", METHOD_COLORS[l.captureMethod.toLowerCase()] ?? "bg-muted text-muted-foreground")}>
+                          {l.captureMethodLabel}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-right">
+                        {l.diasAtraso > 0
+                          ? <span className="text-orange-600 dark:text-orange-400 font-medium">{l.diasAtraso}d</span>
+                          : <span className="text-green-600 dark:text-green-400">Em dia</span>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ── Página principal ──────────────────────────────────────────────────────────
 
 export default function Relatorios() {
@@ -1030,6 +1299,10 @@ export default function Relatorios() {
             <Receipt className="h-3.5 w-3.5" />
             Recebimentos
           </TabsTrigger>
+          <TabsTrigger value="infinitepay" className="gap-1.5">
+            <Zap className="h-3.5 w-3.5" />
+            Baixas InfinitePay
+          </TabsTrigger>
           <TabsTrigger value="resumo" className="gap-1.5">
             <TrendingUp className="h-3.5 w-3.5" />
             Resumo Geral
@@ -1038,6 +1311,10 @@ export default function Relatorios() {
 
         <TabsContent value="recebimentos" className="flex-1">
           <TabRecebimentos empresa={empresa} />
+        </TabsContent>
+
+        <TabsContent value="infinitepay" className="flex-1">
+          <TabBaixasInfinitepay empresa={empresa} />
         </TabsContent>
 
         <TabsContent value="resumo">

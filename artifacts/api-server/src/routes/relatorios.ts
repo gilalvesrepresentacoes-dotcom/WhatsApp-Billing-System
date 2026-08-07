@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db, faturasTable, clientesTable } from "@workspace/db";
 import { requireAuth } from "../middleware";
 
@@ -271,6 +272,93 @@ router.get("/relatorios/recebimentos", async (req, res): Promise<void> => {
     }));
 
   res.json({ dataInicio: inicio, dataFim: fim, agrupamento, totais, linhas, grupos });
+});
+
+// ── Baixas automáticas InfinitePay ─────────────────────────────────────────────
+router.get("/relatorios/infinitepay-baixas", async (req, res): Promise<void> => {
+  const { dataInicio, dataFim } = req.query as { dataInicio?: string; dataFim?: string };
+
+  const hoje = new Date();
+  const defaultInicio = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;
+  const ultimoDia = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const defaultFim = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(ultimoDia).padStart(2, "0")}`;
+
+  const inicio = dataInicio ?? defaultInicio;
+  const fim    = dataFim   ?? defaultFim;
+
+  const [baixasFaturas, clientes] = await Promise.all([
+    db.select().from(faturasTable).where(
+      and(
+        eq(faturasTable.status, "pago"),
+        isNotNull(faturasTable.infinitepayStatus)
+      )
+    ),
+    db.select().from(clientesTable),
+  ]);
+
+  const clienteMap = Object.fromEntries(clientes.map((c) => [c.id, c.nome]));
+
+  function toDateStr(d: Date): string {
+    return d.toISOString().substring(0, 10);
+  }
+
+  // Filtra pelo intervalo de dataPagamento
+  const noPeriodo = baixasFaturas.filter((f) => {
+    if (!f.dataPagamento) return false;
+    const dp = toDateStr(f.dataPagamento);
+    return dp >= inicio && dp <= fim;
+  });
+
+  const METHOD_LABELS: Record<string, string> = {
+    pix: "PIX", credit: "Crédito", credit_card: "Crédito",
+    debit: "Débito", debit_card: "Débito", pago: "Pago (manual)",
+  };
+
+  // Linhas enriquecidas
+  const linhas = noPeriodo.map((f) => {
+    const dp = toDateStr(f.dataPagamento!);
+    const venc = new Date(f.vencimento + "T00:00:00");
+    const pago = new Date(dp + "T00:00:00");
+    const diasAtraso = Math.max(0, Math.floor((pago.getTime() - venc.getTime()) / 86400000));
+    const rawMethod = f.infinitepayStatus ?? "pago";
+    return {
+      id: f.id,
+      clienteId: f.clienteId,
+      clienteNome: clienteMap[f.clienteId] ?? "Desconhecido",
+      descricao: f.descricao ?? null,
+      numeroPedido: f.numeroPedido ?? null,
+      valor: parseFloat(f.valor),
+      pagoR: f.pagoR ? parseFloat(f.pagoR) : null,
+      dataPagamento: dp,
+      vencimento: f.vencimento,
+      captureMethod: rawMethod,
+      captureMethodLabel: METHOD_LABELS[rawMethod.toLowerCase()] ?? rawMethod,
+      diasAtraso,
+    };
+  }).sort((a, b) => b.dataPagamento.localeCompare(a.dataPagamento));
+
+  // KPIs gerais
+  const totalRecebido   = round2(linhas.reduce((s, l) => s + (l.pagoR ?? l.valor), 0));
+  const quantidadeBaixas = linhas.length;
+  const ticketMedio     = quantidadeBaixas > 0 ? round2(totalRecebido / quantidadeBaixas) : 0;
+
+  // Breakdown por método de captura
+  const metodoMap: Record<string, { label: string; count: number; total: number }> = {};
+  for (const l of linhas) {
+    const m = l.captureMethod.toLowerCase();
+    const label = METHOD_LABELS[m] ?? l.captureMethod;
+    if (!metodoMap[m]) metodoMap[m] = { label, count: 0, total: 0 };
+    metodoMap[m].count++;
+    metodoMap[m].total = round2(metodoMap[m].total + (l.pagoR ?? l.valor));
+  }
+  const porMetodo = Object.entries(metodoMap).map(([method, v]) => ({ method, ...v }));
+
+  res.json({
+    dataInicio: inicio,
+    dataFim: fim,
+    totais: { totalRecebido, quantidadeBaixas, ticketMedio, porMetodo },
+    linhas,
+  });
 });
 
 function round2(n: number): number {

@@ -1393,3 +1393,48 @@ export const ListarVisitasTipo = {
 export type ExcluirVisita200 = {
   ok?: boolean;
 };
+
+// ── InfinitePay Baixas ────────────────────────────────────────────────────────
+export interface InfinitepayBaixaLinha {
+  id: number;
+  clienteId: number;
+  clienteNome: string;
+  /** @nullable */
+  descricao?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  valor: number;
+  /** @nullable */
+  pagoR?: number | null;
+  dataPagamento: string;
+  vencimento: string;
+  captureMethod: string;
+  captureMethodLabel: string;
+  diasAtraso: number;
+}
+
+export interface InfinitepayBaixaMetodo {
+  method: string;
+  label: string;
+  count: number;
+  total: number;
+}
+
+export interface InfinitepayBaixasTotais {
+  totalRecebido: number;
+  quantidadeBaixas: number;
+  ticketMedio: number;
+  porMetodo: InfinitepayBaixaMetodo[];
+}
+
+export interface InfinitepayBaixasResponse {
+  dataInicio: string;
+  dataFim: string;
+  totais: InfinitepayBaixasTotais;
+  linhas: InfinitepayBaixaLinha[];
+}
+
+export type GetInfinitepayBaixasParams = {
+  dataInicio?: string;
+  dataFim?: string;
+};
