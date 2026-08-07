@@ -220,13 +220,21 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
 
   const serviceName = input.descricao?.trim() || `Fatura #${input.faturaId}`;
 
-  const body = JSON.stringify({
-    code: String(input.faturaId),
-    amount: Math.round(input.valor * 100),
+  // Code único por tentativa: evita rejeição por código duplicado quando
+  // uma emissão anterior chegou à Cora mas falhou antes de salvar o coraInvoiceId no banco.
+  const code = `${input.faturaId}-${Date.now().toString(36)}`;
+  const amount = Math.round(input.valor * 100);
+
+  const bodyObj = {
+    code,
+    amount,
     due_date: input.vencimento,
     customer,
-    services: [{ name: serviceName, amount: Math.round(input.valor * 100) }],
-  });
+    services: [{ name: serviceName.slice(0, 80), amount }],
+  };
+  const body = JSON.stringify(bodyObj);
+
+  logger.info({ faturaId: input.faturaId, code, amount, due_date: input.vencimento }, "Cora emitir boleto — payload enviado");
 
   const res = await httpsRequest(host, "/v2/invoices", "POST", body, {
     "Content-Type": "application/json",
@@ -235,7 +243,9 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
   }, agent);
 
   if (res.status !== 201 && res.status !== 200) {
-    throw new Error(`Cora emitir falhou (${res.status}): ${JSON.stringify(res.data)}`);
+    const raw = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+    logger.error({ faturaId: input.faturaId, code, status: res.status, body: raw }, "Cora emitir falhou");
+    throw new Error(`Cora emitir falhou (${res.status}): ${raw || "(resposta vazia — provável erro interno da Cora)"}`);
   }
 
   const d = res.data as Record<string, unknown>;
