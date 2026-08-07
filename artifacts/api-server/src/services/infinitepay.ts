@@ -35,6 +35,81 @@ function formatarTelefoneE164(telefone: string): string {
  * - Se jurosR está null/0 mas jurosMensalPercent está definido, calcula: valor * jurosMensalPercent / 100.
  * - Desconto e abatimento são sempre aplicados.
  */
+/** Formata valor em R$ para exibição compacta: "R$8,82" */
+function fmtBRL(v: number): string {
+  return "R$" + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Calcula os componentes individuais do valor efetivo (mesma lógica de calcularValorEfetivo)
+ * e retorna também diasAtraso para exibição na descrição do item.
+ */
+export function calcularDetalhesEfetivos(fatura: {
+  valor: string;
+  vencimento?: string | null;
+  descontoR?: string | null;
+  abatimentoR?: string | null;
+  multaR?: string | null;
+  multaPercent?: string | null;
+  jurosR?: string | null;
+  jurosMensalPercent?: string | null;
+  acrescimoR?: string | null;
+}): {
+  base: number; desconto: number; abatimento: number;
+  multa: number; juros: number; acrescimo: number;
+  efetivo: number; estaVencida: boolean; diasAtraso: number;
+} {
+  const base       = parseFloat(fatura.valor)               || 0;
+  const desconto   = parseFloat(fatura.descontoR   ?? "0")  || 0;
+  const abatimento = parseFloat(fatura.abatimentoR ?? "0")  || 0;
+  const acrescimo  = parseFloat(fatura.acrescimoR  ?? "0")  || 0;
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = fatura.vencimento ? new Date(fatura.vencimento + "T00:00:00") : null;
+  const estaVencida = venc !== null && venc < hoje;
+  const diasAtraso  = estaVencida && venc
+    ? Math.round((hoje.getTime() - venc.getTime()) / 86400000)
+    : 0;
+
+  let multa = 0;
+  let juros  = 0;
+  if (estaVencida) {
+    const multaRVal = parseFloat(fatura.multaR ?? "0") || 0;
+    multa = multaRVal > 0 ? multaRVal : ((parseFloat(fatura.multaPercent ?? "0") || 0) > 0 ? base * (parseFloat(fatura.multaPercent ?? "0") || 0) / 100 : 0);
+    const jurosRVal = parseFloat(fatura.jurosR ?? "0") || 0;
+    juros  = jurosRVal > 0 ? jurosRVal : ((parseFloat(fatura.jurosMensalPercent ?? "0") || 0) > 0 ? base * (parseFloat(fatura.jurosMensalPercent ?? "0") || 0) / 100 : 0);
+  }
+
+  const efetivo = Math.max(Math.round((base - desconto - abatimento + multa + juros + acrescimo) * 100) / 100, 0.01);
+  return { base, desconto, abatimento, multa, juros, acrescimo, efetivo, estaVencida, diasAtraso };
+}
+
+/**
+ * Monta descrição do item para exibição na página de checkout da InfinitePay.
+ * Se a fatura está vencida, acrescenta dias de atraso e os valores aplicados.
+ */
+function montarDescricaoItem(
+  descricaoBase: string,
+  det: ReturnType<typeof calcularDetalhesEfetivos>
+): string {
+  if (!det.estaVencida) return descricaoBase.slice(0, 100);
+
+  const partes: string[] = [];
+  if (det.diasAtraso > 0)  partes.push(`${det.diasAtraso} ${det.diasAtraso === 1 ? "dia" : "dias"} em atraso`);
+  if (det.multa      > 0)  partes.push(`Multa ${fmtBRL(det.multa)}`);
+  if (det.juros      > 0)  partes.push(`Juros ${fmtBRL(det.juros)}`);
+  if (det.desconto   > 0)  partes.push(`Desconto -${fmtBRL(det.desconto)}`);
+  if (det.acrescimo  > 0)  partes.push(`Acréscimo ${fmtBRL(det.acrescimo)}`);
+
+  if (partes.length === 0) return descricaoBase.slice(0, 100);
+
+  const sufixo = " | " + partes.join(" | ");
+  const maxBase = 100 - sufixo.length;
+  const base = descricaoBase.slice(0, Math.max(maxBase, 10));
+  return (base + sufixo).slice(0, 100);
+}
+
 export function calcularValorEfetivo(fatura: {
   valor: string;
   vencimento?: string | null;
@@ -90,13 +165,14 @@ export async function emitirLinkInfinitepay(
   webhookUrl: string,
   redirectUrl?: string
 ): Promise<InfinitepayLinkResult> {
-  const valorEfetivo  = calcularValorEfetivo(fatura);
-  const valorCentavos = Math.round(valorEfetivo * 100);
+  const det = calcularDetalhesEfetivos(fatura);
+  const valorCentavos = Math.round(det.efetivo * 100);
   const orderNsu = `fatura-${fatura.id}-${Date.now()}`;
 
-  const descricao = fatura.descricao
-    ? fatura.descricao.slice(0, 100)
+  const descricaoBase = fatura.descricao
+    ? fatura.descricao
     : `Fatura #${fatura.id}`;
+  const descricao = montarDescricaoItem(descricaoBase, det);
 
   const payload: Record<string, unknown> = {
     handle,
@@ -181,10 +257,13 @@ export interface FaturaItemAgrupado {
   id: number;
   descricao: string | null;
   valor: string;
+  vencimento?: string | null;
   descontoR?: string | null;
   abatimentoR?: string | null;
   multaR?: string | null;
+  multaPercent?: string | null;
   jurosR?: string | null;
+  jurosMensalPercent?: string | null;
   acrescimoR?: string | null;
 }
 
@@ -198,11 +277,15 @@ export async function emitirLinkAgrupadoInfinitepay(
   const ids = faturas.map((f) => f.id).join("_");
   const orderNsu = `grupo-${ids}-${Date.now()}`;
 
-  const items = faturas.map((f) => ({
-    quantity: 1,
-    price: Math.round(calcularValorEfetivo(f) * 100),
-    description: f.descricao ? f.descricao.slice(0, 100) : `Fatura #${f.id}`,
-  }));
+  const items = faturas.map((f) => {
+    const det = calcularDetalhesEfetivos(f);
+    const descBase = f.descricao ?? `Fatura #${f.id}`;
+    return {
+      quantity: 1,
+      price: Math.round(det.efetivo * 100),
+      description: montarDescricaoItem(descBase, det),
+    };
+  });
 
   const payload: Record<string, unknown> = {
     handle,
