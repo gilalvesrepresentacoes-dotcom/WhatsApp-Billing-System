@@ -253,7 +253,16 @@ router.post("/infinitepay/agrupado", requireAuth, async (req, res): Promise<void
 
   try {
     const result = await emitirLinkAgrupadoInfinitepay(
-      faturasAll.map((f) => ({ id: f.id, descricao: f.descricao, valor: f.valor })),
+      faturasAll.map((f) => ({
+        id: f.id,
+        descricao: f.descricao,
+        valor: f.valor,
+        descontoR: f.descontoR,
+        abatimentoR: f.abatimentoR,
+        multaR: f.multaR,
+        jurosR: f.jurosR,
+        acrescimoR: f.acrescimoR,
+      })),
       cliente,
       handle,
       webhookUrl

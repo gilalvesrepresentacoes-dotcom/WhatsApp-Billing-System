@@ -25,6 +25,29 @@ function formatarTelefoneE164(telefone: string): string {
   return `+55${digits}`;
 }
 
+/**
+ * Calcula o valor efetivo a cobrar considerando todos os ajustes da fatura:
+ * Valor a Receber = valor − desconto − abatimento + multa + juros + acréscimo
+ */
+export function calcularValorEfetivo(fatura: {
+  valor: string;
+  descontoR?: string | null;
+  abatimentoR?: string | null;
+  multaR?: string | null;
+  jurosR?: string | null;
+  acrescimoR?: string | null;
+}): number {
+  const base       = parseFloat(fatura.valor)               || 0;
+  const desconto   = parseFloat(fatura.descontoR   ?? "0")  || 0;
+  const abatimento = parseFloat(fatura.abatimentoR ?? "0")  || 0;
+  const multa      = parseFloat(fatura.multaR      ?? "0")  || 0;
+  const juros      = parseFloat(fatura.jurosR      ?? "0")  || 0;
+  const acrescimo  = parseFloat(fatura.acrescimoR  ?? "0")  || 0;
+  const efetivo = base - desconto - abatimento + multa + juros + acrescimo;
+  // Arredonda para 2 casas e garante mínimo de R$ 0,01
+  return Math.max(Math.round(efetivo * 100) / 100, 0.01);
+}
+
 export async function emitirLinkInfinitepay(
   fatura: Fatura,
   cliente: Cliente,
@@ -32,7 +55,8 @@ export async function emitirLinkInfinitepay(
   webhookUrl: string,
   redirectUrl?: string
 ): Promise<InfinitepayLinkResult> {
-  const valorCentavos = Math.round(parseFloat(fatura.valor) * 100);
+  const valorEfetivo  = calcularValorEfetivo(fatura);
+  const valorCentavos = Math.round(valorEfetivo * 100);
   const orderNsu = `fatura-${fatura.id}-${Date.now()}`;
 
   const descricao = fatura.descricao
@@ -122,6 +146,11 @@ export interface FaturaItemAgrupado {
   id: number;
   descricao: string | null;
   valor: string;
+  descontoR?: string | null;
+  abatimentoR?: string | null;
+  multaR?: string | null;
+  jurosR?: string | null;
+  acrescimoR?: string | null;
 }
 
 export async function emitirLinkAgrupadoInfinitepay(
@@ -130,13 +159,13 @@ export async function emitirLinkAgrupadoInfinitepay(
   handle: string,
   webhookUrl: string
 ): Promise<InfinitepayLinkResult & { total: number }> {
-  const total = faturas.reduce((s, f) => s + parseFloat(f.valor), 0);
+  const total = faturas.reduce((s, f) => s + calcularValorEfetivo(f), 0);
   const ids = faturas.map((f) => f.id).join("_");
   const orderNsu = `grupo-${ids}-${Date.now()}`;
 
   const items = faturas.map((f) => ({
     quantity: 1,
-    price: Math.round(parseFloat(f.valor) * 100),
+    price: Math.round(calcularValorEfetivo(f) * 100),
     description: f.descricao ? f.descricao.slice(0, 100) : `Fatura #${f.id}`,
   }));
 
