@@ -28,21 +28,56 @@ function formatarTelefoneE164(telefone: string): string {
 /**
  * Calcula o valor efetivo a cobrar considerando todos os ajustes da fatura:
  * Valor a Receber = valor − desconto − abatimento + multa + juros + acréscimo
+ *
+ * Regras:
+ * - Multa e juros SOMENTE se vencimento < hoje (fatura vencida).
+ * - Se multaR está null/0 mas multaPercent está definido, calcula: valor * multaPercent / 100.
+ * - Se jurosR está null/0 mas jurosMensalPercent está definido, calcula: valor * jurosMensalPercent / 100.
+ * - Desconto e abatimento são sempre aplicados.
  */
 export function calcularValorEfetivo(fatura: {
   valor: string;
+  vencimento?: string | null;
   descontoR?: string | null;
   abatimentoR?: string | null;
   multaR?: string | null;
+  multaPercent?: string | null;
   jurosR?: string | null;
+  jurosMensalPercent?: string | null;
   acrescimoR?: string | null;
 }): number {
   const base       = parseFloat(fatura.valor)               || 0;
   const desconto   = parseFloat(fatura.descontoR   ?? "0")  || 0;
   const abatimento = parseFloat(fatura.abatimentoR ?? "0")  || 0;
-  const multa      = parseFloat(fatura.multaR      ?? "0")  || 0;
-  const juros      = parseFloat(fatura.jurosR      ?? "0")  || 0;
   const acrescimo  = parseFloat(fatura.acrescimoR  ?? "0")  || 0;
+
+  // Multa e juros só incidem se a fatura está vencida
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = fatura.vencimento ? new Date(fatura.vencimento + "T00:00:00") : null;
+  const estaVencida = venc !== null && venc < hoje;
+
+  let multa = 0;
+  let juros  = 0;
+  if (estaVencida) {
+    // Usa o valor em R$ já calculado; se nulo/zero, calcula a partir do percentual
+    const multaRVal = parseFloat(fatura.multaR ?? "0") || 0;
+    if (multaRVal > 0) {
+      multa = multaRVal;
+    } else {
+      const multaPct = parseFloat(fatura.multaPercent ?? "0") || 0;
+      if (multaPct > 0) multa = base * multaPct / 100;
+    }
+
+    const jurosRVal = parseFloat(fatura.jurosR ?? "0") || 0;
+    if (jurosRVal > 0) {
+      juros = jurosRVal;
+    } else {
+      const jurosPct = parseFloat(fatura.jurosMensalPercent ?? "0") || 0;
+      if (jurosPct > 0) juros = base * jurosPct / 100;
+    }
+  }
+
   const efetivo = base - desconto - abatimento + multa + juros + acrescimo;
   // Arredonda para 2 casas e garante mínimo de R$ 0,01
   return Math.max(Math.round(efetivo * 100) / 100, 0.01);
