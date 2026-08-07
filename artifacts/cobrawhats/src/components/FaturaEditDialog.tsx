@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X, RotateCcw, CircleCheck, Lock, Unlock, Link as LinkIcon } from "lucide-react";
+import { Save, X, RotateCcw, CircleCheck, Lock, Unlock, Link as LinkIcon, CalendarClock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -348,6 +348,34 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const valorCalc = calcTotal(form);
   const isOverridden = pagoRManual && form.pagoR !== valorCalc;
 
+  // Valor atualizado: quanto seria cobrado se pago hoje (com multa/juros se vencida)
+  const valorAtualizado = (() => {
+    const base  = pNum(form.valor);
+    const desc  = pNum(form.descontoR);
+    const abat  = pNum(form.abatimentoR);
+    const acres = pNum(form.acrescimoR);
+
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const venc = form.vencimento ? new Date(form.vencimento + "T00:00:00") : null;
+    const estaVencida = venc !== null && venc < hoje;
+    const diasAtraso  = estaVencida && venc
+      ? Math.round((hoje.getTime() - venc.getTime()) / 86400000)
+      : 0;
+
+    let multa = 0;
+    let juros  = 0;
+    if (estaVencida) {
+      const multaRVal = pNum(form.multaR);
+      multa = multaRVal > 0 ? multaRVal : (pNum(form.multaPercent) > 0 ? base * pNum(form.multaPercent) / 100 : 0);
+      const jurosRVal = pNum(form.jurosR);
+      juros  = jurosRVal > 0 ? jurosRVal : (pNum(form.jurosMensalPercent) > 0 ? base * pNum(form.jurosMensalPercent) / 100 : 0);
+    }
+
+    const efetivo = Math.max(Math.round((base - desc - abat + multa + juros + acres) * 100) / 100, 0);
+    return { valor: efetivo, estaVencida, diasAtraso };
+  })();
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden">
@@ -428,7 +456,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
             </div>
 
             {/* Datas + Valor */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <div className="flex flex-col gap-0.5">
                 <Label className="text-[11px] text-muted-foreground">Emissão *</Label>
                 <DatePickerButton value={form.emissao} onChange={set("emissao")} placeholder="Emissão" />
@@ -442,6 +470,24 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                 <div className="flex items-center gap-1">
                   <span className="text-xs text-muted-foreground shrink-0">R$</span>
                   <BRLInput value={form.valor} onChange={makeAutoCalcSetter("valor")} />
+                </div>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <Label className={cn("text-[11px]", valorAtualizado.estaVencida ? "text-orange-600 dark:text-orange-400 flex items-center gap-1" : "text-muted-foreground")}>
+                  {valorAtualizado.estaVencida && <CalendarClock className="h-3 w-3 shrink-0" />}
+                  Valor atualizado
+                  {valorAtualizado.estaVencida && (
+                    <span className="font-normal">({valorAtualizado.diasAtraso}d)</span>
+                  )}
+                </Label>
+                <div className={cn(
+                  "flex items-center gap-1 h-7 rounded-md border px-2 text-xs",
+                  valorAtualizado.estaVencida
+                    ? "bg-orange-50 border-orange-300 text-orange-800 dark:bg-orange-950/30 dark:border-orange-700 dark:text-orange-300 font-semibold"
+                    : "bg-muted/50 border-border text-muted-foreground"
+                )}>
+                  <span className="shrink-0">R$</span>
+                  <span>{valorAtualizado.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>
