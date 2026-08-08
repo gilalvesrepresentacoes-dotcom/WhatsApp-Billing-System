@@ -19,6 +19,15 @@ interface CoraToken {
 
 let cachedToken: CoraToken | null = null;
 
+/**
+ * Retorna true quando o status da Cora indica boleto cancelado.
+ * Aceita ambas as grafias: "CANCELLED" (padrão interno) e "CANCELED" (retornado pela Cora).
+ */
+export function isStatusCancelado(status: string | null | undefined): boolean {
+  const s = (status ?? "").toUpperCase();
+  return s === "CANCELLED" || s === "CANCELED";
+}
+
 export function isCoraConfigured(): boolean {
   return !!(
     process.env["CORA_CLIENT_ID"] &&
@@ -297,36 +306,34 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
 }
 
 export async function cancelarBoleto(coraInvoiceId: string): Promise<void> {
-  if (!isCoraConfigured()) return;
+  if (!isCoraConfigured()) throw new Error("Cora não configurado");
 
-  try {
-    const token = await getToken();
-    const agent = createAgent();
-    const host = getHost();
+  const token = await getToken();
+  const agent = createAgent();
+  const host = getHost();
 
-    const res = await httpsRequest(
-      host,
-      `/v2/invoices/${coraInvoiceId}/cancel`,
-      "POST",
-      "{}",
-      {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        "Idempotency-Key": crypto.randomUUID(),
-      },
-      agent
-    );
+  const res = await httpsRequest(
+    host,
+    `/v2/invoices/${coraInvoiceId}/cancel`,
+    "POST",
+    "{}",
+    {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    agent
+  );
 
-    if (res.status !== 200 && res.status !== 204) {
-      logger.warn({ coraInvoiceId, status: res.status, data: res.data }, "Cora cancelar: resposta inesperada");
-    }
-  } catch (err) {
-    logger.warn({ err, coraInvoiceId }, "Cora cancelar: erro ao cancelar boleto");
+  if (res.status !== 200 && res.status !== 204) {
+    const raw = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+    throw new Error(`Cora cancelar falhou (${res.status}): ${raw}`);
   }
 }
 
 export interface CoraInvoiceDetalhes {
   status: string;
+  totalAmount?: number;
   pagoR?: number;
   multaR?: number;
   jurosR?: number;
@@ -362,6 +369,7 @@ export async function consultarBoleto(coraInvoiceId: string): Promise<CoraInvoic
 
   return {
     status: d["status"] as string,
+    totalAmount: centavosParaReais(d["total_amount"]),
     pagoR: centavosParaReais(payment?.["amount"] ?? d["paid_amount"]),
     multaR: centavosParaReais(payment?.["fine"]),
     jurosR: centavosParaReais(payment?.["interest"]),

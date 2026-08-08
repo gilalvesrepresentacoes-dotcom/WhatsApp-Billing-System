@@ -47,6 +47,18 @@ const { capturedRequestsRef, mockHttpsRequest } = vi.hoisted(() => {
             pdf: { url: "https://boleto.cora.com.br/fake.pdf" },
             payment_options: { bank_slip: { our_number: "00012345" } },
           };
+        } else if (path.startsWith("/v2/invoices/") && path.endsWith("/cancel")) {
+          // Default: cancelamento bem-sucedido
+          statusCode = 200;
+          responseData = {};
+        } else if (path.startsWith("/v2/invoices/") && !path.endsWith("/cancel")) {
+          // GET invoice — retorna dados padrão
+          statusCode = 200;
+          responseData = {
+            id: path.split("/")[3],
+            status: "CANCELLED",
+            total_amount: 10700,
+          };
         } else {
           statusCode = 404;
           responseData = { error: "not found" };
@@ -93,7 +105,7 @@ vi.mock("node:https", () => {
 // Import the module under test AFTER mocks are set up
 // ---------------------------------------------------------------------------
 
-import { emitirBoleto } from "./cora.js";
+import { emitirBoleto, cancelarBoleto, isStatusCancelado } from "./cora.js";
 
 // ---------------------------------------------------------------------------
 // Environment setup
@@ -341,5 +353,138 @@ describe("emitirBoleto", () => {
       expect(result.boletoUrl).toBe("https://boleto.cora.com.br/fake.pdf");
       expect(result.ourNumber).toBe("00012345");
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// isStatusCancelado — aceita ambas as grafias
+// ---------------------------------------------------------------------------
+
+describe("isStatusCancelado", () => {
+  it("retorna true para 'CANCELLED' (grafia padrão interna)", () => {
+    expect(isStatusCancelado("CANCELLED")).toBe(true);
+  });
+
+  it("retorna true para 'CANCELED' (grafia retornada pela Cora)", () => {
+    expect(isStatusCancelado("CANCELED")).toBe(true);
+  });
+
+  it("é case-insensitive", () => {
+    expect(isStatusCancelado("cancelled")).toBe(true);
+    expect(isStatusCancelado("Canceled")).toBe(true);
+  });
+
+  it("retorna false para status de boleto ativo", () => {
+    expect(isStatusCancelado("ISSUED")).toBe(false);
+    expect(isStatusCancelado("PAID")).toBe(false);
+    expect(isStatusCancelado("REEMITINDO")).toBe(false);
+  });
+
+  it("retorna false para null e undefined", () => {
+    expect(isStatusCancelado(null)).toBe(false);
+    expect(isStatusCancelado(undefined)).toBe(false);
+    expect(isStatusCancelado("")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// cancelarBoleto — propaga erros em vez de engoli-los
+// ---------------------------------------------------------------------------
+
+describe("cancelarBoleto", () => {
+  it("não lança exceção quando a Cora retorna 200", async () => {
+    // Mock padrão já retorna 200 para paths de cancel
+    await expect(cancelarBoleto("invoice-ok-200")).resolves.toBeUndefined();
+  });
+
+  it("não lança exceção quando a Cora retorna 204", async () => {
+    mockHttpsRequest.mockImplementationOnce(function (
+      opts: { hostname: string; path: string; method: string; headers: Record<string, string | number> },
+      cb: (res: { statusCode: number; on: (ev: string, fn: (...a: unknown[]) => void) => void }) => void
+    ) {
+      const path = opts.path as string;
+      let bodyAccum = "";
+      const req = {
+        on() { return req; },
+        write(chunk: string) { bodyAccum += chunk; },
+        end() {
+          capturedRequestsRef.list.push({ path, body: bodyAccum, headers: opts.headers as Record<string, string | number> });
+          const responseStr = path === "/token"
+            ? JSON.stringify({ access_token: "fake-test-token", expires_in: 3600 })
+            : "";
+          const statusCode = path === "/token" ? 200 : 204;
+          cb({
+            statusCode,
+            on(event: string, handler: (...a: unknown[]) => void) {
+              if (event === "data") handler(responseStr);
+              if (event === "end") handler();
+            },
+          });
+        },
+      };
+      return req;
+    });
+
+    await expect(cancelarBoleto("invoice-ok-204")).resolves.toBeUndefined();
+  });
+
+  it("lança exceção quando a Cora retorna status de erro (ex: 422)", async () => {
+    mockHttpsRequest.mockImplementationOnce(function (
+      opts: { hostname: string; path: string; method: string; headers: Record<string, string | number> },
+      cb: (res: { statusCode: number; on: (ev: string, fn: (...a: unknown[]) => void) => void }) => void
+    ) {
+      const path = opts.path as string;
+      let bodyAccum = "";
+      const req = {
+        on() { return req; },
+        write(chunk: string) { bodyAccum += chunk; },
+        end() {
+          capturedRequestsRef.list.push({ path, body: bodyAccum, headers: opts.headers as Record<string, string | number> });
+          const responseStr = path === "/token"
+            ? JSON.stringify({ access_token: "fake-test-token", expires_in: 3600 })
+            : JSON.stringify({ error: "invoice_not_cancellable" });
+          const statusCode = path === "/token" ? 200 : 422;
+          cb({
+            statusCode,
+            on(event: string, handler: (...a: unknown[]) => void) {
+              if (event === "data") handler(responseStr);
+              if (event === "end") handler();
+            },
+          });
+        },
+      };
+      return req;
+    });
+
+    await expect(cancelarBoleto("invoice-fail-422")).rejects.toThrow("Cora cancelar falhou (422)");
+  });
+
+  it("lança exceção quando há erro de rede", async () => {
+    mockHttpsRequest.mockImplementationOnce(function (
+      opts: { hostname: string; path: string; method: string; headers: Record<string, string | number> },
+      cb: (res: { statusCode: number; on: (ev: string, fn: (...a: unknown[]) => void) => void }) => void
+    ) {
+      void opts; void cb;
+      let errorHandler: ((...a: unknown[]) => void) | null = null;
+      const req = {
+        on: function mockOn() {
+          // Capture error handler — called after end()
+          return req;
+        },
+        write: function mockWrite(_chunk: string) {},
+        end: function mockEnd() {
+          // Emit network error via the req.on("error") mechanism
+          if (errorHandler) errorHandler(new Error("ECONNREFUSED"));
+        },
+      };
+      // Override on to capture the error handler
+      req.on = function (event: string, handler: (...a: unknown[]) => void) {
+        if (event === "error") errorHandler = handler;
+        return req;
+      } as typeof req.on;
+      return req;
+    });
+
+    await expect(cancelarBoleto("invoice-network-error")).rejects.toThrow("ECONNREFUSED");
   });
 });

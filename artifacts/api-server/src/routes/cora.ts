@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, or } from "drizzle-orm";
+import { eq, or, and } from "drizzle-orm";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware";
 import {
@@ -7,6 +7,7 @@ import {
   cancelarBoleto,
   consultarBoleto,
   isCoraConfigured,
+  isStatusCancelado,
   getAmbiente,
   getCoraDiagnostico,
   registrarWebhook,
@@ -44,22 +45,66 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
   const [fatura] = await db.select().from(faturasTable).where(eq(faturasTable.id, id));
   if (!fatura) { res.status(404).json({ error: "Fatura não encontrada" }); return; }
 
-  if (fatura.coraInvoiceId) {
+  // Aceita ambas as grafias: "CANCELLED" (padrão interno) e "CANCELED" (retornado pela Cora em alguns casos)
+  const isCancelado = isStatusCancelado(fatura.coraStatus);
+  const isReemissao = !!(fatura.coraInvoiceId && isCancelado);
+
+  if (fatura.coraInvoiceId && !isReemissao) {
     res.status(400).json({ error: "Boleto Cora já emitido para esta fatura", coraInvoiceId: fatura.coraInvoiceId });
     return;
   }
 
-  const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
+  // Para reemissão: reivindicar atomicamente o slot antes de chamar a Cora.
+  // UPDATE condicional garante que apenas uma requisição simultânea avance;
+  // a segunda vê 0 linhas afetadas (status já é "REEMITINDO") e recebe 409.
+  if (isReemissao) {
+    const claimed = await db
+      .update(faturasTable)
+      .set({ coraStatus: "REEMITINDO" })
+      .where(and(
+        eq(faturasTable.id, id),
+        or(eq(faturasTable.coraStatus, "CANCELLED"), eq(faturasTable.coraStatus, "CANCELED")),
+      ))
+      .returning({ id: faturasTable.id });
+
+    if (claimed.length === 0) {
+      res.status(409).json({ error: "Reemissão já em andamento para esta fatura. Aguarde ou recarregue." });
+      return;
+    }
+  }
+
+  // resultado é declarado fora do try para que o catch possa inspecioná-lo:
+  // - Se resultado !== null: a Cora criou o invoice, mas algo depois falhou
+  //   → persistir o novo ID para evitar boleto órfão em caso de retry.
+  // - Se resultado === null: a falha ocorreu antes da chamada à Cora
+  //   → seguro restaurar CANCELLED.
+  let resultado: Awaited<ReturnType<typeof emitirBoleto>> | null = null;
 
   try {
+    // Buscar dados do cliente dentro do try para que falhas aqui
+    // sejam capturadas e o slot REEMITINDO seja desfeito corretamente.
+    const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
+
     const detalhesEfetivos = calcularDetalhesEfetivos(fatura);
     const valorEfetivo = detalhesEfetivos.efetivo;
+
+    // Quando há reemissão após cancelamento, consultar o valor do boleto anterior
+    // para calcular o delta e alertar o operador sobre a diferença.
+    let valorAnterior: number | null = null;
+    if (isReemissao && fatura.coraInvoiceId) {
+      try {
+        const detalhesAntigos = await consultarBoleto(fatura.coraInvoiceId);
+        valorAnterior = detalhesAntigos.totalAmount ?? null;
+      } catch (err) {
+        req.log.warn({ err, faturaId: id, coraIdAnterior: fatura.coraInvoiceId }, "Reemissão: não foi possível consultar valor anterior na Cora");
+      }
+    }
 
     // Se multa ou juros foram embutidos no valor efetivo, desabilitar encargos
     // automáticos da Cora para evitar dupla cobrança ao pagador.
     const multaOuJurosEmbutidos = detalhesEfetivos.multa > 0 || detalhesEfetivos.juros > 0;
 
-    const resultado = await emitirBoleto({
+    resultado = await emitirBoleto({
       faturaId: fatura.id,
       valor: valorEfetivo,
       vencimento: fatura.vencimento,
@@ -101,9 +146,66 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
       .where(eq(faturasTable.id, id))
       .returning();
 
-    req.log.info({ faturaId: id, coraId: resultado.id }, "Boleto Cora emitido");
-    res.json({ ok: true, fatura: atualizada, cora: resultado });
+    // Log e resposta com delta de valor quando há reemissão
+    const deltaValor = valorAnterior != null ? Math.round((valorEfetivo - valorAnterior) * 100) / 100 : null;
+    if (isReemissao) {
+      req.log.info(
+        {
+          faturaId: id,
+          coraId: resultado.id,
+          valorAnterior,
+          valorNovo: valorEfetivo,
+          deltaValor,
+          diasAtraso: detalhesEfetivos.diasAtraso,
+        },
+        "Boleto Cora reemitido após cancelamento"
+      );
+    } else {
+      req.log.info({ faturaId: id, coraId: resultado.id }, "Boleto Cora emitido");
+    }
+
+    res.json({
+      ok: true,
+      fatura: atualizada,
+      cora: resultado,
+      ...(isReemissao
+        ? { reemissao: { valorAnterior, valorNovo: valorEfetivo, deltaValor } }
+        : {}),
+    });
   } catch (err) {
+    if (isReemissao) {
+      if (resultado !== null) {
+        // A Cora criou o invoice com sucesso mas a persistência no banco falhou.
+        // Persiste o novo ID para evitar boleto órfão em retries (não restaurar CANCELLED,
+        // pois isso permitiria criar um segundo boleto ativo na Cora).
+        req.log.error(
+          { err, faturaId: id, novoCoraId: resultado.id },
+          "Reemissão: Cora invoice criada mas persistência falhou — salvando ID para evitar duplicidade"
+        );
+        try {
+          await db.update(faturasTable).set({
+            coraInvoiceId: resultado.id,
+            coraStatus: resultado.status,
+            coraBoletoUrl: resultado.boletoUrl ?? null,
+            coraBarcode: resultado.barcode ?? null,
+            coraPixQrCode: resultado.pixQrCode ?? null,
+          }).where(eq(faturasTable.id, id));
+        } catch (persistErr) {
+          req.log.error(
+            { err: persistErr, faturaId: id, novoCoraId: resultado.id },
+            "Reemissão: falha ao persistir novo coraInvoiceId — invoice ativa sem rastreamento no banco"
+          );
+        }
+      } else {
+        // Falha antes de chamar a Cora (ex: cliente não encontrado, cálculo de encargos).
+        // Seguro restaurar CANCELLED pois nenhum invoice foi criado.
+        try {
+          await db.update(faturasTable).set({ coraStatus: "CANCELLED" }).where(eq(faturasTable.id, id));
+        } catch (restoreErr) {
+          req.log.error({ err: restoreErr, faturaId: id }, "Falha ao restaurar coraStatus após erro pré-Cora na reemissão");
+        }
+      }
+    }
     req.log.error({ err, faturaId: id }, "Erro ao emitir boleto Cora");
     const msg = err instanceof Error ? err.message : String(err);
     res.status(502).json({ error: msg });
@@ -125,13 +227,28 @@ router.post("/cora/faturas/:id/cancelar", requireAdmin, async (req, res): Promis
   try {
     await cancelarBoleto(fatura.coraInvoiceId);
 
+    // Verificar que a Cora confirma o status CANCELLED antes de persistir,
+    // para evitar que falhas silenciosas permitam reemissão de boleto ainda ativo.
+    const detalhes = await consultarBoleto(fatura.coraInvoiceId);
+    const statusCora = (detalhes.status ?? "").toUpperCase();
+    if (statusCora !== "CANCELLED" && statusCora !== "CANCELED") {
+      req.log.error(
+        { faturaId: id, coraId: fatura.coraInvoiceId, statusCora },
+        "Cancelamento enviado mas Cora não confirma status CANCELLED"
+      );
+      res.status(502).json({
+        error: `Cancelamento não confirmado pela Cora (status atual: ${statusCora}). Tente novamente ou verifique o painel Cora.`,
+      });
+      return;
+    }
+
     const [atualizada] = await db
       .update(faturasTable)
       .set({ coraStatus: "CANCELLED" })
       .where(eq(faturasTable.id, id))
       .returning();
 
-    req.log.info({ faturaId: id, coraId: fatura.coraInvoiceId }, "Boleto Cora cancelado");
+    req.log.info({ faturaId: id, coraId: fatura.coraInvoiceId, statusCora }, "Boleto Cora cancelado e confirmado");
     res.json({ ok: true, fatura: atualizada });
   } catch (err) {
     req.log.error({ err, faturaId: id }, "Erro ao cancelar boleto Cora");
