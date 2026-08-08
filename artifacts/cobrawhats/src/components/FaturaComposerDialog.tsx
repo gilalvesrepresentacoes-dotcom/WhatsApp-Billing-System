@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   type Fatura,
   type ChavePix,
@@ -10,6 +10,7 @@ import {
   useCreateEnvio,
   getListEnviosQueryKey,
   useSalvarPixExtracao,
+  useUpdateFatura,
 } from "@workspace/api-client-react";
 import { gerarPixBrCode } from "@/lib/pix-brcode";
 import { useQueryClient } from "@tanstack/react-query";
@@ -415,6 +416,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const [pixCopiado, setPixCopiado] = useState(false);
   const [pixLinkGerado, setPixLinkGerado] = useState<string | null>(null);
   const salvarPixMutation = useSalvarPixExtracao();
+  const updateFatura = useUpdateFatura();
+  // Armazena a Promise de geração de link para evitar race condition no handleWhatsApp
+  const pixLinkPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const createEnvio = useCreateEnvio();
 
@@ -438,6 +442,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     }
     setPixCopiado(false);
     setPixLinkGerado(null);
+    pixLinkPromiseRef.current = null;
     setCopied(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
@@ -478,37 +483,45 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
-  /** Salva o BR Code no backend e retorna o link público */
+  /** Salva o BR Code no backend, persiste o link na fatura e retorna o link público */
   async function gerarLinkPublicoPix(brcode: string): Promise<string | null> {
     try {
       const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const pNum = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
+      const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      const venc = new Date((fatura.vencimento ?? "") + "T00:00:00");
+      const atrasado = venc < hoje && fatura.status !== "pago";
+      const diasAtr = atrasado ? Math.floor((hoje.getTime() - venc.getTime()) / 86400000) : 0;
+      const vo = pNum(fatura.valor);
+      let multa = 0, juros = 0;
+      if (atrasado) {
+        const multaR = pNum(fatura.multaR); const multaPct = pNum(fatura.multaPercent);
+        multa = multaR > 0 ? multaR : (multaPct > 0 ? Math.round(vo * multaPct / 100 * 100) / 100 : 0);
+        const jurosR = pNum(fatura.jurosR); const jurosMensal = pNum(fatura.jurosMensalPercent);
+        juros = jurosR > 0 ? jurosR : (jurosMensal > 0 ? Math.round(vo * jurosMensal / 100 * diasAtr / 30 * 100) / 100 : 0);
+      }
+      const valorEfetivo = Math.round(Math.max(0, vo - pNum(fatura.descontoR) - pNum(fatura.abatimentoR) + multa + juros + pNum(fatura.acrescimoR)) * 100) / 100;
+
       const saved = await salvarPixMutation.mutateAsync({
         data: {
           pixCode: brcode,
           clienteNome: fatura.clienteNome ?? undefined,
           referente: fatura.numeroPedido ? `Pedido #${fatura.numeroPedido}` : `Fatura #${fatura.id}`,
-          valor: (() => {
-            const pNum = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
-            const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-            const venc = new Date((fatura.vencimento ?? "") + "T00:00:00");
-            const atrasado = venc < hoje && fatura.status !== "pago";
-            const diasAtr = atrasado ? Math.floor((hoje.getTime() - venc.getTime()) / 86400000) : 0;
-            const vo = pNum(fatura.valor);
-            let multa = 0, juros = 0;
-            if (atrasado) {
-              const multaR = pNum(fatura.multaR); const multaPct = pNum(fatura.multaPercent);
-              multa = multaR > 0 ? multaR : (multaPct > 0 ? Math.round(vo * multaPct / 100 * 100) / 100 : 0);
-              const jurosR = pNum(fatura.jurosR); const jurosMensal = pNum(fatura.jurosMensalPercent);
-              juros = jurosR > 0 ? jurosR : (jurosMensal > 0 ? Math.round(vo * jurosMensal / 100 * diasAtr / 30 * 100) / 100 : 0);
-            }
-            return Math.round(Math.max(0, vo - pNum(fatura.descontoR) - pNum(fatura.abatimentoR) + multa + juros + pNum(fatura.acrescimoR)) * 100) / 100;
-          })(),
+          valor: valorEfetivo,
           vencimento: fatura.vencimento ?? undefined,
           parcela: fatura.parcelaAtual ?? undefined,
           parcelaTotal: fatura.parcelaTotal ?? undefined,
         },
       });
-      return `${window.location.origin}${base}/pix/${saved.token}`;
+      const link = `${window.location.origin}${base}/pix/${saved.token}`;
+
+      // Persiste o link dentro da fatura para reaproveitamento futuro
+      try {
+        await updateFatura.mutateAsync({ id: fatura.id, data: { pixColaLink: link } });
+        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      } catch { /* silencioso — link já está na UI */ }
+
+      return link;
     } catch {
       return null;
     }
@@ -526,19 +539,15 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setUsouTemplate(res.usouTemplate);
       // Gera link público assincronamente e atualiza a mensagem
       if (res.brcode) {
-        gerarLinkPublicoPix(res.brcode).then((link) => {
-          if (!link) return;
+        const promise = gerarLinkPublicoPix(res.brcode).then((link) => {
+          if (!link) return link;
           setPixLinkGerado(link);
-          // Substitui o link de fallback pelo link real na mensagem
-          setMensagem((prev) => prev.replace(
-            fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
-            link
-          ));
-          setMensagemGerada((prev) => prev.replace(
-            fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
-            link
-          ));
+          const fallback = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+          setMensagem((prev) => prev.replace(fallback, link));
+          setMensagemGerada((prev) => prev.replace(fallback, link));
+          return link;
         });
+        pixLinkPromiseRef.current = promise;
       }
     } else {
       setPixBrCode(null);
@@ -608,7 +617,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     }
   }
 
-  function handleWhatsApp() {
+  async function handleWhatsApp() {
     const phone = (fatura.clienteTelefone ?? "").replace(/\D/g, "");
     if (!phone) {
       toast({
@@ -618,18 +627,32 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       });
       return;
     }
+
+    // Para PIX Copia e Cola: garante que o link está na mensagem antes de abrir o WhatsApp
+    let mensagemFinal = mensagem;
+    if (tipoSelecionado === "pix_copia_cola" && pixLinkPromiseRef.current) {
+      const link = await pixLinkPromiseRef.current;
+      if (link && !mensagemFinal.includes(link)) {
+        const fallback = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+        mensagemFinal = mensagemFinal.replace(fallback, link);
+        // Atualiza o estado para ficar consistente
+        setMensagem(mensagemFinal);
+        setMensagemGerada(mensagemFinal);
+      }
+    }
+
     const fullPhone = phone.startsWith("55") && phone.length >= 12 ? phone : `55${phone}`;
-    const url = `https://wa.me/${fullPhone}?text=${encodeURIComponent(mensagem)}`;
+    const url = `https://wa.me/${fullPhone}?text=${encodeURIComponent(mensagemFinal)}`;
     window.open(url, "_blank");
 
-    // Registra no histórico de mensagens do cliente
+    // Registra no histórico de mensagens do cliente (com a mensagem final contendo o link real)
     registrar.mutate(
       {
         id: fatura.clienteId,
         data: {
           faturaId: fatura.id,
           tipoMensagem: tipoEnvio,
-          mensagem,
+          mensagem: mensagemFinal,
         },
       },
       {
@@ -647,7 +670,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           clienteNome: fatura.clienteNome,
           telefone: fatura.clienteTelefone ?? "",
           tipoMensagem: tipoEnvio,
-          mensagem,
+          mensagem: mensagemFinal,
           status: "simulado",
         },
       },

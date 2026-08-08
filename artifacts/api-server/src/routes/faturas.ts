@@ -373,6 +373,7 @@ router.patch("/faturas/:id", async (req, res): Promise<void> => {
   if (parsed.data.numeroRemessa != null) updateData.numeroRemessa = parsed.data.numeroRemessa;
   if (parsed.data.dataRemessaCnab != null) updateData.dataRemessaCnab = parsed.data.dataRemessaCnab;
   if (parsed.data.descontoPagoAte != null) updateData.descontoPagoAte = parsed.data.descontoPagoAte;
+  if (parsed.data.pixColaLink !== undefined) updateData.pixColaLink = parsed.data.pixColaLink ?? null;
 
   const [fatura] = await db
     .update(faturasTable)

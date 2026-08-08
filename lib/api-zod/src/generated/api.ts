@@ -609,6 +609,7 @@ export const ListFaturasResponseItem = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
+  pixColaLink: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -697,6 +698,7 @@ export const GetFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
+  pixColaLink: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -739,6 +741,7 @@ export const UpdateFaturaBody = zod.object({
   numeroRemessa: zod.string().optional(),
   dataRemessaCnab: zod.string().optional(),
   descontoPagoAte: zod.string().optional(),
+  pixColaLink: zod.string().nullish(),
 });
 
 export const UpdateFaturaResponse = zod.object({
@@ -800,6 +803,7 @@ export const UpdateFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
+  pixColaLink: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -1049,6 +1053,7 @@ export const PagarFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
+  pixColaLink: zod.string().nullish(),
   createdAt: zod.string(),
 });
 

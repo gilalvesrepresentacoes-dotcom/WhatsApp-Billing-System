@@ -73,6 +73,8 @@ export const faturasTable = pgTable("faturas", {
   infinitepaySlug: text("infinitepay_slug"),
   infinitepayStatus: text("infinitepay_status"),
 
+  pixColaLink: text("pix_cola_link"),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

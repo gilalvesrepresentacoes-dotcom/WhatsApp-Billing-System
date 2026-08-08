@@ -263,6 +263,8 @@ export interface Fatura {
    * @nullable
    */
   pixExtracaoLink?: string | null;
+  /** @nullable */
+  pixColaLink?: string | null;
   createdAt: string;
 }
 
@@ -326,6 +328,8 @@ export interface FaturaUpdate {
   numeroRemessa?: string;
   dataRemessaCnab?: string;
   descontoPagoAte?: string;
+  /** @nullable */
+  pixColaLink?: string | null;
 }
 
 export type EnvioTipoMensagem =

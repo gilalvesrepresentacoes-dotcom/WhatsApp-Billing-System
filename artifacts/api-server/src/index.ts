@@ -33,7 +33,8 @@ app.listen(port, async (err) => {
   try {
     await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS chaves_pix_config text`);
     await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS cidade_empresa text`);
-    logger.info("Migração: colunas chaves_pix_config e cidade_empresa adicionadas");
+    await db.execute(sql`ALTER TABLE faturas ADD COLUMN IF NOT EXISTS pix_cola_link text`);
+    logger.info("Migração: colunas chaves_pix_config, cidade_empresa e pix_cola_link adicionadas");
   } catch (e) {
     logger.warn({ err: e }, "Erro na migração de colunas PIX");
   }
