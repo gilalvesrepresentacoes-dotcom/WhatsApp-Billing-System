@@ -180,12 +180,12 @@ export default function PixLinkPublico() {
       </header>
 
       {/* ── Conteúdo principal ────────────────────────────────────── */}
-      <main className="flex-1 flex flex-col items-center px-4 py-6 sm:py-10">
+      <main className="flex-1 flex flex-col items-center px-4 py-3 sm:py-6">
 
         {/* Título */}
-        <div className="w-full max-w-md mb-4 text-center">
-          <h2 className="text-xl font-bold text-gray-800">Pagamento via PIX</h2>
-          <p className="text-sm text-gray-400 mt-0.5">Copie o código e pague no app do seu banco</p>
+        <div className="w-full max-w-md mb-3 text-center">
+          <h2 className="text-lg font-bold text-gray-800">Pagamento via PIX</h2>
+          <p className="text-xs text-gray-400 mt-0.5">Copie o código e pague no app do seu banco</p>
         </div>
 
         {/* Card */}
@@ -193,41 +193,41 @@ export default function PixLinkPublico() {
 
           {/* Dados do pagador */}
           {data.clienteNome && (
-            <div className="bg-green-600 px-5 py-4">
+            <div className="bg-green-600 px-5 py-3">
               <p className="text-green-100 text-[10px] font-semibold uppercase tracking-widest mb-0.5">Pagador</p>
-              <p className="text-white font-bold text-sm sm:text-base leading-snug">{data.clienteNome}</p>
+              <p className="text-white font-bold text-sm leading-snug">{data.clienteNome}</p>
             </div>
           )}
 
-          <div className="p-5 space-y-4">
+          <div className="p-4 space-y-3">
 
             {/* Referente */}
             {data.referente && (
               <div>
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-0.5">Referente</p>
-                <p className="text-gray-700 font-medium">{data.referente}</p>
+                <p className="text-gray-700 font-medium text-sm">{data.referente}</p>
               </div>
             )}
 
             {/* Valor / Vencimento / Parcela */}
             <div className="grid grid-cols-3 gap-2">
               {data.valor != null && (
-                <div className="col-span-1 flex flex-col items-center justify-center bg-green-50 border border-green-200 rounded-xl px-2 py-3 text-center">
-                  <Banknote className="h-4 w-4 text-green-600 mb-1" />
+                <div className="col-span-1 flex flex-col items-center justify-center bg-green-50 border border-green-200 rounded-xl px-2 py-2 text-center">
+                  <Banknote className="h-4 w-4 text-green-600 mb-0.5" />
                   <p className="text-[9px] font-semibold text-green-600 uppercase tracking-widest leading-none mb-0.5">Valor</p>
                   <p className="text-green-800 font-bold text-sm leading-tight">{fmtMoeda(data.valor)}</p>
                 </div>
               )}
               {data.vencimento && (
-                <div className="col-span-1 flex flex-col items-center justify-center bg-blue-50 border border-blue-200 rounded-xl px-2 py-3 text-center">
-                  <Calendar className="h-4 w-4 text-blue-500 mb-1" />
+                <div className="col-span-1 flex flex-col items-center justify-center bg-blue-50 border border-blue-200 rounded-xl px-2 py-2 text-center">
+                  <Calendar className="h-4 w-4 text-blue-500 mb-0.5" />
                   <p className="text-[9px] font-semibold text-blue-500 uppercase tracking-widest leading-none mb-0.5">Vencimento</p>
                   <p className="text-blue-800 font-bold text-sm leading-tight">{fmtData(data.vencimento)}</p>
                 </div>
               )}
               {data.parcela != null && (
-                <div className="col-span-1 flex flex-col items-center justify-center bg-gray-50 border border-gray-200 rounded-xl px-2 py-3 text-center">
-                  <Hash className="h-4 w-4 text-gray-400 mb-1" />
+                <div className="col-span-1 flex flex-col items-center justify-center bg-gray-50 border border-gray-200 rounded-xl px-2 py-2 text-center">
+                  <Hash className="h-4 w-4 text-gray-400 mb-0.5" />
                   <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Parcela</p>
                   <p className="text-gray-700 font-bold text-sm leading-tight">
                     {data.parcela}{data.parcelaTotal ? `/${data.parcelaTotal}` : ""}
@@ -237,19 +237,19 @@ export default function PixLinkPublico() {
             </div>
 
             {/* QR Code */}
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-1.5">
               <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest self-start">QR Code PIX</p>
-              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-                <QRCodeSVG value={data.pixCode} size={200} />
+              <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
+                <QRCodeSVG value={data.pixCode} size={168} />
               </div>
               <p className="text-[11px] text-gray-400">Ou use o código abaixo para pagar</p>
             </div>
 
             {/* Código copia e cola */}
             <div>
-              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">Código Copia e Cola</p>
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Código Copia e Cola</p>
               <div
-                className="bg-gray-50 border border-gray-200 rounded-xl p-3 cursor-pointer active:bg-gray-100 transition-colors"
+                className="bg-gray-50 border border-gray-200 rounded-xl p-2.5 cursor-pointer active:bg-gray-100 transition-colors"
                 onClick={copiar}
               >
                 <p className="text-[11px] text-gray-500 font-mono break-all leading-relaxed select-all">
@@ -263,7 +263,7 @@ export default function PixLinkPublico() {
             <button
               onClick={copiar}
               className={[
-                "w-full flex items-center justify-center gap-2 rounded-xl font-bold text-base py-4 transition-all active:scale-95 shadow-sm",
+                "w-full flex items-center justify-center gap-2 rounded-xl font-bold text-base py-3.5 transition-all active:scale-95 shadow-sm",
                 copied
                   ? "bg-green-100 text-green-700 border-2 border-green-300"
                   : "bg-green-600 hover:bg-green-700 active:bg-green-800 text-white",
