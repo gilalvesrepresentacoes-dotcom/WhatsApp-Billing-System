@@ -73,6 +73,21 @@ Endpoints:
 - `pnpm run typecheck` deve ser o árbitro final sobre erros de tipo (não o editor LSP)
 - O PEM do certificado/chave Cora armazenado em env var com `\n` literais é convertido automaticamente em quebras de linha reais pelo serviço Cora
 
+## Cora — payment_terms verificado
+
+**Status (verificado em 2026-08-08 em produção):** A Cora **aceita** `payment_terms` com `fine.amount=0` e `interest.amount=0` no payload de criação de boleto (POST `/v2/invoices`). Retorna HTTP 200 com sucesso.
+
+Comportamento observado na resposta:
+- `payment_terms.fine` e `payment_terms.interest` retornam como `null` (Cora normaliza amount=0 → sem encargo configurado)
+- Isso é o comportamento correto: significa que multa/juros não serão cobrados automaticamente
+
+O campo `desabilitarEncargosAutomaticos: true` em `emitirBoleto()` (cora.ts) está correto para uso em produção.
+
+Notas adicionais:
+- **Valor mínimo de serviço**: 500 centavos (R$ 5,00) — Cora rejeita `services[0].amount < 500`
+- **Stage vs Produção**: Credenciais mTLS são separadas por ambiente; credenciais de produção não funcionam no host stage
+- **Invoice de teste**: `inv_q1hchmzITHunEKqU1m5EkQ` foi criado em produção para este teste (R$5, CPF 111.444.777-35, code `test-pt-mskbqtac`). Cancelar manualmente no painel Cora se desejado.
+
 ## Cora API — Paths descobertos por tentativa (Integração Direta)
 
 **Host mTLS** (todas as chamadas): `matls-clients.api.cora.com.br` (prod) / `matls-clients.api.stage.cora.com.br` (stage)

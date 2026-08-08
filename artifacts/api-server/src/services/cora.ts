@@ -233,7 +233,10 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
 
   // Quando multa/juros já estão embutidos no valor efetivo, zerar explicitamente
   // os encargos automáticos da Cora para evitar dupla cobrança.
-  // A Cora aceita payment_terms.fine e payment_terms.interest no payload de criação.
+  //
+  // ✅ VERIFICADO em produção (2026-08-08): A Cora aceita payment_terms.fine e
+  // payment_terms.interest com amount=0 no payload de criação de boleto — retorna HTTP 200.
+  // A Cora normaliza amount=0 para null na resposta (sem fine/interest configurados).
   // Referência: https://developers.cora.com.br/reference/criação-de-invoices
   let paymentTerms: Record<string, unknown> | undefined;
   if (input.desabilitarEncargosAutomaticos) {
