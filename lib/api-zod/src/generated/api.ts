@@ -1299,6 +1299,12 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "Whether to use the custom PIX template (true) or the default one (false)",
     ),
+  templatePixCola: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for PIX Copia e Cola message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {valor}, {vencimento}, {link}, {brcode}",
+    ),
   templateCobrancaAgrupada: zod
     .string()
     .nullish()
@@ -1387,6 +1393,7 @@ export const UpdateConfiguracoesBody = zod.object({
   templateFormal: zod.string().optional(),
   templatePix: zod.string().optional(),
   templatePixPersonalizado: zod.boolean().optional(),
+  templatePixCola: zod.string().optional(),
   templateCobrancaAgrupada: zod.string().optional(),
   backupAtivo: zod.boolean().optional(),
   backupHorario: zod.string().optional(),
@@ -1473,6 +1480,12 @@ export const UpdateConfiguracoesResponse = zod.object({
     .optional()
     .describe(
       "Whether to use the custom PIX template (true) or the default one (false)",
+    ),
+  templatePixCola: zod
+    .string()
+    .nullish()
+    .describe(
+      "Custom template for PIX Copia e Cola message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {valor}, {vencimento}, {link}, {brcode}",
     ),
   templateCobrancaAgrupada: zod
     .string()

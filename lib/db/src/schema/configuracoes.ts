@@ -20,6 +20,7 @@ export const configuracoesTable = pgTable("configuracoes", {
   templateFormal: text("template_formal"),
   templatePix: text("template_pix"),
   templatePixPersonalizado: boolean("template_pix_personalizado").notNull().default(false),
+  templatePixCola: text("template_pix_cola"),
   templateCobrancaAgrupada: text("template_cobranca_agrupada"),
   backupAtivo: boolean("backup_ativo").notNull().default(true),
   backupHorario: text("backup_horario").notNull().default("06:00"),

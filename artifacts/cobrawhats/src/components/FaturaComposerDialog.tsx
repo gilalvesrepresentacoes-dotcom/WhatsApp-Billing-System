@@ -305,6 +305,24 @@ export function FaturaComposerDialog({
     const fmtD = (d: string) => { const [y, m, dia] = d.split("-"); return `${dia}/${m}/${y}`; };
     const primeiroNome = fatura.clienteNome.split(" ")[0];
     const pedidoRef = fatura.numeroPedido ? `#${fatura.numeroPedido}` : `#${fatura.id}`;
+
+    // Usa template personalizado se configurado
+    const templateSalvo = config?.templatePixCola || null;
+    if (templateSalvo) {
+      const vars: Record<string, string> = {
+        nome: fatura.clienteNome,
+        primeiroNome,
+        pedido: pedidoRef,
+        valor: moeda(total),
+        vencimento: fmtD(fatura.vencimento),
+        link,
+        brcode,
+        empresa,
+      };
+      const texto = templateSalvo.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
+      return { texto, usouTemplate: true, brcode };
+    }
+
     let linhasExtras = "";
     if (diasAtr > 0) linhasExtras += `\n⏰ Em atraso: *${diasAtr} dias*`;
     if (multa > 0) linhasExtras += `\n🔴 Multa: *${moeda(multa)}*`;

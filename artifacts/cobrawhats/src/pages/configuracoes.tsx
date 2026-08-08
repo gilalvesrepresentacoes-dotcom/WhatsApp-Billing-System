@@ -201,6 +201,38 @@ const VAR_GROUPS_AGRUPADO = [
   },
 ];
 
+const VAR_GROUPS_PIX_COLA = [
+  {
+    id: "pixcola_cliente",
+    label: "Cliente",
+    color: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100",
+    vars: [
+      { key: "{nome}", desc: "Nome completo do pagador" },
+      { key: "{primeiroNome}", desc: "Primeiro nome do pagador" },
+    ],
+  },
+  {
+    id: "pixcola_pedido",
+    label: "Pedido / PIX",
+    color: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100",
+    vars: [
+      { key: "{pedido}", desc: "Número do pedido ou fatura" },
+      { key: "{valor}", desc: "Valor efetivo com multa/juros (R$)" },
+      { key: "{vencimento}", desc: "Data de vencimento" },
+      { key: "{link}", desc: "Link público da página PIX Copia e Cola" },
+      { key: "{brcode}", desc: "Código PIX Copia e Cola (EMV — cole no banco)" },
+    ],
+  },
+  {
+    id: "pixcola_empresa",
+    label: "Empresa",
+    color: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+    vars: [
+      { key: "{empresa}", desc: "Nome da empresa remetente" },
+    ],
+  },
+];
+
 const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateCondicaoPagamento: `*Olá, {primeiroNome}*\n\nO vencimento de sua compra *Pedido N° {pedido} valor total de R$ {valorTotal}* emitido em {emissao} foi programado para:\n\n*CONDIÇÃO DE PAGAMENTO:*\n\n{lista_parcelas}\n\nBom trabalho para você!\n\nFique por dentro das nossas novidades no Instagram:\n👉 @sabbathprofissionalmoc\n—\n{empresa}`,
   templateAvisoVencimento: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {numeroPedidoParcela}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\nCheckout de Pagamentos👇Pix toque copie.\n{link}`,
@@ -210,6 +242,7 @@ const DEFAULTS_TEMPLATE: Record<string, string> = {
   templateNegociacao: `OPORTUNIDADE DE RENEGOCIACAO\n\n{nome}, sua fatura {descricao} de {valor} esta ha {dias} dias em atraso.\n\nPara evitar restricoes no CPF, oferecemos:\n\nOPCAO 1: A vista com 10% OFF - {desconto}\nOPCAO 2: Parcelamento em 3x - {parcela}/mes\n\nRenegocie agora: {link}\n\n---\n{empresa} - Boa fe sempre`,
   templateFormal: `COMUNICADO FORMAL - PRE-NEGATIVACAO\n\nPrezado(a) {nome},\n\nSua divida referente a {descricao} no valor original de {valor} esta ha {dias} dias em atraso.\n\nSITUACAO ATUAL:\n- Debito total: {valorAtualizado}\n- Status: Pre-negativacao\n\nCONSEQUENCIAS:\n1. Inclusao do CPF no Serasa/SPC\n2. Restricao de credito\n\nULTIMA CHANCE: Entre em contato imediatamente.\n\n---\n{empresa} - Recuperacao de Credito`,
   templatePix: `*Olá, {primeiroNome}*\n\nAgradecemos por sua compra na *{empresa}*. Abaixo está o link com chave Pix para pagamento.\n\n📋 Pedido: {referente}\n📆 Emissão: {emissao}\n💰 Valor: {valor}\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos👇Pix toque copie.*\n{link}`,
+  templatePixCola: `*Olá, {primeiroNome}!* 👋\n\nSegue o código *PIX Copia e Cola* para pagamento:\n\n📋 Pedido: *{pedido}*\n💰 Valor: *{valor}*\n📅 Vencimento: *{vencimento}*\n\n*Checkout de Pagamentos 👇 Pix toque copie.*\n{link}\n\n👇 *Ou copie o código PIX abaixo e cole no seu banco:*\n\n{brcode}\n\n_Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._\n\n— {empresa}`,
   templateCobrancaAgrupada: `*-- COBRANÇAS EM ATRASO --*\n\nOlá\n{nome}\n\nIdentificamos {quantidade} fatura{plural} em atraso no seu cadastro:\n\n{lista_faturas}\n\n🔥 *Total: {total}*\n\nPara quitar todas de uma vez, utilize o link abaixo:\n\n*Checkout de Pagamento 👇 Pix Toque Copie*\n{link}\n\n_Se já efetuou o pagamento, por favor desconsidere este aviso._\n\n—\n{empresa}`,
 };
 
@@ -235,6 +268,7 @@ const EXEMPLO_VARS: Record<string, string> = {
   valor: "R$ 1.250,00",
   descricao: "Parcela 2/3 - Fornecimento Mensal",
   link: "https://pagamento.cobrawhats.com/pay/123",
+  brcode: "00020126730014BR.GOV.BCB.PIX0136899f2c34-9f69-428b-b8df-d60a56b75af50211ExemploFatura5204000053039865802BR5915SABBATHPROFIS6006CIDADE62080504FAT163042D2A",
   nfe: "NF-12345",
   vendedor: "Gil Alves",
   representada: "Sabbath Profissional Moc",
@@ -269,6 +303,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
   templateNegociacao: "Negociação",
   templateFormal: "Formal",
   templatePix: "PIX Extrator",
+  templatePixCola: "PIX Copia e Cola",
   templateCobrancaAgrupada: "Cobrança Agrupada",
 };
 
@@ -281,7 +316,8 @@ const TEMPLATE_COLORS: Record<string, string> = {
   templateNegociacao: "bg-purple-100 text-purple-800",
   templateFormal: "bg-red-100 text-red-800",
   templatePix: "bg-green-100 text-green-800",
-  templateCobrancaAgrupada: "bg-violet-100 text-violet-800",
+  templatePixCola: "bg-violet-100 text-violet-800",
+  templateCobrancaAgrupada: "bg-indigo-100 text-indigo-800",
 };
 
 const TEMPLATE_BORDER_COLORS: Record<string, string> = {
@@ -293,7 +329,8 @@ const TEMPLATE_BORDER_COLORS: Record<string, string> = {
   templateNegociacao: "border-purple-200 hover:border-purple-400 hover:bg-purple-50",
   templateFormal: "border-red-200 hover:border-red-400 hover:bg-red-50",
   templatePix: "border-green-200 hover:border-green-400 hover:bg-green-50",
-  templateCobrancaAgrupada: "border-violet-200 hover:border-violet-400 hover:bg-violet-50",
+  templatePixCola: "border-violet-200 hover:border-violet-400 hover:bg-violet-50",
+  templateCobrancaAgrupada: "border-indigo-200 hover:border-indigo-400 hover:bg-indigo-50",
 };
 
 const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
@@ -305,6 +342,7 @@ const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
   templateNegociacao: "Oferece desconto ou parcelamento para recuperar dívidas",
   templateFormal: "Tom jurídico para cobranças com risco de negativação",
   templatePix: "Mensagem enviada ao abrir 'WhatsApp' no Extrator PIX com link de pagamento",
+  templatePixCola: "Mensagem com código PIX Copia e Cola gerado a partir da chave PIX cadastrada",
   templateCobrancaAgrupada: "Enviada ao usar 'Link Agrupado' InfinitePay para múltiplas faturas do mesmo cliente",
 };
 
@@ -325,6 +363,7 @@ const configSchema = z.object({
   templateFormal: z.string().optional().or(z.literal("")),
   templatePix: z.string().optional().or(z.literal("")),
   templatePixPersonalizado: z.boolean(),
+  templatePixCola: z.string().optional().or(z.literal("")),
   templateCobrancaAgrupada: z.string().optional().or(z.literal("")),
   cidadeEmpresa: z.string().optional().or(z.literal("")),
   backupAtivo: z.boolean(),
@@ -340,7 +379,7 @@ const configSchema = z.object({
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
-type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal" | "templatePix" | "templateCobrancaAgrupada";
+type TemplateKey = "templateCondicaoPagamento" | "templateAvisoVencimento" | "templatePreventiva" | "templateDiaVencimento" | "templateAtrasoCurto" | "templateNegociacao" | "templateFormal" | "templatePix" | "templatePixCola" | "templateCobrancaAgrupada";
 
 function VarGroupPicker({ onInsert, groups = VAR_GROUPS }: { onInsert: (v: string) => void; groups?: typeof VAR_GROUPS }) {
   const [openGroup, setOpenGroup] = useState<string | null>(groups[0]?.id ?? null);
@@ -423,6 +462,7 @@ function TemplateEditor({
         onInsert={insertAtCursor}
         groups={
           fieldKey === "templatePix" ? VAR_GROUPS_PIX
+          : fieldKey === "templatePixCola" ? VAR_GROUPS_PIX_COLA
           : fieldKey === "templateCobrancaAgrupada" ? VAR_GROUPS_AGRUPADO
           : VAR_GROUPS
         }
@@ -470,6 +510,7 @@ export default function Configuracoes() {
     "templateNegociacao",
     "templateFormal",
     "templatePix",
+    "templatePixCola",
     "templateCobrancaAgrupada",
   ];
 
@@ -497,6 +538,7 @@ export default function Configuracoes() {
       templateFormal: "",
       templatePix: "",
       templatePixPersonalizado: false,
+      templatePixCola: "",
       templateCobrancaAgrupada: "",
       cidadeEmpresa: "",
       backupAtivo: true,
@@ -532,6 +574,7 @@ export default function Configuracoes() {
         templateFormal: config.templateFormal || "",
         templatePix: config.templatePix || "",
         templatePixPersonalizado: config.templatePixPersonalizado ?? false,
+        templatePixCola: config.templatePixCola || "",
         templateCobrancaAgrupada: config.templateCobrancaAgrupada || "",
         cidadeEmpresa: config.cidadeEmpresa || "",
         backupAtivo: config.backupAtivo ?? true,
@@ -578,6 +621,7 @@ export default function Configuracoes() {
       templateNegociacao: values.templateNegociacao || undefined,
       templateFormal: values.templateFormal || undefined,
       templatePix: values.templatePix || undefined,
+      templatePixCola: values.templatePixCola || undefined,
       templateCobrancaAgrupada: values.templateCobrancaAgrupada || undefined,
       backupHorarios: horariosValidos.length > 0 ? JSON.stringify(horariosValidos) : undefined,
     };
@@ -625,6 +669,7 @@ export default function Configuracoes() {
     "templateNegociacao",
     "templateFormal",
     "templatePix",
+    "templatePixCola",
     "templateCobrancaAgrupada",
   ];
 
