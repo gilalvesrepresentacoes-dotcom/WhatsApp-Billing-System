@@ -1402,6 +1402,8 @@ export const UpdateConfiguracoesBody = zod.object({
   infinitepayHandle: zod.string().optional(),
   infinitepayAutoEmitir: zod.boolean().optional(),
   pedidookLojaUrl: zod.string().optional(),
+  chavesPixConfig: zod.string().nullish(),
+  cidadeEmpresa: zod.string().nullish(),
 });
 
 export const UpdateConfiguracoesResponse = zod.object({

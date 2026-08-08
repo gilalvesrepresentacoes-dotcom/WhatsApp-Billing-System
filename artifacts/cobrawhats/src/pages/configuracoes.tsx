@@ -22,6 +22,7 @@ import {
   useInfinitepayEmitirLink,
   getGetDashboardStatsQueryKey,
   useImportarVisitasExcel,
+  type ChavePix,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus, FileSpreadsheet, Upload, AlertCircle } from "lucide-react";
+import { Info, AlertTriangle, Save, RotateCcw, Eye, ChevronDown, ChevronUp, DatabaseBackup, UserCog, ArrowRight, CheckCircle2, Trash2, X, ChevronRight, Zap, ShieldCheck, ShieldOff, Building2, RefreshCw, ShoppingCart, CreditCard, Copy, ExternalLink, Plus, FileSpreadsheet, Upload, AlertCircle, QrCode, Banknote } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/components/auth-guard";
@@ -44,6 +45,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { MensagemDialog } from "@/components/MensagemDialog";
 import { cn } from "@/lib/utils";
+import { labelTipoChave, validarChavePix } from "@/lib/pix-brcode";
 
 const VAR_GROUPS = [
   {
@@ -324,6 +326,7 @@ const configSchema = z.object({
   templatePix: z.string().optional().or(z.literal("")),
   templatePixPersonalizado: z.boolean(),
   templateCobrancaAgrupada: z.string().optional().or(z.literal("")),
+  cidadeEmpresa: z.string().optional().or(z.literal("")),
   backupAtivo: z.boolean(),
   backupHorario: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:MM)"),
   backupRetencaoDias: z.coerce.number().int().min(1).max(365),
@@ -450,6 +453,13 @@ export default function Configuracoes() {
   const [previewKey, setPreviewKey] = useState<TemplateKey | null>(null);
   const [backupHorarios, setBackupHorarios] = useState<string[]>([]);
   const [novoHorario, setNovoHorario] = useState("08:00");
+  const [chavesPixList, setChavesPixList] = useState<ChavePix[]>([]);
+  const [salvandoChavesPix, setSalvandoChavesPix] = useState(false);
+  const [novaChaveTipo, setNovaChaveTipo] = useState("aleatoria");
+  const [novaChaveValor, setNovaChaveValor] = useState("");
+  const [novaChaveLabel, setNovaChaveLabel] = useState("");
+  const [novaChaveErro, setNovaChaveErro] = useState("");
+  const [addPixKeyOpen, setAddPixKeyOpen] = useState(false);
 
   const TEMPLATE_KEYS_CONST: TemplateKey[] = [
     "templateCondicaoPagamento",
@@ -488,6 +498,7 @@ export default function Configuracoes() {
       templatePix: "",
       templatePixPersonalizado: false,
       templateCobrancaAgrupada: "",
+      cidadeEmpresa: "",
       backupAtivo: true,
       backupHorario: "06:00",
       backupRetencaoDias: 30,
@@ -522,6 +533,7 @@ export default function Configuracoes() {
         templatePix: config.templatePix || "",
         templatePixPersonalizado: config.templatePixPersonalizado ?? false,
         templateCobrancaAgrupada: config.templateCobrancaAgrupada || "",
+        cidadeEmpresa: config.cidadeEmpresa || "",
         backupAtivo: config.backupAtivo ?? true,
         backupHorario: config.backupHorario ?? "06:00",
         backupRetencaoDias: config.backupRetencaoDias ?? 30,
@@ -543,6 +555,13 @@ export default function Configuracoes() {
         }
       } else {
         setBackupHorarios([config.backupHorario ?? "06:00"]);
+      }
+      // Inicializa chaves PIX
+      try {
+        const parsedKeys = JSON.parse(config.chavesPixConfig ?? "[]") as ChavePix[];
+        setChavesPixList(Array.isArray(parsedKeys) ? parsedKeys : []);
+      } catch {
+        setChavesPixList([]);
       }
     }
   }, [config, form]);
@@ -699,6 +718,146 @@ export default function Configuracoes() {
                   </FormItem>
                 )}
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-violet-600" />
+                PIX — Chaves e Identificação
+              </CardTitle>
+              <CardDescription>Configure a cidade do recebedor (exibida no QR Code PIX) e gerencie suas chaves PIX para cobranças.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <FormField
+                control={form.control}
+                name="cidadeEmpresa"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cidade do Recebedor</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: Montes Claros" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormDescription>Usada no QR Code PIX. Informe a cidade onde sua empresa está localizada.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="border-t pt-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Chaves PIX Cadastradas</p>
+                    <p className="text-xs text-muted-foreground">Chaves usadas para gerar cobranças PIX Copia e Cola.</p>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1" type="button" onClick={() => setAddPixKeyOpen(true)}>
+                    <Plus className="h-3 w-3" /> Adicionar Chave
+                  </Button>
+                </div>
+
+                {chavesPixList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">Nenhuma chave cadastrada ainda.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {chavesPixList.map((chave, i) => (
+                      <div key={i} className="flex items-center justify-between bg-muted/40 rounded-md px-3 py-2 border">
+                        <div>
+                          <p className="text-sm font-medium">{chave.label}</p>
+                          <p className="text-xs text-muted-foreground">{labelTipoChave(chave.tipo)} · {chave.valor}</p>
+                        </div>
+                        <Button
+                          size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10"
+                          type="button"
+                          onClick={() => setChavesPixList(prev => prev.filter((_, idx) => idx !== i))}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {addPixKeyOpen && (
+                  <div className="border rounded-lg p-3 space-y-3 bg-muted/20">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova Chave PIX</p>
+                    <div className="space-y-2">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium">Tipo</p>
+                        <select
+                          className="w-full text-sm border rounded-md px-3 py-2 bg-background"
+                          value={novaChaveTipo}
+                          onChange={(e) => setNovaChaveTipo(e.target.value)}
+                        >
+                          <option value="aleatoria">Chave Aleatória (EVP)</option>
+                          <option value="cpf">CPF</option>
+                          <option value="cnpj">CNPJ</option>
+                          <option value="email">E-mail</option>
+                          <option value="telefone">Telefone (+5511999998888)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium">Valor da Chave</p>
+                        <Input
+                          placeholder={novaChaveTipo === "aleatoria" ? "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" : novaChaveTipo === "cpf" ? "000.000.000-00" : novaChaveTipo === "cnpj" ? "00.000.000/0000-00" : novaChaveTipo === "email" ? "email@empresa.com" : "+5500000000000"}
+                          value={novaChaveValor}
+                          onChange={(e) => { setNovaChaveValor(e.target.value); setNovaChaveErro(""); }}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium">Apelido (para identificar)</p>
+                        <Input
+                          placeholder="Ex: Principal, PIX CNPJ, Conta PF..."
+                          value={novaChaveLabel}
+                          onChange={(e) => setNovaChaveLabel(e.target.value)}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                    {novaChaveErro && <p className="text-xs text-destructive">{novaChaveErro}</p>}
+                    <div className="flex gap-2">
+                      <Button size="sm" className="h-7 text-xs" type="button" onClick={() => {
+                        const erro = validarChavePix(novaChaveTipo, novaChaveValor);
+                        if (erro) { setNovaChaveErro(erro); return; }
+                        if (!novaChaveLabel.trim()) { setNovaChaveErro("Informe um apelido para a chave."); return; }
+                        setChavesPixList(prev => [...prev, { tipo: novaChaveTipo, valor: novaChaveValor.trim(), label: novaChaveLabel.trim() }]);
+                        setNovaChaveValor(""); setNovaChaveLabel(""); setNovaChaveErro(""); setAddPixKeyOpen(false);
+                      }}>
+                        Adicionar
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-xs" type="button" onClick={() => {
+                        setAddPixKeyOpen(false); setNovaChaveValor(""); setNovaChaveLabel(""); setNovaChaveErro("");
+                      }}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <Button
+                  size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
+                  type="button"
+                  disabled={salvandoChavesPix}
+                  onClick={() => {
+                    setSalvandoChavesPix(true);
+                    updateConfig.mutate(
+                      { data: { chavesPixConfig: JSON.stringify(chavesPixList) } },
+                      {
+                        onSuccess: () => toast({ title: "Chaves PIX salvas com sucesso." }),
+                        onError: () => toast({ title: "Erro ao salvar chaves PIX.", variant: "destructive" }),
+                        onSettled: () => {
+                          setSalvandoChavesPix(false);
+                          queryClient.invalidateQueries({ queryKey: getGetConfiguracoesQueryKey() });
+                        },
+                      }
+                    );
+                  }}
+                >
+                  <Save className="h-3 w-3" />
+                  {salvandoChavesPix ? "Salvando..." : "Salvar Chaves PIX"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
 

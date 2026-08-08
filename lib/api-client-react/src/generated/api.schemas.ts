@@ -538,6 +538,13 @@ export interface Configuracoes {
    * @nullable
    */
   pedidookLojaUrl?: string | null;
+  /**
+   * JSON array of PIX keys, e.g. [{"tipo":"pix","valor":"11999998888","label":"Principal"}]
+   * @nullable
+   */
+  chavesPixConfig?: string | null;
+  /** @nullable */
+  cidadeEmpresa?: string | null;
   updatedAt?: string;
 }
 
@@ -587,6 +594,16 @@ export interface ConfiguracoesUpdate {
   infinitepayHandle?: string;
   infinitepayAutoEmitir?: boolean;
   pedidookLojaUrl?: string;
+  /** @nullable */
+  chavesPixConfig?: string | null;
+  /** @nullable */
+  cidadeEmpresa?: string | null;
+}
+
+export interface ChavePix {
+  tipo: string;
+  valor: string;
+  label: string;
 }
 
 export interface HabilitarLojaInput {

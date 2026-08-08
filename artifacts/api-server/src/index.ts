@@ -29,6 +29,15 @@ app.listen(port, async (err) => {
 
   logger.info({ port }, "Server listening");
 
+  // Migração: adicionar colunas PIX e cidade_empresa (idempotente)
+  try {
+    await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS chaves_pix_config text`);
+    await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS cidade_empresa text`);
+    logger.info("Migração: colunas chaves_pix_config e cidade_empresa adicionadas");
+  } catch (e) {
+    logger.warn({ err: e }, "Erro na migração de colunas PIX");
+  }
+
   // Bootstrap: se não houver usuários, cria o admin sem senha usando token de convite
   try {
     const [existente] = await db.select().from(usuariosTable).limit(1);

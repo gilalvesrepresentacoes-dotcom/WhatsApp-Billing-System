@@ -23,6 +23,7 @@ import {
   getListClientesQueryKey,
   ListFaturasStatus,
   Fatura,
+  type ChavePix,
 } from "@workspace/api-client-react";
 
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -37,12 +38,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon, Copy, Layers, CalendarClock } from "lucide-react";
+import { Search, MessageCircle, CheckCheck, AlertTriangle, Send, Plus, FileText, CalendarRange, X, Download, Clock, ChevronLeft, ChevronRight, Save, RotateCcw, Columns3, MoreVertical, RefreshCw, Pencil, Link2, Receipt, Ban, ExternalLink, User, Trash2, ChevronRight as ChevronRightIcon, Copy, Layers, CalendarClock, QrCode, Banknote } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
 import { gerarMensagemParaFatura, gerarMensagemCobrancaAgrupada, resolverTemplateAgrupado, type FaturaAgrupada } from "@/lib/mensagens";
+import { QRCodeSVG } from "qrcode.react";
+import { gerarPixBrCode, labelTipoChave } from "@/lib/pix-brcode";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -503,6 +506,32 @@ const novaFaturaSchema = z.object({
 
 type NovaFaturaValues = z.infer<typeof novaFaturaSchema>;
 
+// ── Utilitário: Calcular valor efetivo para PIX ────────────────────────────────
+function calcularValorEfetivoPix(fatura: Fatura) {
+  const pNum = (v: unknown) => {
+    if (v == null) return 0;
+    const n = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
+    return isNaN(n) ? 0 : n;
+  };
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const venc = new Date(fatura.vencimento + "T00:00:00");
+  const atrasado = venc < hoje && fatura.status !== "pago";
+  const diasAtraso = atrasado ? Math.floor((hoje.getTime() - venc.getTime()) / 86400000) : 0;
+  const valorOriginal = pNum(fatura.valor);
+  const desconto = pNum(fatura.descontoR);
+  const abatimento = pNum(fatura.abatimentoR);
+  const acrescimo = pNum(fatura.acrescimoR);
+  let multa = 0, juros = 0;
+  if (atrasado) {
+    const multaR = pNum(fatura.multaR); const multaPct = pNum(fatura.multaPercent);
+    multa = multaR > 0 ? multaR : (multaPct > 0 ? Math.round(valorOriginal * multaPct / 100 * 100) / 100 : 0);
+    const jurosR = pNum(fatura.jurosR); const jurosMensalPct = pNum(fatura.jurosMensalPercent);
+    juros = jurosR > 0 ? jurosR : (jurosMensalPct > 0 ? Math.round(valorOriginal * jurosMensalPct / 100 * diasAtraso / 30 * 100) / 100 : 0);
+  }
+  const total = Math.round(Math.max(0, valorOriginal - desconto - abatimento + multa + juros + acrescimo) * 100) / 100;
+  return { valorOriginal, desconto, abatimento, multa, juros, acrescimo, total, diasAtraso };
+}
+
 export default function Faturas() {
   const searchString = useSearch();
   const initialStatus = (() => {
@@ -595,6 +624,10 @@ export default function Faturas() {
   const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
   const [confirmarLinkAgrupadoOpen, setConfirmarLinkAgrupadoOpen] = useState(false);
   const [confirmarLinkInfinitepayFatura, setConfirmarLinkInfinitepayFatura] = useState<Fatura | null>(null);
+  const [pixFatura, setPixFatura] = useState<Fatura | null>(null);
+  const [pixChaveIdx, setPixChaveIdx] = useState(0);
+  const [pixBrCode, setPixBrCode] = useState<string | null>(null);
+  const [pixCopiado, setPixCopiado] = useState(false);
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
@@ -813,6 +846,10 @@ export default function Faturas() {
   const { data: clientes, isLoading: clientesLoading } = useListClientes();
 
   const { data: config } = useGetConfiguracoes();
+  const chavesPixConfig: ChavePix[] = useMemo(() => {
+    if (!config?.chavesPixConfig) return [];
+    try { return JSON.parse(config.chavesPixConfig) as ChavePix[]; } catch { return []; }
+  }, [config?.chavesPixConfig]);
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
   const [infinitepayComposerFatura, setInfinitepayComposerFatura] = useState<Fatura | null>(null);
   const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
@@ -1419,6 +1456,10 @@ export default function Faturas() {
                             clearTimeout(clickTimerRef.current);
                             clickTimerRef.current = null;
                           }
+                          setPixFatura(fatura);
+                          setPixBrCode(null);
+                          setPixCopiado(false);
+                          setPixChaveIdx(0);
                         }}
                         onDoubleClick={(e) => {
                           if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
@@ -1500,6 +1541,19 @@ export default function Faturas() {
                                   </a>
                                 </DropdownMenuItem>
                               )}
+
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setPixFatura(fatura);
+                                  setPixBrCode(null);
+                                  setPixCopiado(false);
+                                  setPixChaveIdx(0);
+                                }}
+                                disabled={fatura.status === "pago"}
+                              >
+                                <QrCode className="h-3.5 w-3.5 mr-2" />
+                                Gerar PIX Copia e Cola
+                              </DropdownMenuItem>
 
                               <DropdownMenuSeparator />
 
@@ -2151,6 +2205,164 @@ export default function Faturas() {
         confirmLabel="Sim, excluir todas"
         onConfirm={handleExcluirLote}
       />
+
+      {/* PIX Copia e Cola Dialog */}
+      {pixFatura && (() => {
+        const ef = calcularValorEfetivoPix(pixFatura);
+        const cliente = clientes?.find(c => c.id === pixFatura.clienteId);
+        const chave = chavesPixConfig[pixChaveIdx] ?? null;
+        return (
+          <Dialog open={!!pixFatura} onOpenChange={(open) => { if (!open) { setPixFatura(null); setPixBrCode(null); setPixCopiado(false); } }}>
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <QrCode className="h-4 w-4 text-violet-600" />
+                  PIX Copia e Cola
+                </DialogTitle>
+                <DialogDescription>Gere o código PIX para este título.</DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                {/* Dados do cliente */}
+                <div className="bg-muted/40 rounded-lg p-3 space-y-1 border">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cliente</p>
+                  <p className="text-sm font-medium">{pixFatura.clienteNome ?? "—"}</p>
+                  {cliente && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1">
+                      {cliente.cnpj && <p className="text-xs text-muted-foreground">CPF/CNPJ: {cliente.cnpj}</p>}
+                      {cliente.telefone && <p className="text-xs text-muted-foreground">Tel: {cliente.telefone}</p>}
+                      {cliente.cidade && <p className="text-xs text-muted-foreground">Cidade: {cliente.cidade}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {/* Detalhes do título */}
+                <div className="bg-muted/40 rounded-lg p-3 space-y-2 border">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Detalhes do Título</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                    {pixFatura.numeroPedido && (<><span className="text-muted-foreground">Pedido</span><span className="font-medium">#{pixFatura.numeroPedido}</span></>)}
+                    <span className="text-muted-foreground">Vencimento</span>
+                    <span className="font-medium">{formatDate(pixFatura.vencimento)}</span>
+                    {ef.diasAtraso > 0 && (<><span className="text-muted-foreground">Dias em atraso</span><span className="font-medium text-orange-600">{ef.diasAtraso} dias</span></>)}
+                    <span className="text-muted-foreground">Valor original</span>
+                    <span className="font-medium">{formatCurrency(ef.valorOriginal)}</span>
+                    {ef.multa > 0 && (<><span className="text-muted-foreground">Multa</span><span className="font-medium text-orange-600">+ {formatCurrency(ef.multa)}</span></>)}
+                    {ef.juros > 0 && (<><span className="text-muted-foreground">Juros</span><span className="font-medium text-orange-600">+ {formatCurrency(ef.juros)}</span></>)}
+                    {ef.acrescimo > 0 && (<><span className="text-muted-foreground">Acréscimo</span><span className="font-medium">+ {formatCurrency(ef.acrescimo)}</span></>)}
+                    {ef.desconto > 0 && (<><span className="text-muted-foreground">Desconto</span><span className="font-medium text-green-600">- {formatCurrency(ef.desconto)}</span></>)}
+                    {ef.abatimento > 0 && (<><span className="text-muted-foreground">Abatimento</span><span className="font-medium text-green-600">- {formatCurrency(ef.abatimento)}</span></>)}
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t">
+                    <span className="text-sm font-semibold">Total a receber</span>
+                    <span className={cn("text-lg font-bold", ef.diasAtraso > 0 ? "text-orange-600" : "text-primary")}>
+                      {formatCurrency(ef.total)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Seletor de chave PIX */}
+                {chavesPixConfig.length === 0 ? (
+                  <div className="flex items-start gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>Nenhuma chave PIX cadastrada. Vá em <strong>Configurações → PIX</strong> para cadastrar.</span>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium">Chave PIX para cobrança</p>
+                    <select
+                      className="w-full text-sm border rounded-md px-3 py-2 bg-background"
+                      value={pixChaveIdx}
+                      onChange={(e) => { setPixChaveIdx(Number(e.target.value)); setPixBrCode(null); }}
+                    >
+                      {chavesPixConfig.map((c, i) => (
+                        <option key={i} value={i}>{c.label} — {labelTipoChave(c.tipo)} · {c.valor}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Botão gerar */}
+                {chavesPixConfig.length > 0 && !pixBrCode && (
+                  <Button className="w-full gap-2" onClick={() => {
+                    if (!chave) return;
+                    const nomeEmpresa = (config?.nomeEmpresa ?? "EMPRESA").toUpperCase().slice(0, 25);
+                    const cidadeEmpresa = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
+                    const txid = String(pixFatura.numeroPedido ?? pixFatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
+                    const descricao = (pixFatura.descricao ?? `Fatura ${pixFatura.id}`).slice(0, 72);
+                    const brcode = gerarPixBrCode({
+                      chave: chave.valor,
+                      valor: ef.total,
+                      nomeRecebedor: nomeEmpresa,
+                      cidadeRecebedor: cidadeEmpresa,
+                      txid,
+                      descricao,
+                    });
+                    setPixBrCode(brcode);
+                  }}>
+                    <QrCode className="h-4 w-4" />
+                    Gerar Código PIX
+                  </Button>
+                )}
+
+                {/* QR Code + Copia e Cola */}
+                {pixBrCode && (
+                  <div className="space-y-3">
+                    <div className="flex justify-center p-3 bg-white rounded-lg border">
+                      <QRCodeSVG value={pixBrCode} size={200} />
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        readOnly
+                        value={pixBrCode}
+                        className="w-full text-xs font-mono border rounded-md px-3 py-2 pr-24 bg-muted/30 select-all"
+                        onClick={(e) => (e.target as HTMLInputElement).select()}
+                      />
+                      <Button
+                        size="sm"
+                        variant={pixCopiado ? "default" : "outline"}
+                        className="absolute right-1 top-1 h-7 text-xs gap-1"
+                        onClick={() => {
+                          navigator.clipboard.writeText(pixBrCode);
+                          setPixCopiado(true);
+                          setTimeout(() => setPixCopiado(false), 2500);
+                        }}
+                      >
+                        {pixCopiado ? <CheckCheck className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {pixCopiado ? "Copiado!" : "Copiar"}
+                      </Button>
+                    </div>
+
+                    {/* WhatsApp */}
+                    {(() => {
+                      const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
+                      if (!tel) return null;
+                      const msg = encodeURIComponent(
+                        `Olá ${(pixFatura.clienteNome ?? "").split(" ")[0]}, segue o código PIX para pagamento da sua fatura de *${formatCurrency(ef.total)}*:\n\n${pixBrCode}\n\nCopie o código acima e cole no seu banco para pagar.`
+                      );
+                      return (
+                        <a
+                          href={`https://wa.me/${tel}?text=${msg}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium py-2 px-4 rounded-md transition-colors"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          Enviar via WhatsApp
+                        </a>
+                      );
+                    })()}
+
+                    <Button variant="outline" size="sm" className="w-full text-xs gap-1" onClick={() => { setPixBrCode(null); }}>
+                      Gerar novamente
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       {/* Confirmação de exclusão — com senha */}
       <ConfirmarSenhaDialog
