@@ -219,8 +219,23 @@ const VAR_GROUPS_PIX_COLA = [
       { key: "{pedido}", desc: "Número do pedido ou fatura" },
       { key: "{valor}", desc: "Valor efetivo com multa/juros (R$)" },
       { key: "{vencimento}", desc: "Data de vencimento" },
+      { key: "{descricao}", desc: "Descrição da fatura / pedido" },
+      { key: "{parcelas}", desc: "Parcela atual / total (ex: 2/4)" },
+      { key: "{nfe}", desc: "Número da NF-e" },
       { key: "{link}", desc: "Link público da página PIX Copia e Cola" },
       { key: "{brcode}", desc: "Código PIX Copia e Cola (EMV — cole no banco)" },
+    ],
+  },
+  {
+    id: "pixcola_comercial",
+    label: "Comercial",
+    color: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+    vars: [
+      { key: "{vendedor}", desc: "Nome do vendedor responsável" },
+      { key: "{representada}", desc: "Representada / marca do pedido" },
+      { key: "{formaPagamento}", desc: "Forma de pagamento registrada" },
+      { key: "{categoria}", desc: "Categoria da fatura" },
+      { key: "{observacao}", desc: "Observações da fatura" },
     ],
   },
   {

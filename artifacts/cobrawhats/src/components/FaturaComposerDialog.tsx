@@ -309,12 +309,23 @@ export function FaturaComposerDialog({
     // Usa template personalizado se configurado
     const templateSalvo = config?.templatePixCola || null;
     if (templateSalvo) {
+      const parcelasStr = fatura.parcelaAtual && fatura.parcelaTotal
+        ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+        : "";
       const vars: Record<string, string> = {
         nome: fatura.clienteNome,
         primeiroNome,
         pedido: pedidoRef,
         valor: moeda(total),
         vencimento: fmtD(fatura.vencimento),
+        descricao: fatura.descricao ?? "",
+        parcelas: parcelasStr,
+        nfe: (fatura as any).numeroNfe ?? "",
+        vendedor: fatura.vendedor ?? "",
+        representada: fatura.representada ?? "",
+        formaPagamento: fatura.formaPagamento ?? "",
+        categoria: fatura.categoria ?? "",
+        observacao: fatura.observacao ?? "",
         link,
         brcode,
         empresa,
