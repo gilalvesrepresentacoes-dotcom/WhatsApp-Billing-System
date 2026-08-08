@@ -297,6 +297,8 @@ export function FaturaComposerDialog({
       descricao: `Fatura ${fatura.id}`.slice(0, 72),
     });
 
+    const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+
     const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
     const fmtD = (d: string) => { const [y, m, dia] = d.split("-"); return `${dia}/${m}/${y}`; };
     const primeiroNome = fatura.clienteNome.split(" ")[0];
@@ -315,7 +317,10 @@ Segue o código *PIX Copia e Cola* para pagamento:
 💰 Valor: *${moeda(total)}*
 📅 Vencimento: *${fmtD(fatura.vencimento)}*${linhasExtras}
 
-👇 *Copie o código PIX abaixo e cole no seu banco:*
+*Checkout de Pagamentos 👇 Pix toque copie.*
+${link}
+
+👇 *Ou copie o código PIX abaixo e cole no seu banco:*
 
 ${brcode}
 
