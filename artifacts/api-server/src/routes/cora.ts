@@ -15,6 +15,7 @@ import {
 } from "../services/cora";
 import { logger } from "../lib/logger";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
+import { calcularValorEfetivo } from "../services/infinitepay";
 
 const router = Router();
 
@@ -51,9 +52,10 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
   const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
 
   try {
+    const valorEfetivo = calcularValorEfetivo(fatura);
     const resultado = await emitirBoleto({
       faturaId: fatura.id,
-      valor: parseFloat(fatura.valor),
+      valor: valorEfetivo,
       vencimento: fatura.vencimento,
       clienteNome: cliente?.nome ?? "Desconhecido",
       clienteDocumento: cliente?.documento ?? cliente?.cnpj,
@@ -69,7 +71,7 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
           pixQrCode: resultado.pixQrCode,
           clienteNome: cliente?.nome ?? "Desconhecido",
           clienteId: cliente?.id ?? null,
-          valor: parseFloat(fatura.valor),
+          valor: valorEfetivo,
           vencimento: fatura.vencimento,
           faturaId: id,
         });
