@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import {
   type Fatura,
+  type ChavePix,
   useRegistrarHistoricoMensagem,
   useGetConfiguracoes,
   getListHistoricoMensagensQueryKey,
@@ -9,6 +10,7 @@ import {
   useCreateEnvio,
   getListEnviosQueryKey,
 } from "@workspace/api-client-react";
+import { gerarPixBrCode } from "@/lib/pix-brcode";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
@@ -41,7 +43,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate } from "lucide-react";
+import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 async function copiarTexto(texto: string): Promise<boolean> {
@@ -65,7 +67,7 @@ async function copiarTexto(texto: string): Promise<boolean> {
   } catch { return false; }
 }
 
-type ExtendedTipo = TipoMensagem | "pix" | "agrupada";
+type ExtendedTipo = TipoMensagem | "pix" | "agrupada" | "pix_copia_cola";
 
 const TIPOS: ExtendedTipo[] = [
   "condicao_pagamento",
@@ -77,6 +79,7 @@ const TIPOS: ExtendedTipo[] = [
   "formal",
   "pix",
   "agrupada",
+  "pix_copia_cola",
 ];
 
 const TIPO_LABELS: Record<ExtendedTipo, string> = {
@@ -89,6 +92,7 @@ const TIPO_LABELS: Record<ExtendedTipo, string> = {
   formal: "Formal",
   pix: "Boleto/CNAB",
   agrupada: "Cobrança Agrupada",
+  pix_copia_cola: "PIX Copia e Cola",
 };
 
 const TIPO_COLORS: Record<ExtendedTipo, string> = {
@@ -101,6 +105,7 @@ const TIPO_COLORS: Record<ExtendedTipo, string> = {
   formal:             "border-green-700   bg-white text-green-900   hover:bg-green-100  hover:border-green-800",
   pix:                "border-blue-400    bg-white text-blue-700   hover:bg-blue-50    hover:border-blue-500",
   agrupada:           "border-orange-400  bg-white text-orange-700  hover:bg-orange-50  hover:border-orange-500",
+  pix_copia_cola:     "border-violet-400  bg-white text-violet-700  hover:bg-violet-50  hover:border-violet-500",
 };
 
 const TIPO_SELECTED: Record<ExtendedTipo, string> = {
@@ -113,6 +118,7 @@ const TIPO_SELECTED: Record<ExtendedTipo, string> = {
   formal:             "bg-green-900   border-green-900   text-white",
   pix:                "bg-blue-600    border-blue-600    text-white",
   agrupada:           "bg-orange-500  border-orange-500  text-white",
+  pix_copia_cola:     "bg-violet-600  border-violet-600  text-white",
 };
 
 function gerarPorTipoFallback(
@@ -239,6 +245,87 @@ export function FaturaComposerDialog({
     return { texto, usouTemplate: !!templatePersonalizado };
   }
 
+  /** Gera mensagem PIX Copia e Cola com BR Code EMV embutido */
+  function calcPixCopiaColaMsg(): { texto: string; usouTemplate: boolean; brcode: string | null } {
+    const chavesPixList: ChavePix[] = (() => {
+      if (!config?.chavesPixConfig) return [];
+      try { return JSON.parse(config.chavesPixConfig) as ChavePix[]; } catch { return []; }
+    })();
+
+    if (chavesPixList.length === 0) {
+      return {
+        texto: "⚠️ Nenhuma chave PIX configurada.\n\nAcesse Configurações → PIX para cadastrar suas chaves antes de gerar mensagens PIX Copia e Cola.",
+        usouTemplate: false,
+        brcode: null,
+      };
+    }
+
+    // Calcula valor efetivo (com multa/juros se vencido)
+    const pNum = (v: unknown) => {
+      if (v == null) return 0;
+      const n = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
+      return isNaN(n) ? 0 : n;
+    };
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const venc = new Date(fatura.vencimento + "T00:00:00");
+    const atrasado = venc < hoje && fatura.status !== "pago";
+    const diasAtr = atrasado ? Math.floor((hoje.getTime() - venc.getTime()) / 86400000) : 0;
+    const valorOriginal = pNum(fatura.valor);
+    const desconto = pNum(fatura.descontoR);
+    const abatimento = pNum(fatura.abatimentoR);
+    const acrescimo = pNum(fatura.acrescimoR);
+    let multa = 0, juros = 0;
+    if (atrasado) {
+      const multaR = pNum(fatura.multaR); const multaPct = pNum(fatura.multaPercent);
+      multa = multaR > 0 ? multaR : (multaPct > 0 ? Math.round(valorOriginal * multaPct / 100 * 100) / 100 : 0);
+      const jurosR = pNum(fatura.jurosR); const jurosMensal = pNum(fatura.jurosMensalPercent);
+      juros = jurosR > 0 ? jurosR : (jurosMensal > 0 ? Math.round(valorOriginal * jurosMensal / 100 * diasAtr / 30 * 100) / 100 : 0);
+    }
+    const total = Math.round(Math.max(0, valorOriginal - desconto - abatimento + multa + juros + acrescimo) * 100) / 100;
+
+    const chave = chavesPixList[0];
+    const nomeRecebedor = (config?.nomeEmpresa ?? empresa).toUpperCase().slice(0, 25);
+    const cidadeRecebedor = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
+    const txid = String(fatura.numeroPedido ?? fatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
+
+    const brcode = gerarPixBrCode({
+      chave: chave.valor,
+      valor: total,
+      nomeRecebedor,
+      cidadeRecebedor,
+      txid,
+      descricao: `Fatura ${fatura.id}`.slice(0, 72),
+    });
+
+    const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+    const fmtD = (d: string) => { const [y, m, dia] = d.split("-"); return `${dia}/${m}/${y}`; };
+    const primeiroNome = fatura.clienteNome.split(" ")[0];
+    const pedidoRef = fatura.numeroPedido ? `#${fatura.numeroPedido}` : `#${fatura.id}`;
+    let linhasExtras = "";
+    if (diasAtr > 0) linhasExtras += `\n⏰ Em atraso: *${diasAtr} dias*`;
+    if (multa > 0) linhasExtras += `\n🔴 Multa: *${moeda(multa)}*`;
+    if (juros > 0) linhasExtras += `\n🔴 Juros: *${moeda(juros)}*`;
+
+    const texto =
+`*Olá, ${primeiroNome}!* 👋
+
+Segue o código *PIX Copia e Cola* para pagamento:
+
+📋 Pedido: *${pedidoRef}*
+💰 Valor: *${moeda(total)}*
+📅 Vencimento: *${fmtD(fatura.vencimento)}*${linhasExtras}
+
+👇 *Copie o código PIX abaixo e cole no seu banco:*
+
+${brcode}
+
+_Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
+
+— ${empresa}`;
+
+    return { texto, usouTemplate: false, brcode };
+  }
+
   /** Gera mensagem no formato PIX (extrator) a partir dos dados da fatura */
   function calcPixMsg(): { texto: string; usouTemplate: boolean } {
     const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
@@ -278,6 +365,9 @@ export function FaturaComposerDialog({
 
     if (tipo === "agrupada") {
       result = calcAgrupadaMsg();
+    } else if (tipo === "pix_copia_cola") {
+      const res = calcPixCopiaColaMsg();
+      return { texto: res.texto, usouTemplate: res.usouTemplate };
     } else if (tipo === "pix") {
       result = calcPixMsg();
     } else {
@@ -315,6 +405,8 @@ export function FaturaComposerDialog({
   const [copied, setCopied] = useState(false);
   const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
   const [salvandoEnvio, setSalvandoEnvio] = useState(false);
+  const [pixBrCode, setPixBrCode] = useState<string | null>(null);
+  const [pixCopiado, setPixCopiado] = useState(false);
 
   const createEnvio = useCreateEnvio();
 
@@ -323,12 +415,20 @@ export function FaturaComposerDialog({
     if (!open) return;
     const t = calcTipoAuto();
     const tipo = tipoInicial ?? "condicao_pagamento";
-    const { texto, usouTemplate: ut } = calcMsg(tipo);
-    setTipoAuto(t);
-    setTipoSelecionado(tipo);
-    setMensagem(texto);
-    setMensagemGerada(texto);
-    setUsouTemplate(ut);
+    if (tipo === "pix_copia_cola") {
+      const res = calcPixCopiaColaMsg();
+      setPixBrCode(res.brcode);
+      setTipoAuto(t); setTipoSelecionado(tipo);
+      setMensagem(res.texto); setMensagemGerada(res.texto);
+      setUsouTemplate(res.usouTemplate);
+    } else {
+      const { texto, usouTemplate: ut } = calcMsg(tipo);
+      setPixBrCode(null);
+      setTipoAuto(t); setTipoSelecionado(tipo);
+      setMensagem(texto); setMensagemGerada(texto);
+      setUsouTemplate(ut);
+    }
+    setPixCopiado(false);
     setCopied(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
@@ -354,24 +454,39 @@ export function FaturaComposerDialog({
   }, [todasFaturas, open]);
 
   // Regenera ao carregar configurações (templates podem ter chegado depois do dialog abrir)
-  // Não inclui `open` nas deps: a inicialização já é feita no efeito acima.
-  // Sem `open`, o efeito roda apenas quando config chega/muda com o dialog já aberto,
-  // evitando sobrescrever tipoSelecionado com closure obsoleta.
   useEffect(() => {
     if (!open || !config) return;
-    const { texto, usouTemplate: ut } = calcMsg(tipoSelecionado);
-    setMensagem(texto);
-    setMensagemGerada(texto);
-    setUsouTemplate(ut);
+    if (tipoSelecionado === "pix_copia_cola") {
+      const res = calcPixCopiaColaMsg();
+      setPixBrCode(res.brcode);
+      setMensagem(res.texto); setMensagemGerada(res.texto);
+      setUsouTemplate(res.usouTemplate);
+    } else {
+      const { texto, usouTemplate: ut } = calcMsg(tipoSelecionado);
+      setMensagem(texto); setMensagemGerada(texto);
+      setUsouTemplate(ut);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
   function handleTipoChange(t: ExtendedTipo) {
-    const { texto, usouTemplate: ut } = calcMsg(t);
-    setTipoSelecionado(t);
-    setMensagem(texto);
-    setMensagemGerada(texto);
-    setUsouTemplate(ut);
+    if (t === "pix_copia_cola") {
+      const res = calcPixCopiaColaMsg();
+      setPixBrCode(res.brcode);
+      setPixCopiado(false);
+      setTipoSelecionado(t);
+      setMensagem(res.texto);
+      setMensagemGerada(res.texto);
+      setUsouTemplate(res.usouTemplate);
+    } else {
+      setPixBrCode(null);
+      setPixCopiado(false);
+      const { texto, usouTemplate: ut } = calcMsg(t);
+      setTipoSelecionado(t);
+      setMensagem(texto);
+      setMensagemGerada(texto);
+      setUsouTemplate(ut);
+    }
   }
 
   function handleRestaurar() {
@@ -389,7 +504,8 @@ export function FaturaComposerDialog({
     }
   }
 
-  const tipoEnvio = tipoSelecionado; // salva o tipo real selecionado (pix, agrupada, formal, etc.)
+  // pix_copia_cola é registrado como "pix" no histórico/envios (compatibilidade com o enum da API)
+  const tipoEnvio = tipoSelecionado === "pix_copia_cola" ? "pix" : tipoSelecionado;
 
   async function handleSalvarEnvio() {
     setSalvandoEnvio(true);
@@ -617,26 +733,50 @@ export function FaturaComposerDialog({
         </div>
 
         {/* Ações */}
-        <div className="flex gap-2 pt-2 shrink-0 border-t">
-          <Button
-            onClick={handleCopy}
-            variant="outline"
-            className="flex-1 gap-2"
-          >
-            {copied ? (
-              <Check className="h-4 w-4 text-green-600" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-            {copied ? "Copiado!" : "Copiar"}
-          </Button>
-          <Button
-            onClick={handleWhatsApp}
-            className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white"
-          >
-            <ExternalLink className="h-4 w-4" />
-            Abrir no WhatsApp Web
-          </Button>
+        <div className="flex flex-col gap-2 pt-2 shrink-0 border-t">
+          {/* Botão destacado de Copiar código PIX — só aparece quando PIX Copia e Cola está selecionado */}
+          {tipoSelecionado === "pix_copia_cola" && pixBrCode && (
+            <Button
+              onClick={async () => {
+                await copiarTexto(pixBrCode);
+                setPixCopiado(true);
+                setTimeout(() => setPixCopiado(false), 2500);
+              }}
+              className={cn(
+                "w-full gap-2 font-semibold text-white text-sm py-3 shadow-md transition-all",
+                pixCopiado
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-green-600 hover:bg-green-700"
+              )}
+            >
+              {pixCopiado ? (
+                <><Check className="h-4 w-4" /> Código PIX copiado!</>
+              ) : (
+                <><QrCode className="h-4 w-4" /> Copiar código PIX</>
+              )}
+            </Button>
+          )}
+          <div className="flex gap-2">
+            <Button
+              onClick={handleCopy}
+              variant="outline"
+              className="flex-1 gap-2"
+            >
+              {copied ? (
+                <Check className="h-4 w-4 text-green-600" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              {copied ? "Copiado!" : "Copiar mensagem"}
+            </Button>
+            <Button
+              onClick={handleWhatsApp}
+              className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Abrir no WhatsApp Web
+            </Button>
+          </div>
         </div>
       </DialogContent>
 
