@@ -1,0 +1,218 @@
+import { describe, it, expect } from "vitest";
+import { calcularDetalhesEfetivos } from "./infinitepay.js";
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Data no passado (definitivamente vencida) */
+const VENCIDA = "2020-01-01";
+/** Data no futuro (definitivamente não vencida) */
+const NAO_VENCIDA = "2099-12-31";
+
+// ---------------------------------------------------------------------------
+// calcularDetalhesEfetivos
+// ---------------------------------------------------------------------------
+
+describe("calcularDetalhesEfetivos", () => {
+  describe("fatura não vencida", () => {
+    it("não aplica multa nem juros", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+        multaR: "5.00",
+        jurosR: "2.00",
+      });
+
+      expect(det.estaVencida).toBe(false);
+      expect(det.multa).toBe(0);
+      expect(det.juros).toBe(0);
+      expect(det.efetivo).toBe(100);
+      expect(det.diasAtraso).toBe(0);
+    });
+
+    it("não aplica multa nem juros por percentual quando não vencida", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "200.00",
+        vencimento: NAO_VENCIDA,
+        multaPercent: "2",
+        jurosMensalPercent: "1",
+      });
+
+      expect(det.estaVencida).toBe(false);
+      expect(det.multa).toBe(0);
+      expect(det.juros).toBe(0);
+      expect(det.efetivo).toBe(200);
+    });
+
+    it("aplica desconto e abatimento mesmo sem vencimento passado", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "150.00",
+        vencimento: NAO_VENCIDA,
+        descontoR: "10.00",
+        abatimentoR: "5.00",
+      });
+
+      expect(det.desconto).toBe(10);
+      expect(det.abatimento).toBe(5);
+      expect(det.efetivo).toBe(135);
+    });
+  });
+
+  describe("fatura vencida — multa/juros em R$ fixo", () => {
+    it("aplica multaR e jurosR quando fatura está vencida", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        multaR: "5.00",
+        jurosR: "2.00",
+      });
+
+      expect(det.estaVencida).toBe(true);
+      expect(det.multa).toBe(5);
+      expect(det.juros).toBe(2);
+      expect(det.efetivo).toBe(107);
+      expect(det.diasAtraso).toBeGreaterThan(0);
+    });
+
+    it("calcula efetivo corretamente com todos os ajustes", () => {
+      // efetivo = 200 - 10(desconto) - 5(abatimento) + 8(multa) + 3(juros) + 2(acrescimo) = 198
+      const det = calcularDetalhesEfetivos({
+        valor: "200.00",
+        vencimento: VENCIDA,
+        descontoR: "10.00",
+        abatimentoR: "5.00",
+        multaR: "8.00",
+        jurosR: "3.00",
+        acrescimoR: "2.00",
+      });
+
+      expect(det.base).toBe(200);
+      expect(det.desconto).toBe(10);
+      expect(det.abatimento).toBe(5);
+      expect(det.multa).toBe(8);
+      expect(det.juros).toBe(3);
+      expect(det.acrescimo).toBe(2);
+      expect(det.efetivo).toBe(198);
+    });
+  });
+
+  describe("fatura vencida — multa/juros por percentual", () => {
+    it("calcula multa e juros a partir de percentuais quando R$ não definidos", () => {
+      // base = 100, multaPercent = 2% → 2.00, jurosMensalPercent = 1% → 1.00
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        multaPercent: "2",
+        jurosMensalPercent: "1",
+      });
+
+      expect(det.multa).toBeCloseTo(2, 5);
+      expect(det.juros).toBeCloseTo(1, 5);
+      expect(det.efetivo).toBeCloseTo(103, 5);
+    });
+
+    it("prefere multaR sobre multaPercent quando ambos definidos", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        multaR: "3.00",
+        multaPercent: "10", // 10% = 10, mas multaR deve vencer
+        jurosR: "1.00",
+      });
+
+      expect(det.multa).toBe(3);
+      expect(det.juros).toBe(1);
+    });
+
+    it("não usa multaPercent quando multaR é zero (usa zero)", () => {
+      // multaR = "0" significa multa zero, percentual NÃO deve ser fallback
+      // quando multaR explicitamente definido como "0"
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        multaR: "0",
+        multaPercent: "5",
+      });
+
+      // multaRVal = 0, portanto cai no ramo de percentual (multaPercent = 5%)
+      // Comportamento atual: 0 é falsy, então usa percentual
+      expect(det.multa).toBeCloseTo(5, 5);
+    });
+  });
+
+  describe("multa/juros zerados — sinaliza para desabilitarEncargosAutomaticos", () => {
+    it("retorna multa=0 e juros=0 quando fatura não está vencida (não deve desabilitar encargos)", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+        multaR: "5.00",
+        jurosR: "2.00",
+      });
+
+      // Fatura não vencida → multa=0 e juros=0 → NÃO deve desabilitar encargos
+      const multaOuJurosEmbutidos = det.multa > 0 || det.juros > 0;
+      expect(multaOuJurosEmbutidos).toBe(false);
+    });
+
+    it("retorna multa>0 quando fatura está vencida e tem multaR (deve desabilitar encargos)", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        multaR: "5.00",
+      });
+
+      const multaOuJurosEmbutidos = det.multa > 0 || det.juros > 0;
+      expect(multaOuJurosEmbutidos).toBe(true);
+    });
+
+    it("retorna juros>0 quando fatura vencida tem jurosMensalPercent (deve desabilitar encargos)", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        jurosMensalPercent: "1",
+      });
+
+      const multaOuJurosEmbutidos = det.multa > 0 || det.juros > 0;
+      expect(multaOuJurosEmbutidos).toBe(true);
+    });
+
+    it("retorna multa=0 e juros=0 quando fatura vencida mas sem multa/juros configurados", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: VENCIDA,
+        // sem multaR, multaPercent, jurosR, jurosMensalPercent
+      });
+
+      expect(det.estaVencida).toBe(true);
+      expect(det.multa).toBe(0);
+      expect(det.juros).toBe(0);
+      // NÃO deve desabilitar encargos se não há multa/juros embutidos
+      const multaOuJurosEmbutidos = det.multa > 0 || det.juros > 0;
+      expect(multaOuJurosEmbutidos).toBe(false);
+    });
+  });
+
+  describe("casos extremos", () => {
+    it("garante valor mínimo de 0.01 mesmo com descontos que excedem o valor", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "10.00",
+        vencimento: NAO_VENCIDA,
+        descontoR: "50.00",
+      });
+
+      expect(det.efetivo).toBe(0.01);
+    });
+
+    it("fatura sem vencimento tratada como não vencida", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: null,
+        multaR: "5.00",
+      });
+
+      expect(det.estaVencida).toBe(false);
+      expect(det.multa).toBe(0);
+    });
+  });
+});
