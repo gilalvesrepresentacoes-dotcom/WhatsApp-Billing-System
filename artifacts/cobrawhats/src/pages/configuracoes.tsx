@@ -468,17 +468,34 @@ function TemplateEditor({
         }
       />
 
-      <Textarea
-        ref={textareaRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={DEFAULTS_TEMPLATE[fieldKey]}
-        rows={8}
-        className="font-mono text-xs resize-y"
-      />
-      <p className="text-xs text-muted-foreground">
-        Deixe em branco para usar o template padrão.
-      </p>
+      <div className="relative">
+        <Textarea
+          ref={textareaRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={DEFAULTS_TEMPLATE[fieldKey]}
+          rows={8}
+          className="font-mono text-xs resize-y pr-2"
+        />
+      </div>
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">
+          Deixe em branco para usar o template padrão.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 text-xs gap-1.5"
+          onClick={() => {
+            onChange(DEFAULTS_TEMPLATE[fieldKey]);
+            requestAnimationFrame(() => textareaRef.current?.focus());
+          }}
+        >
+          <Copy className="w-3 h-3" />
+          Copiar padrão para edição
+        </Button>
+      </div>
     </div>
   );
 }
