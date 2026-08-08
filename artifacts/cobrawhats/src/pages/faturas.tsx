@@ -1472,7 +1472,7 @@ export default function Faturas() {
                             clearTimeout(clickTimerRef.current);
                             clickTimerRef.current = null;
                           }
-                          setPreviewFatura(fatura);
+                          setComposerFatura(fatura);
                         }}
                       >
                         {/* Checkbox — fixed */}
