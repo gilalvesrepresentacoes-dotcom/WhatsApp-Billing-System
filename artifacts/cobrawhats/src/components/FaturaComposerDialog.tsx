@@ -9,6 +9,7 @@ import {
   useListFaturas,
   useCreateEnvio,
   getListEnviosQueryKey,
+  useSalvarPixExtracao,
 } from "@workspace/api-client-react";
 import { gerarPixBrCode } from "@/lib/pix-brcode";
 import { useQueryClient } from "@tanstack/react-query";
@@ -43,7 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode } from "lucide-react";
+import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 async function copiarTexto(texto: string): Promise<boolean> {
@@ -412,6 +413,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const [salvandoEnvio, setSalvandoEnvio] = useState(false);
   const [pixBrCode, setPixBrCode] = useState<string | null>(null);
   const [pixCopiado, setPixCopiado] = useState(false);
+  const [pixLinkGerado, setPixLinkGerado] = useState<string | null>(null);
+  const salvarPixMutation = useSalvarPixExtracao();
 
   const createEnvio = useCreateEnvio();
 
@@ -434,6 +437,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setUsouTemplate(ut);
     }
     setPixCopiado(false);
+    setPixLinkGerado(null);
     setCopied(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
@@ -474,18 +478,72 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
+  /** Salva o BR Code no backend e retorna o link público */
+  async function gerarLinkPublicoPix(brcode: string): Promise<string | null> {
+    try {
+      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const saved = await salvarPixMutation.mutateAsync({
+        data: {
+          pixCode: brcode,
+          clienteNome: fatura.clienteNome ?? undefined,
+          referente: fatura.numeroPedido ? `Pedido #${fatura.numeroPedido}` : `Fatura #${fatura.id}`,
+          valor: (() => {
+            const pNum = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
+            const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+            const venc = new Date((fatura.vencimento ?? "") + "T00:00:00");
+            const atrasado = venc < hoje && fatura.status !== "pago";
+            const diasAtr = atrasado ? Math.floor((hoje.getTime() - venc.getTime()) / 86400000) : 0;
+            const vo = pNum(fatura.valor);
+            let multa = 0, juros = 0;
+            if (atrasado) {
+              const multaR = pNum(fatura.multaR); const multaPct = pNum(fatura.multaPercent);
+              multa = multaR > 0 ? multaR : (multaPct > 0 ? Math.round(vo * multaPct / 100 * 100) / 100 : 0);
+              const jurosR = pNum(fatura.jurosR); const jurosMensal = pNum(fatura.jurosMensalPercent);
+              juros = jurosR > 0 ? jurosR : (jurosMensal > 0 ? Math.round(vo * jurosMensal / 100 * diasAtr / 30 * 100) / 100 : 0);
+            }
+            return Math.round(Math.max(0, vo - pNum(fatura.descontoR) - pNum(fatura.abatimentoR) + multa + juros + pNum(fatura.acrescimoR)) * 100) / 100;
+          })(),
+          vencimento: fatura.vencimento ?? undefined,
+          parcela: fatura.parcelaAtual ?? undefined,
+          parcelaTotal: fatura.parcelaTotal ?? undefined,
+        },
+      });
+      return `${window.location.origin}${base}/pix/${saved.token}`;
+    } catch {
+      return null;
+    }
+  }
+
   function handleTipoChange(t: ExtendedTipo) {
     if (t === "pix_copia_cola") {
       const res = calcPixCopiaColaMsg();
       setPixBrCode(res.brcode);
       setPixCopiado(false);
+      setPixLinkGerado(null);
       setTipoSelecionado(t);
       setMensagem(res.texto);
       setMensagemGerada(res.texto);
       setUsouTemplate(res.usouTemplate);
+      // Gera link público assincronamente e atualiza a mensagem
+      if (res.brcode) {
+        gerarLinkPublicoPix(res.brcode).then((link) => {
+          if (!link) return;
+          setPixLinkGerado(link);
+          // Substitui o link de fallback pelo link real na mensagem
+          setMensagem((prev) => prev.replace(
+            fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
+            link
+          ));
+          setMensagemGerada((prev) => prev.replace(
+            fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`,
+            link
+          ));
+        });
+      }
     } else {
       setPixBrCode(null);
       setPixCopiado(false);
+      setPixLinkGerado(null);
       const { texto, usouTemplate: ut } = calcMsg(t);
       setTipoSelecionado(t);
       setMensagem(texto);
@@ -739,27 +797,52 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
         {/* Ações */}
         <div className="flex flex-col gap-2 pt-2 shrink-0 border-t">
-          {/* Botão destacado de Copiar código PIX — só aparece quando PIX Copia e Cola está selecionado */}
+          {/* Botões de destaque PIX Copia e Cola */}
           {tipoSelecionado === "pix_copia_cola" && pixBrCode && (
-            <Button
-              onClick={async () => {
-                await copiarTexto(pixBrCode);
-                setPixCopiado(true);
-                setTimeout(() => setPixCopiado(false), 2500);
-              }}
-              className={cn(
-                "w-full gap-2 font-semibold text-white text-sm py-3 shadow-md transition-all",
-                pixCopiado
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-green-600 hover:bg-green-700"
-              )}
-            >
-              {pixCopiado ? (
-                <><Check className="h-4 w-4" /> Código PIX copiado!</>
+            <div className="flex flex-col gap-1.5">
+              {/* Link público — aparece assim que o backend responde */}
+              {pixLinkGerado ? (
+                <div className="flex gap-1 items-center rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                  <Link2 className="h-3.5 w-3.5 text-green-700 shrink-0" />
+                  <span className="flex-1 text-xs font-mono text-green-800 truncate">{pixLinkGerado}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 text-xs gap-1 text-green-700 hover:bg-green-100 shrink-0 px-2"
+                    onClick={async () => {
+                      await copiarTexto(pixLinkGerado);
+                      setPixLinkGerado(pixLinkGerado); // keep state
+                    }}
+                  >
+                    <Copy className="h-3 w-3" /> Copiar link
+                  </Button>
+                </div>
               ) : (
-                <><QrCode className="h-4 w-4" /> Copiar código PIX</>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
+                  <span className="animate-spin text-base leading-none">⏳</span> Gerando link de pagamento…
+                </div>
               )}
-            </Button>
+              {/* Botão copiar código PIX */}
+              <Button
+                onClick={async () => {
+                  await copiarTexto(pixBrCode);
+                  setPixCopiado(true);
+                  setTimeout(() => setPixCopiado(false), 2500);
+                }}
+                className={cn(
+                  "w-full gap-2 font-semibold text-white text-sm py-3 shadow-md transition-all",
+                  pixCopiado
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-green-600 hover:bg-green-700"
+                )}
+              >
+                {pixCopiado ? (
+                  <><Check className="h-4 w-4" /> Código PIX copiado!</>
+                ) : (
+                  <><QrCode className="h-4 w-4" /> Copiar código PIX</>
+                )}
+              </Button>
+            </div>
           )}
           <div className="flex gap-2">
             <Button

@@ -3,6 +3,7 @@ import { useParams } from "wouter";
 import { Copy, CheckCircle2, AlertCircle, Loader2, Banknote, Calendar, Hash } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import logoGA from "@assets/LOGO_GA_1778850205166.jpeg";
+import { QRCodeSVG } from "qrcode.react";
 
 interface PixData {
   id: number;
@@ -233,6 +234,15 @@ export default function PixLinkPublico() {
                   </p>
                 </div>
               )}
+            </div>
+
+            {/* QR Code */}
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest self-start">QR Code PIX</p>
+              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <QRCodeSVG value={data.pixCode} size={200} />
+              </div>
+              <p className="text-[11px] text-gray-400">Ou use o código abaixo para pagar</p>
             </div>
 
             {/* Código copia e cola */}

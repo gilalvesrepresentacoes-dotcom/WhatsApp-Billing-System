@@ -19,6 +19,7 @@ import {
   useGetInfinitepayStatus,
   useInfinitepayEmitirLink,
   useInfinitepayAgrupadoLink,
+  useSalvarPixExtracao,
   getGetDashboardStatsQueryKey,
   getListClientesQueryKey,
   ListFaturasStatus,
@@ -628,6 +629,10 @@ export default function Faturas() {
   const [pixChaveIdx, setPixChaveIdx] = useState(0);
   const [pixBrCode, setPixBrCode] = useState<string | null>(null);
   const [pixCopiado, setPixCopiado] = useState(false);
+  const [pixLinkPublico, setPixLinkPublico] = useState<string | null>(null);
+  const [pixLinkCopiado, setPixLinkCopiado] = useState(false);
+  const [pixSalvando, setPixSalvando] = useState(false);
+  const salvarPixExtracao = useSalvarPixExtracao();
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
@@ -2212,7 +2217,7 @@ export default function Faturas() {
         const cliente = clientes?.find(c => c.id === pixFatura.clienteId);
         const chave = chavesPixConfig[pixChaveIdx] ?? null;
         return (
-          <Dialog open={!!pixFatura} onOpenChange={(open) => { if (!open) { setPixFatura(null); setPixBrCode(null); setPixCopiado(false); } }}>
+          <Dialog open={!!pixFatura} onOpenChange={(open) => { if (!open) { setPixFatura(null); setPixBrCode(null); setPixCopiado(false); setPixLinkPublico(null); setPixLinkCopiado(false); } }}>
             <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
@@ -2283,24 +2288,48 @@ export default function Faturas() {
 
                 {/* Botão gerar */}
                 {chavesPixConfig.length > 0 && !pixBrCode && (
-                  <Button className="w-full gap-2" onClick={() => {
-                    if (!chave) return;
-                    const nomeEmpresa = (config?.nomeEmpresa ?? "EMPRESA").toUpperCase().slice(0, 25);
-                    const cidadeEmpresa = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
-                    const txid = String(pixFatura.numeroPedido ?? pixFatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
-                    const descricao = (pixFatura.descricao ?? `Fatura ${pixFatura.id}`).slice(0, 72);
-                    const brcode = gerarPixBrCode({
-                      chave: chave.valor,
-                      valor: ef.total,
-                      nomeRecebedor: nomeEmpresa,
-                      cidadeRecebedor: cidadeEmpresa,
-                      txid,
-                      descricao,
-                    });
-                    setPixBrCode(brcode);
-                  }}>
-                    <QrCode className="h-4 w-4" />
-                    Gerar Código PIX
+                  <Button
+                    className="w-full gap-2"
+                    disabled={pixSalvando}
+                    onClick={async () => {
+                      if (!chave) return;
+                      const nomeEmpresa = (config?.nomeEmpresa ?? "EMPRESA").toUpperCase().slice(0, 25);
+                      const cidadeEmpresa = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
+                      const txid = String(pixFatura.numeroPedido ?? pixFatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
+                      const descricao = (pixFatura.descricao ?? `Fatura ${pixFatura.id}`).slice(0, 72);
+                      const brcode = gerarPixBrCode({
+                        chave: chave.valor,
+                        valor: ef.total,
+                        nomeRecebedor: nomeEmpresa,
+                        cidadeRecebedor: cidadeEmpresa,
+                        txid,
+                        descricao,
+                      });
+                      setPixBrCode(brcode);
+                      // Salva no backend para gerar link público
+                      setPixSalvando(true);
+                      try {
+                        const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+                        const saved = await salvarPixExtracao.mutateAsync({
+                          data: {
+                            pixCode: brcode,
+                            clienteNome: pixFatura.clienteNome ?? undefined,
+                            referente: pixFatura.numeroPedido ? `Pedido #${pixFatura.numeroPedido}` : `Fatura #${pixFatura.id}`,
+                            valor: ef.total,
+                            vencimento: pixFatura.vencimento ?? undefined,
+                            parcela: pixFatura.parcelaAtual ?? undefined,
+                            parcelaTotal: pixFatura.parcelaTotal ?? undefined,
+                          },
+                        });
+                        setPixLinkPublico(`${window.location.origin}${base}/pix/${saved.token}`);
+                      } catch {
+                        // link público não crítico — ignora erro silenciosamente
+                      } finally {
+                        setPixSalvando(false);
+                      }
+                    }}
+                  >
+                    {pixSalvando ? <><span className="animate-spin">⏳</span> Gerando...</> : <><QrCode className="h-4 w-4" /> Gerar Código PIX</>}
                   </Button>
                 )}
 
@@ -2333,12 +2362,44 @@ export default function Faturas() {
                       </Button>
                     </div>
 
+                    {/* Link público para o cliente */}
+                    {pixLinkPublico && (
+                      <div className="space-y-1 border rounded-lg p-3 bg-green-50 border-green-200">
+                        <p className="text-xs font-semibold text-green-800">🔗 Link de pagamento (para o cliente)</p>
+                        <div className="flex gap-1">
+                          <input
+                            readOnly
+                            value={pixLinkPublico}
+                            className="flex-1 text-xs font-mono border border-green-300 rounded-md px-2 py-1.5 bg-white select-all min-w-0"
+                            onClick={(e) => (e.target as HTMLInputElement).select()}
+                          />
+                          <Button
+                            size="sm"
+                            variant={pixLinkCopiado ? "default" : "outline"}
+                            className={`h-8 text-xs gap-1 shrink-0 ${pixLinkCopiado ? "bg-green-600 text-white" : "border-green-400 text-green-700 hover:bg-green-100"}`}
+                            onClick={() => {
+                              navigator.clipboard.writeText(pixLinkPublico);
+                              setPixLinkCopiado(true);
+                              setTimeout(() => setPixLinkCopiado(false), 2500);
+                            }}
+                          >
+                            {pixLinkCopiado ? <CheckCheck className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                            {pixLinkCopiado ? "Copiado!" : "Copiar link"}
+                          </Button>
+                        </div>
+                        <p className="text-[11px] text-green-700">O cliente abre este link e vê a página com QR Code + botão copiar</p>
+                      </div>
+                    )}
+
                     {/* WhatsApp */}
                     {(() => {
                       const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
                       if (!tel) return null;
+                      const primeiroNome = (pixFatura.clienteNome ?? "").split(" ")[0];
                       const msg = encodeURIComponent(
-                        `Olá ${(pixFatura.clienteNome ?? "").split(" ")[0]}, segue o código PIX para pagamento da sua fatura de *${formatCurrency(ef.total)}*:\n\n${pixBrCode}\n\nCopie o código acima e cole no seu banco para pagar.`
+                        `Olá ${primeiroNome}, segue o *código PIX* para pagamento da sua fatura de *${formatCurrency(ef.total)}*:` +
+                        (pixLinkPublico ? `\n\n*Checkout de Pagamentos 👇 Pix toque copie.*\n${pixLinkPublico}` : "") +
+                        `\n\n*Ou cole o código abaixo no seu banco:*\n${pixBrCode}\n\n_Abra seu banco → PIX → Pix Copia e Cola → cole o código._`
                       );
                       return (
                         <a
@@ -2353,7 +2414,7 @@ export default function Faturas() {
                       );
                     })()}
 
-                    <Button variant="outline" size="sm" className="w-full text-xs gap-1" onClick={() => { setPixBrCode(null); }}>
+                    <Button variant="outline" size="sm" className="w-full text-xs gap-1" onClick={() => { setPixBrCode(null); setPixLinkPublico(null); setPixLinkCopiado(false); }}>
                       Gerar novamente
                     </Button>
                   </div>
