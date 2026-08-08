@@ -290,13 +290,20 @@ export function FaturaComposerDialog({
     const cidadeRecebedor = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
     const txid = String(fatura.numeroPedido ?? fatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
 
+    const parcelaDesc = fatura.parcelaAtual && fatura.parcelaTotal
+      ? ` ${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+      : "";
+    const pedidoDesc = fatura.numeroPedido
+      ? `Pedido ${fatura.numeroPedido}${parcelaDesc}`
+      : `Fatura ${fatura.id}${parcelaDesc}`;
+
     const brcode = gerarPixBrCode({
       chave: chave.valor,
       valor: total,
       nomeRecebedor,
       cidadeRecebedor,
       txid,
-      descricao: `Fatura ${fatura.id}`.slice(0, 72),
+      descricao: pedidoDesc.slice(0, 72),
     });
 
     const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
