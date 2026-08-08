@@ -202,6 +202,12 @@ export interface EmitirBoletoInput {
   clienteDocumento?: string | null;
   clienteEmail?: string | null;
   descricao?: string | null;
+  /**
+   * Quando `true`, sinaliza que multa e/ou juros já estão embutidos em `valor`
+   * (calculados via calcularValorEfetivo). Nesse caso, os encargos automáticos
+   * da Cora são zerados explicitamente no payload do boleto para evitar dupla cobrança.
+   */
+  desabilitarEncargosAutomaticos?: boolean;
 }
 
 export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoiceResult> {
@@ -225,16 +231,38 @@ export async function emitirBoleto(input: EmitirBoletoInput): Promise<CoraInvoic
   const code = `${input.faturaId}-${Date.now().toString(36)}`;
   const amount = Math.round(input.valor * 100);
 
-  const bodyObj = {
+  // Quando multa/juros já estão embutidos no valor efetivo, zerar explicitamente
+  // os encargos automáticos da Cora para evitar dupla cobrança.
+  // A Cora aceita payment_terms.fine e payment_terms.interest no payload de criação.
+  // Referência: https://developers.cora.com.br/reference/criação-de-invoices
+  let paymentTerms: Record<string, unknown> | undefined;
+  if (input.desabilitarEncargosAutomaticos) {
+    // Dia seguinte ao vencimento como data de início da multa (zerada)
+    const dueDateObj = new Date(input.vencimento + "T00:00:00");
+    dueDateObj.setDate(dueDateObj.getDate() + 1);
+    const fineDate = dueDateObj.toISOString().slice(0, 10);
+    paymentTerms = {
+      due_date: input.vencimento,
+      fine: { date: fineDate, type: "PERCENTAGE", amount: 0 },
+      interest: { type: "MONTHLY_PERCENTAGE", amount: 0 },
+    };
+    logger.info(
+      { faturaId: input.faturaId, code },
+      "Cora emitir boleto — encargos automáticos zerados (multa/juros já embutidos no valor)"
+    );
+  }
+
+  const bodyObj: Record<string, unknown> = {
     code,
     amount,
     due_date: input.vencimento,
     customer,
     services: [{ name: serviceName.slice(0, 80), amount }],
+    ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };
   const body = JSON.stringify(bodyObj);
 
-  logger.info({ faturaId: input.faturaId, code, amount, due_date: input.vencimento }, "Cora emitir boleto — payload enviado");
+  logger.info({ faturaId: input.faturaId, code, amount, due_date: input.vencimento, desabilitarEncargos: !!input.desabilitarEncargosAutomaticos }, "Cora emitir boleto — payload enviado");
 
   const res = await httpsRequest(host, "/v2/invoices", "POST", body, {
     "Content-Type": "application/json",

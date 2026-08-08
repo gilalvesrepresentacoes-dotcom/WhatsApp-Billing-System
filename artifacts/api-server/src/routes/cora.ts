@@ -15,7 +15,7 @@ import {
 } from "../services/cora";
 import { logger } from "../lib/logger";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
-import { calcularValorEfetivo } from "../services/infinitepay";
+import { calcularValorEfetivo, calcularDetalhesEfetivos } from "../services/infinitepay";
 
 const router = Router();
 
@@ -52,7 +52,13 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
   const [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
 
   try {
-    const valorEfetivo = calcularValorEfetivo(fatura);
+    const detalhesEfetivos = calcularDetalhesEfetivos(fatura);
+    const valorEfetivo = detalhesEfetivos.efetivo;
+
+    // Se multa ou juros foram embutidos no valor efetivo, desabilitar encargos
+    // automáticos da Cora para evitar dupla cobrança ao pagador.
+    const multaOuJurosEmbutidos = detalhesEfetivos.multa > 0 || detalhesEfetivos.juros > 0;
+
     const resultado = await emitirBoleto({
       faturaId: fatura.id,
       valor: valorEfetivo,
@@ -61,6 +67,7 @@ router.post("/cora/faturas/:id/emitir", requireAdmin, async (req, res): Promise<
       clienteDocumento: cliente?.documento ?? cliente?.cnpj,
       clienteEmail: cliente?.email,
       descricao: fatura.descricao,
+      desabilitarEncargosAutomaticos: multaOuJurosEmbutidos,
     });
 
     // Criar link PIX público (sem OTP) a partir do QR code da Cora
