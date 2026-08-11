@@ -96,15 +96,15 @@ function montarDescricaoItem(
   if (!det.estaVencida) return descricaoBase.slice(0, 100);
 
   const partes: string[] = [];
-  if (det.diasAtraso > 0)  partes.push(`🔴 ${det.diasAtraso}d atraso`);
-  if (det.multa      > 0)  partes.push(`Multa ${fmtBRL(det.multa)}`);
-  if (det.juros      > 0)  partes.push(`Juros ${fmtBRL(det.juros)}`);
-  if (det.desconto   > 0)  partes.push(`Desconto -${fmtBRL(det.desconto)}`);
-  if (det.acrescimo  > 0)  partes.push(`Acréscimo ${fmtBRL(det.acrescimo)}`);
+  if (det.diasAtraso > 0)  partes.push(`🔴${det.diasAtraso}d atraso`);
+  if (det.multa      > 0)  partes.push(`M.${fmtBRL(det.multa)}`);
+  if (det.juros      > 0)  partes.push(`J.${fmtBRL(det.juros)}`);
+  if (det.desconto   > 0)  partes.push(`Desc.-${fmtBRL(det.desconto)}`);
+  if (det.acrescimo  > 0)  partes.push(`Acrés.${fmtBRL(det.acrescimo)}`);
 
   if (partes.length === 0) return descricaoBase.slice(0, 100);
 
-  const sufixo = " | " + partes.join(" | ");
+  const sufixo = " · " + partes.join(" · ");
   const maxBase = 100 - sufixo.length;
   const base = descricaoBase.slice(0, Math.max(maxBase, 10));
   return (base + sufixo).slice(0, 100);
