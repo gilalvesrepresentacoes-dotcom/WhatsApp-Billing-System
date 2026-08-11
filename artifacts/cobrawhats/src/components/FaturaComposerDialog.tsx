@@ -74,22 +74,16 @@ type ExtendedTipo = TipoMensagem | "pix" | "agrupada" | "pix_copia_cola";
 // ── Overlay "próxima parcela" ────────────────────────────────────────────────
 interface ProximaParcelaOverlayProps {
   parcela: Fatura;
-  tipo: ExtendedTipo;
-  countdown: number;
   semLink: boolean;
   onIr: () => void;
   onFicar: () => void;
 }
 
-function ProximaParcelaOverlay({ parcela, tipo: _tipo, countdown, semLink, onIr, onFicar }: ProximaParcelaOverlayProps) {
+function ProximaParcelaOverlay({ parcela, semLink, onIr, onFicar }: ProximaParcelaOverlayProps) {
   const parcelaNum =
     parcela.parcelaAtual && parcela.parcelaTotal
       ? `Parcela ${parcela.parcelaAtual}/${parcela.parcelaTotal}`
       : null;
-
-  const RADIUS = 22;
-  const CIRC = 2 * Math.PI * RADIUS;
-  const dash = CIRC * (countdown / 5);
 
   return (
     <div
@@ -126,22 +120,12 @@ function ProximaParcelaOverlay({ parcela, tipo: _tipo, countdown, semLink, onIr,
       ) : (
         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
           <div className="bg-emerald-50 border-b border-emerald-200 px-6 pt-6 pb-5 flex flex-col items-center gap-3">
-            <div className="relative flex items-center justify-center">
-              <svg width="64" height="64" className="-rotate-90">
-                <circle cx="32" cy="32" r={RADIUS} fill="none" stroke="#d1fae5" strokeWidth="4" />
-                <circle
-                  cx="32" cy="32" r={RADIUS}
-                  fill="none" stroke="#059669" strokeWidth="4" strokeLinecap="round"
-                  strokeDasharray={String(CIRC)}
-                  strokeDashoffset={String(CIRC - dash)}
-                  style={{ transition: "stroke-dashoffset 0.9s linear" }}
-                />
-              </svg>
-              <span className="absolute text-lg font-bold text-emerald-700 rotate-90 select-none">{countdown}</span>
+            <div className="rounded-full bg-emerald-100 p-3">
+              <ArrowRight className="h-7 w-7 text-emerald-600" />
             </div>
             <div className="text-center">
               <p className="font-semibold text-emerald-900 text-base leading-tight">Próxima parcela não enviada</p>
-              <p className="text-xs text-emerald-700 mt-1">Avançando em {countdown}s…</p>
+              <p className="text-xs text-emerald-700 mt-1">Avance manualmente quando estiver pronto</p>
             </div>
           </div>
           <div className="px-6 py-4 flex flex-col gap-1 items-center text-center">
@@ -153,7 +137,7 @@ function ProximaParcelaOverlay({ parcela, tipo: _tipo, countdown, semLink, onIr,
           </div>
           <div className="px-6 pb-6 flex flex-col gap-2">
             <Button className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={onIr}>
-              <Sparkles className="h-4 w-4" /> Ir agora
+              <ArrowRight className="h-4 w-4" /> Ir para próxima
             </Button>
             <Button variant="ghost" className="w-full text-muted-foreground text-xs" onClick={onFicar}>
               Ficar nesta parcela
@@ -560,8 +544,6 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
   const [salvandoEnvio, setSalvandoEnvio] = useState(false);
   const [showProximaBanner, setShowProximaBanner] = useState(false);
-  const [proximaCountdown, setProximaCountdown] = useState(5);
-  const proximaAutoRef = useRef<{ parcela: Fatura; tipo: ExtendedTipo; semLink: boolean } | null>(null);
   const [pixBrCode, setPixBrCode] = useState<string | null>(null);
   const [pixCopiado, setPixCopiado] = useState(false);
   const [pixLinkGerado, setPixLinkGerado] = useState<string | null>(null);
@@ -576,8 +558,6 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   useEffect(() => {
     if (!open) {
       setShowProximaBanner(false);
-      setProximaCountdown(5);
-      proximaAutoRef.current = null;
       return;
     }
     const t = calcTipoAuto();
@@ -603,49 +583,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
 
-  // Countdown automático quando o banner da próxima parcela abre
   const dismissProximaBanner = useCallback(() => {
     setShowProximaBanner(false);
-    proximaAutoRef.current = null;
   }, []);
-
-  useEffect(() => {
-    if (!showProximaBanner || !proximaParcela || !onProximaFatura) {
-      setProximaCountdown(5);
-      return;
-    }
-
-    const semLink =
-      tipoSelecionado !== "pix_copia_cola" &&
-      !proximaParcela.linkPagamento &&
-      !proximaParcela.pixExtracaoLink &&
-      !proximaParcela.infinitepayLink &&
-      !proximaParcela.coraBoletoUrl;
-
-    proximaAutoRef.current = { parcela: proximaParcela, tipo: tipoSelecionado, semLink };
-    setProximaCountdown(5);
-
-    // Não avança automaticamente se há aviso de falta de link
-    if (semLink) return;
-
-    const interval = setInterval(() => {
-      setProximaCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          const ref = proximaAutoRef.current;
-          if (ref && !ref.semLink) {
-            setShowProximaBanner(false);
-            onProximaFatura(ref.parcela, ref.tipo);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showProximaBanner]);
 
   // Regenera condição pagamento ao carregar parcelas
   useEffect(() => {
@@ -1099,8 +1039,6 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
         {showProximaBanner && proximaParcela && onProximaFatura && (
           <ProximaParcelaOverlay
             parcela={proximaParcela}
-            tipo={tipoSelecionado}
-            countdown={proximaCountdown}
             semLink={
               tipoSelecionado !== "pix_copia_cola" &&
               !proximaParcela.linkPagamento &&
