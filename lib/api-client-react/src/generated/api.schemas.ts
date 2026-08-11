@@ -721,9 +721,18 @@ export type CoraEmitirResultCora = {
   boletoUrl?: string | null;
 };
 
+export type CoraEmitirResultReemissao = {
+  /** @nullable */
+  valorAnterior: number | null;
+  valorNovo: number;
+  /** @nullable */
+  deltaValor: number | null;
+};
+
 export interface CoraEmitirResult {
   ok: boolean;
   cora?: CoraEmitirResultCora;
+  reemissao?: CoraEmitirResultReemissao;
 }
 
 export interface ReceitaMensalItem {

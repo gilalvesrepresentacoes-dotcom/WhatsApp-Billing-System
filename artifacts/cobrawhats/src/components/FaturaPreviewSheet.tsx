@@ -63,9 +63,27 @@ function CoraBoletoSection({ fatura }: { fatura: Fatura }) {
 
   async function handleEmitir() {
     try {
-      await emitir.mutateAsync({ id: fatura.id });
+      const res = await emitir.mutateAsync({ id: fatura.id });
       await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-      toast({ title: "Boleto Cora emitido com sucesso!" });
+
+      if (res?.reemissao) {
+        const { valorAnterior, valorNovo, deltaValor } = res.reemissao;
+        if (deltaValor !== null && deltaValor !== 0) {
+          const absDelta = Math.abs(deltaValor);
+          const sign = deltaValor > 0 ? "+" : "-";
+          const desc = valorAnterior != null
+            ? `De ${formatCurrency(valorAnterior)} para ${formatCurrency(valorNovo)} (Δ ${sign}${formatCurrency(absDelta)})`
+            : `Novo valor: ${formatCurrency(valorNovo)}`;
+          toast({ title: "⚠️ Valor alterado na reemissão", description: desc, variant: "destructive" });
+        } else {
+          const desc = valorAnterior != null
+            ? `Valor mantido: ${formatCurrency(valorNovo)} (mesmo valor do boleto anterior)`
+            : `Valor: ${formatCurrency(valorNovo)}`;
+          toast({ title: "Boleto Cora reemitido com sucesso!", description: desc });
+        }
+      } else {
+        toast({ title: "Boleto Cora emitido com sucesso!" });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao emitir boleto";
       toast({ title: "Erro ao emitir boleto Cora", description: msg, variant: "destructive" });
