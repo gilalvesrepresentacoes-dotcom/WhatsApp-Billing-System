@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePickerButton } from "@/components/DatePickerButton";
-import { Save, X, RotateCcw, CircleCheck, Lock, Unlock, Link as LinkIcon, CalendarClock } from "lucide-react";
+import { Save, X, RotateCcw, CircleCheck, Lock, Unlock, Link as LinkIcon, CalendarClock, AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -338,7 +338,14 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           qc.invalidateQueries({ queryKey: getListFaturasQueryKey() });
           qc.invalidateQueries({ queryKey: getGetDashboardStatsQueryKey() });
           qc.invalidateQueries({ queryKey: getGetFaturasPorStatusQueryKey() });
-          toast({ title: "Cobrança salva com sucesso." });
+          if (fatura?.pedidookPedidoId) {
+            toast({
+              title: "Cobrança salva (alteração temporária).",
+              description: "Esta alteração será sobrescrita na próxima sincronização com o PedidoOk. Para uma mudança permanente, atualize o pedido no PedidoOk.",
+            });
+          } else {
+            toast({ title: "Cobrança salva com sucesso." });
+          }
           onOpenChange(false);
         },
         onError: () => {
@@ -398,6 +405,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
             Cancelar
           </Button>
         </div>
+
+        {fatura.pedidookPedidoId && (
+          <div className="flex items-start gap-2 px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-800">
+            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-500" />
+            <p className="text-[11px] leading-relaxed">
+              <span className="font-semibold">Alteração temporária.</span> Esta cobrança é sincronizada pelo PedidoOk. Qualquer edição feita aqui será sobrescrita na próxima sincronização diária.{" "}
+              <span className="font-medium">Para uma alteração permanente, atualize o pedido diretamente no PedidoOk.</span>
+            </p>
+          </div>
+        )}
 
         <Tabs defaultValue="cobranca">
           <TabsList className="w-full justify-start rounded-none border-b px-4 h-8 bg-background gap-0">
