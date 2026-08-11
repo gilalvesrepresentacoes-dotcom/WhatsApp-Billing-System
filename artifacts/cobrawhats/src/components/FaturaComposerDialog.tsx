@@ -45,7 +45,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2, ArrowRight } from "lucide-react";
+import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2, ArrowRight, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 async function copiarTexto(texto: string): Promise<boolean> {
@@ -947,33 +947,78 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           </div>
 
           {/* Banner: próxima parcela */}
-          {showProximaBanner && proximaParcela && onProximaFatura && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 shrink-0" />
-                  Próxima parcela não enviada
-                </span>
-                <span className="text-xs text-emerald-700 truncate">
-                  {proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
-                    ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal} — `
-                    : ""}
-                  Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
-                </span>
+          {showProximaBanner && proximaParcela && onProximaFatura && (() => {
+            const semLink =
+              tipoSelecionado !== "pix_copia_cola" &&
+              !proximaParcela.linkPagamento &&
+              !proximaParcela.pixExtracaoLink &&
+              !proximaParcela.infinitepayLink &&
+              !proximaParcela.coraBoletoUrl;
+
+            const parcelaLabel = proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
+              ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal} — `
+              : "";
+
+            if (semLink) {
+              return (
+                <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-xs font-semibold text-amber-800">
+                        Próxima parcela sem link de pagamento
+                      </span>
+                      <span className="text-xs text-amber-700">
+                        {parcelaLabel}Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
+                      </span>
+                      <span className="text-xs text-amber-700 mt-0.5">
+                        Gere um boleto ou link InfinitePay para esta parcela antes de enviar a mensagem.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-300 text-amber-800 hover:bg-amber-100 gap-1.5 text-xs h-7 px-3"
+                      onClick={() => {
+                        setShowProximaBanner(false);
+                        onProximaFatura(proximaParcela, tipoSelecionado);
+                      }}
+                    >
+                      Ir mesmo assim
+                      <ArrowRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 shrink-0" />
+                    Próxima parcela não enviada
+                  </span>
+                  <span className="text-xs text-emerald-700 truncate">
+                    {parcelaLabel}Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shrink-0 text-xs h-8 px-3"
+                  onClick={() => {
+                    setShowProximaBanner(false);
+                    onProximaFatura(proximaParcela, tipoSelecionado);
+                  }}
+                >
+                  Ir para próxima
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
               </div>
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shrink-0 text-xs h-8 px-3"
-                onClick={() => {
-                  setShowProximaBanner(false);
-                  onProximaFatura(proximaParcela, tipoSelecionado);
-                }}
-              >
-                Ir para próxima
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </DialogContent>
 
