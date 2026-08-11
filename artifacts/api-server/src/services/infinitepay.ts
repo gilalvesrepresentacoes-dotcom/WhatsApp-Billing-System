@@ -86,7 +86,22 @@ export function calcularDetalhesEfetivos(fatura: {
 }
 
 /**
+ * Compacta a descrição base para caber no checkout InfinitePay junto com encargos.
+ * Ex: "Pedido #2206 – Parcela 1/2" → "#2206 P.1/2"
+ *     "Pedido #2205"               → "#2205"
+ */
+function comprimirBase(descricao: string): string {
+  const comParcela = descricao.match(/#(\d+).*[Pp]arcela\s*(\d+\/\d+)/);
+  if (comParcela) return `#${comParcela[1]} P.${comParcela[2]}`;
+  const soPedido = descricao.match(/#(\d+)/);
+  if (soPedido) return `#${soPedido[1]}`;
+  // fallback: trunca em limite de palavra
+  return descricao.length <= 15 ? descricao : descricao.slice(0, 15).replace(/\s+\S*$/, "");
+}
+
+/**
  * Monta descrição do item para exibição na página de checkout da InfinitePay.
+ * InfinitePay exibe ~55 chars antes de truncar com "...".
  * Se a fatura está vencida, acrescenta dias de atraso e os valores aplicados.
  */
 function montarDescricaoItem(
@@ -96,7 +111,7 @@ function montarDescricaoItem(
   if (!det.estaVencida) return descricaoBase.slice(0, 100);
 
   const partes: string[] = [];
-  if (det.diasAtraso > 0)  partes.push(`🔴${det.diasAtraso}d atraso`);
+  if (det.diasAtraso > 0)  partes.push(`🔴${det.diasAtraso}d`);
   if (det.multa      > 0)  partes.push(`M.${fmtBRL(det.multa)}`);
   if (det.juros      > 0)  partes.push(`J.${fmtBRL(det.juros)}`);
   if (det.desconto   > 0)  partes.push(`Desc.-${fmtBRL(det.desconto)}`);
@@ -105,8 +120,7 @@ function montarDescricaoItem(
   if (partes.length === 0) return descricaoBase.slice(0, 100);
 
   const sufixo = " | " + partes.join(" | ");
-  const maxBase = 100 - sufixo.length;
-  const base = descricaoBase.slice(0, Math.max(maxBase, 10));
+  const base = comprimirBase(descricaoBase);
   return (base + sufixo).slice(0, 100);
 }
 
