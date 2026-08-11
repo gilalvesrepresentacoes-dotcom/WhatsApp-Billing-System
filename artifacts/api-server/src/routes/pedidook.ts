@@ -865,6 +865,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
             dataRetornoCnab: sql`COALESCE(excluded.data_retorno_cnab, faturas.data_retorno_cnab)`,
             statusRegistroBancario: sql`COALESCE(excluded.status_registro_bancario, faturas.status_registro_bancario)`,
             descontoPagoAte: sql`COALESCE(excluded.desconto_pago_ate, faturas.desconto_pago_ate)`,
+            // linkPagamento (PIX / Boleto) é definido manualmente pelo operador
+            // e nunca vem do PedidoOk — preserva sempre o valor existente.
+            linkPagamento: sql`COALESCE(faturas.link_pagamento, excluded.link_pagamento)`,
             // Campos financeiros: o PedidoOk é a fonte de verdade.
             // Edições manuais feitas no CobraWhats são temporárias e sobrescritas aqui.
             multaPercent: sql`excluded.multa_percent`,
@@ -962,7 +965,7 @@ export async function executarSync(alteradoApos?: string): Promise<{
         if (salvo.caixaConta && !atual.caixaConta) patch.caixaConta = salvo.caixaConta;
         if (salvo.categoria && !atual.categoria) patch.categoria = salvo.categoria;
         if (salvo.carteiraCnab && !atual.carteiraCnab) patch.carteiraCnab = salvo.carteiraCnab;
-        if (salvo.linkPagamento) patch.linkPagamento = salvo.linkPagamento;
+        if (salvo.linkPagamento != null) patch.linkPagamento = salvo.linkPagamento;
         if (salvo.infinitepayLink) patch.infinitepayLink = salvo.infinitepayLink;
         if (salvo.infinitepayOrderNsu) patch.infinitepayOrderNsu = salvo.infinitepayOrderNsu;
         if (salvo.infinitepaySlug) patch.infinitepaySlug = salvo.infinitepaySlug;
