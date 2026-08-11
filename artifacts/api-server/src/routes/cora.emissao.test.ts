@@ -352,6 +352,48 @@ describe("POST /cora/faturas/:id/emitir — reemissão após cancelamento", () =
     // a rota não silencia o erro nem bloqueia retries com CANCELLED.)
   });
 
+  it("delta = 0 quando valor novo é igual ao anterior (reemissão sem mudança de encargos)", async () => {
+    dbState.fatura = {
+      id: 10, clienteId: 10,
+      coraInvoiceId: "invoice-antiga-10", coraStatus: "CANCELLED",
+      valor: "107.00", vencimento: "2020-01-01",
+      descricao: "Fatura delta zero", linkPagamento: null,
+    };
+    // Cora retorna o mesmo valor que calcularDetalhesEfetivos mock retorna (107.0)
+    coraMocks.consultarBoleto.mockResolvedValueOnce({ status: "CANCELLED", totalAmount: 107.0 });
+
+    const res = await request(buildApp()).post("/cora/faturas/10/emitir");
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty("reemissao");
+    expect(res.body.reemissao).toMatchObject({
+      valorAnterior: 107.0,
+      valorNovo: 107.0,
+      deltaValor: 0,
+    });
+  });
+
+  it("valorAnterior é null e deltaValor é null quando consultarBoleto falha (Cora query failure)", async () => {
+    dbState.fatura = {
+      id: 11, clienteId: 10,
+      coraInvoiceId: "invoice-antiga-11", coraStatus: "CANCELLED",
+      valor: "100.00", vencimento: "2020-01-01",
+      descricao: "Fatura query failure", linkPagamento: null,
+    };
+    // Simula falha ao consultar boleto anterior na Cora
+    coraMocks.consultarBoleto.mockRejectedValueOnce(new Error("timeout ao consultar Cora"));
+
+    const res = await request(buildApp()).post("/cora/faturas/11/emitir");
+    // A reemissão deve prosseguir mesmo sem o valor anterior
+    expect(res.status).toBe(200);
+    expect(coraMocks.emitirBoleto).toHaveBeenCalledOnce();
+    expect(res.body).toHaveProperty("reemissao");
+    expect(res.body.reemissao).toMatchObject({
+      valorAnterior: null,
+      valorNovo: 107.0,
+      deltaValor: null,
+    });
+  });
+
   it("quando o lookup do cliente falha após o claim, restaura CANCELLED e retorna erro", async () => {
     // Cenário: claim REEMITINDO bem-sucedido, mas a busca do cliente no banco lança erro
     // (antes de qualquer chamada à Cora). Deve restaurar CANCELLED para permitir retry.
