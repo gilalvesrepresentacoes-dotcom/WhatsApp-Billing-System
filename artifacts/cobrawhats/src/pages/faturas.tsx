@@ -1461,10 +1461,6 @@ export default function Faturas() {
                             clearTimeout(clickTimerRef.current);
                             clickTimerRef.current = null;
                           }
-                          setPixFatura(fatura);
-                          setPixBrCode(null);
-                          setPixCopiado(false);
-                          setPixChaveIdx(0);
                         }}
                         onDoubleClick={(e) => {
                           if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"]')) return;
