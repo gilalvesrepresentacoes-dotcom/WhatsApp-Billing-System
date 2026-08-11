@@ -252,10 +252,14 @@ export async function executarSync(alteradoApos?: string): Promise<{
   }
 
   // ── Limpeza prévia (sync completo) — só executa se API retornou dados ────────
+  // NOTA: o DELETE-all de faturas PedidoOk foi removido propositalmente.
+  // O UPSERT abaixo (ON CONFLICT pedidook_pedido_id DO UPDATE) atualiza os registros
+  // in-place, preservando os IDs de banco existentes. Isso evita que um formulário
+  // aberto pelo operador receba 404 ao salvar porque o ID mudou durante o sync.
+  // Pedidos removidos do PedidoOk são limpos num passo separado APÓS o UPSERT.
   if (!alteradoApos) {
     try {
-      const { rowCount: r1 } = await db.delete(faturasTable).where(isNotNull(faturasTable.pedidookPedidoId));
-      // Legados: pedidookPedidoId nulo mas descrição no padrão PedidoOk
+      // Legados: pedidookPedidoId nulo mas descrição no padrão PedidoOk (formato antigo)
       const r2 = await db.execute(sql`
         DELETE FROM faturas
         WHERE pedidook_pedido_id IS NULL
@@ -269,9 +273,11 @@ export async function executarSync(alteradoApos?: string): Promise<{
           )
       `);
       const legadosRemovidos = typeof r2.rowCount === "number" ? r2.rowCount : 0;
-      logger.info({ faturasRemovidas: (r1 ?? 0) + legadosRemovidos }, "Faturas PedidoOk removidas para resync completo");
+      if (legadosRemovidos > 0) {
+        logger.info({ legadosRemovidos }, "Faturas legado PedidoOk removidas");
+      }
     } catch (e) {
-      logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk antes do sync");
+      logger.warn({ err: e }, "Falha ao limpar faturas legado PedidoOk");
     }
 
     // NOTA: A limpeza prévia de clientes PedidoOk foi removida intencionalmente.
@@ -860,11 +866,13 @@ export async function executarSync(alteradoApos?: string): Promise<{
             dataRetornoCnab: sql`COALESCE(excluded.data_retorno_cnab, faturas.data_retorno_cnab)`,
             statusRegistroBancario: sql`COALESCE(excluded.status_registro_bancario, faturas.status_registro_bancario)`,
             descontoPagoAte: sql`COALESCE(excluded.desconto_pago_ate, faturas.desconto_pago_ate)`,
-            // Campos financeiros reais vindos da cobrança PedidoOk
-            multaPercent: sql`excluded.multa_percent`,
-            multaR: sql`excluded.multa_r`,
-            jurosMensalPercent: sql`excluded.juros_mensal_percent`,
-            jurosR: sql`excluded.juros_r`,
+            // Campos financeiros: COALESCE preserva edição manual do operador.
+            // Se o operador zerou ou ajustou multa/juros no CobraWhats, o valor local
+            // vence o valor PedidoOk. Se nunca editado (NULL), usa o valor PedidoOk.
+            multaPercent: sql`COALESCE(faturas.multa_percent, excluded.multa_percent)`,
+            multaR: sql`COALESCE(faturas.multa_r, excluded.multa_r)`,
+            jurosMensalPercent: sql`COALESCE(faturas.juros_mensal_percent, excluded.juros_mensal_percent)`,
+            jurosR: sql`COALESCE(faturas.juros_r, excluded.juros_r)`,
             // Preserva status 'pago' definido manualmente no CobraWhats mesmo que o
             // PedidoOk ainda não tenha baixado o pagamento (ex.: pagamento em trânsito).
             // Quando o PedidoOk também baixar (excluded.status = 'pago'), usa os dados dele.
@@ -892,10 +900,40 @@ export async function executarSync(alteradoApos?: string): Promise<{
     }
   }
 
+  // ── Limpeza seletiva: remove apenas faturas cujo pedido saiu do PedidoOk ─────
+  // Com UPSERT-only não há DELETE-all, então pedidos excluídos no PedidoOk
+  // precisam ser removidos explicitamente. Compara pedidookPedidoId em memória
+  // para evitar NOT IN com milhares de valores no SQL.
+  if (!alteradoApos) {
+    try {
+      const syncedIds = new Set(faturaRowsDedup.map(r => r.pedidookPedidoId).filter(Boolean));
+      // Busca todos os pedidookPedidoIds que estão no banco
+      const existentes = await db
+        .select({ id: faturasTable.id, pedidookPedidoId: faturasTable.pedidookPedidoId })
+        .from(faturasTable)
+        .where(isNotNull(faturasTable.pedidookPedidoId));
+      const obsoletos = existentes
+        .filter(r => r.pedidookPedidoId && !syncedIds.has(r.pedidookPedidoId))
+        .map(r => r.id);
+      let totalRemovidos = 0;
+      for (let i = 0; i < obsoletos.length; i += BATCH) {
+        const lote = obsoletos.slice(i, i + BATCH);
+        const { rowCount } = await db.delete(faturasTable).where(inArray(faturasTable.id, lote));
+        totalRemovidos += rowCount ?? 0;
+      }
+      if (totalRemovidos > 0) {
+        logger.info({ totalRemovidos }, "Faturas PedidoOk obsoletas removidas (pedidos excluídos no PedidoOk)");
+      }
+    } catch (e) {
+      logger.warn({ err: e }, "Falha ao limpar faturas PedidoOk obsoletas");
+    }
+  }
+
   // ── Restaurar dados locais após sync completo ────────────────────────────────
-  // O sync completo apagou e recriou todas as faturas PedidoOk. O save-before-
-  // delete capturou campos que o PedidoOk não conhece (nosso_numero da Cora,
-  // pagamentos manuais, caixa_conta, categoria, carteira_cnab). Aqui restauramos:
+  // Com o UPSERT in-place (sem DELETE-all) a maioria dos campos é preservada pelo
+  // COALESCE no SET. O restore abaixo é mantido como camada de segurança para
+  // campos não cobertos pelo UPSERT (linkPagamento, infinitepay*, nossoNumero).
+  // O save-before-delete capturou campos que o PedidoOk não conhece. Aqui:
   // - nosso_numero: sempre preserva (PedidoOk não fornece esse campo)
   // - status pago: restaura se PedidoOk reimportou como não-pago
   // - campos financeiros (pagoR, dataPagamento): restaura junto ao status pago
