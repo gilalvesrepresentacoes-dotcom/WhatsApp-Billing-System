@@ -227,7 +227,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const setMultaPercent = (pct: string) => {
     setForm(prev => {
       const val = pNum(prev.valor);
-      const multaR = pct && val ? fmt2(val * pNum(pct) / 100) : prev.multaR;
+      // Se % foi zerado/apagado → zera R$ também; caso contrário recalcula
+      const multaR = pct ? (val ? fmt2(val * pNum(pct) / 100) : prev.multaR) : "";
       const next = { ...prev, multaPercent: pct, multaR };
       if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
       return next;
@@ -245,7 +246,8 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
   const setJurosMensalPercent = (pct: string) => {
     setForm(prev => {
       const val = pNum(prev.valor);
-      const jurosR = pct && val ? fmt2(val * pNum(pct) / 100) : prev.jurosR;
+      // Se % foi zerado/apagado → zera R$ também; caso contrário recalcula
+      const jurosR = pct ? (val ? fmt2(val * pNum(pct) / 100) : prev.jurosR) : "";
       const next = { ...prev, jurosMensalPercent: pct, jurosR };
       if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
       return next;
@@ -303,13 +305,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
           emissao: form.emissao || undefined,
           vencimento: form.vencimento || undefined,
           valor: parseNum(form.valor),
-          descontoR: parseNum(form.descontoR),
-          abatimentoR: parseNum(form.abatimentoR),
-          multaPercent: parseNum(form.multaPercent),
-          multaR: parseNum(form.multaR),
-          jurosMensalPercent: parseNum(form.jurosMensalPercent),
-          jurosR: parseNum(form.jurosR),
-          acrescimoR: parseNum(form.acrescimoR),
+          // Campos de ajuste: usar pNum para garantir que 0 seja enviado quando o campo
+          // está vazio — parseNum("") retorna undefined e a API ignoraria o campo,
+          // mantendo o valor antigo no banco mesmo quando o operador apagou.
+          descontoR: pNum(form.descontoR),
+          abatimentoR: pNum(form.abatimentoR),
+          multaPercent: pNum(form.multaPercent),
+          multaR: pNum(form.multaR),
+          jurosMensalPercent: pNum(form.jurosMensalPercent),
+          jurosR: pNum(form.jurosR),
+          acrescimoR: pNum(form.acrescimoR),
           pagoR: form.pagoR ? parseNum(form.pagoR) : null,
           dataPagamento: form.dataPagamento || null,
           formaPagamento: form.formaPagamento || null,
