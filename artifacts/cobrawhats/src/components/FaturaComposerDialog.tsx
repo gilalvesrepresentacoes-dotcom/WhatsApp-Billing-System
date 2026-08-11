@@ -307,18 +307,20 @@ export function FaturaComposerDialog({
       }));
   }, [todasFaturas, fatura.numeroPedido]);
 
-  /** Próxima parcela não paga do mesmo pedido, ordenada por parcelaAtual */
+  /** Próxima parcela não paga do mesmo pedido — sempre à frente na sequência */
   const proximaParcela = useMemo((): Fatura | null => {
     if (!todasFaturas || !fatura.numeroPedido || !onProximaFatura) return null;
     const candidatas = todasFaturas
       .filter((f) =>
         f.numeroPedido === fatura.numeroPedido &&
         f.id !== fatura.id &&
-        f.status !== "pago"
+        f.status !== "pago" &&
+        // Só sugerir parcelas adiante na sequência; se não tiver numeração, aceita todas
+        (fatura.parcelaAtual == null || (f.parcelaAtual ?? 0) > (fatura.parcelaAtual ?? 0))
       )
       .sort((a, b) => (a.parcelaAtual ?? 0) - (b.parcelaAtual ?? 0));
     return candidatas[0] ?? null;
-  }, [todasFaturas, fatura.numeroPedido, fatura.id, onProximaFatura]);
+  }, [todasFaturas, fatura.numeroPedido, fatura.id, fatura.parcelaAtual, onProximaFatura]);
 
   const empresa = config?.nomeEmpresa ?? nomeEmpresa;
 
