@@ -477,9 +477,14 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   const createEnvio = useCreateEnvio();
 
-  // Reseta ao abrir o dialog
+  // Reseta ao abrir/fechar o dialog
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setShowProximaBanner(false);
+      setProximaCountdown(5);
+      proximaAutoRef.current = null;
+      return;
+    }
     const t = calcTipoAuto();
     const tipo = tipoInicial ?? "condicao_pagamento";
     if (tipo === "pix_copia_cola") {
@@ -993,32 +998,31 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           </div>
 
         </div>
-      </DialogContent>
 
-      {/* ── Overlay: Próxima parcela ─────────────────────────────────────── */}
-      {showProximaBanner && proximaParcela && onProximaFatura && (() => {
-        const semLink =
-          tipoSelecionado !== "pix_copia_cola" &&
-          !proximaParcela.linkPagamento &&
-          !proximaParcela.pixExtracaoLink &&
-          !proximaParcela.infinitepayLink &&
-          !proximaParcela.coraBoletoUrl;
+        {/* ── Overlay: Próxima parcela ─────────────────────────────────────── */}
+        {showProximaBanner && proximaParcela && onProximaFatura && (() => {
+          const semLink =
+            tipoSelecionado !== "pix_copia_cola" &&
+            !proximaParcela.linkPagamento &&
+            !proximaParcela.pixExtracaoLink &&
+            !proximaParcela.infinitepayLink &&
+            !proximaParcela.coraBoletoUrl;
 
-        const parcelaNum = proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
-          ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal}`
-          : null;
+          const parcelaNum = proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
+            ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal}`
+            : null;
 
-        // SVG countdown ring
-        const RADIUS = 22;
-        const CIRC = 2 * Math.PI * RADIUS;
-        const progress = semLink ? 0 : (proximaCountdown / 5);
-        const dash = CIRC * progress;
+          // SVG countdown ring
+          const RADIUS = 22;
+          const CIRC = 2 * Math.PI * RADIUS;
+          const progress = semLink ? 0 : (proximaCountdown / 5);
+          const dash = CIRC * progress;
 
-        if (semLink) {
-          return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200"
-                 style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)" }}>
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+          if (semLink) {
+            return (
+              <div className="absolute inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200 rounded-lg"
+                   style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)" }}>
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-200">
                 {/* Header amber */}
                 <div className="bg-amber-50 border-b border-amber-200 px-6 pt-6 pb-5 flex flex-col items-center gap-3">
                   <div className="rounded-full bg-amber-100 p-3">
@@ -1068,7 +1072,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
         }
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200"
+          <div className="absolute inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200 rounded-lg"
                style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)" }}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-200">
               {/* Header emerald */}
@@ -1135,6 +1139,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           </div>
         );
       })()}
+      </DialogContent>
 
       {/* Dialog de confirmação para salvar no histórico */}
       <Dialog open={showSalvarEnvio} onOpenChange={setShowSalvarEnvio}>
