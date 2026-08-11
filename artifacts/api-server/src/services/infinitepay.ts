@@ -206,10 +206,15 @@ export async function emitirLinkInfinitepay(
   payload.customer = customerData;
 
   // Inclui endereço para pular etapa "Entrega" quando disponível
+  // logradouro é obrigatório: CEPs de logradouro (grandes cidades) a InfinitePay auto-preenche,
+  // mas CEPs gerais (cidades pequenas, ex: 39390-000) não permitem inferir a rua — sem o campo
+  // "street" a etapa Entrega fica presa com "O endereço é obrigatório".
   const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
+  const logradouro = (cliente.logradouroCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
   const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
   if (cep) {
     const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
+    if (logradouro) addressData.street = logradouro;
     if (numero) addressData.number = numero;
     const complemento = (cliente.logradouroCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
     if (complemento) addressData.complement = complemento;
@@ -305,10 +310,14 @@ export async function emitirLinkAgrupadoInfinitepay(
   payload.customer = customerData;
 
   const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
+  const logradouro = (cliente.logradouroCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
   const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
   if (cep) {
     const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
+    if (logradouro) addressData.street = logradouro;
     if (numero) addressData.number = numero;
+    const complemento = (cliente.logradouroCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
+    if (complemento) addressData.complement = complemento;
     payload.address = addressData;
   }
 
