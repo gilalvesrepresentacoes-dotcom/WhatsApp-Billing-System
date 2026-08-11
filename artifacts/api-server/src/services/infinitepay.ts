@@ -96,7 +96,7 @@ function montarDescricaoItem(
   if (!det.estaVencida) return descricaoBase.slice(0, 100);
 
   const partes: string[] = [];
-  if (det.diasAtraso > 0)  partes.push(`🔴 ${det.diasAtraso}d em atraso`);
+  if (det.diasAtraso > 0)  partes.push(`🔴 ${det.diasAtraso}d atraso`);
   if (det.multa      > 0)  partes.push(`Multa ${fmtBRL(det.multa)}`);
   if (det.juros      > 0)  partes.push(`Juros ${fmtBRL(det.juros)}`);
   if (det.desconto   > 0)  partes.push(`Desconto -${fmtBRL(det.desconto)}`);
