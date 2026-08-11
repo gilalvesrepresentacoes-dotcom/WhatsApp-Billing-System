@@ -7,7 +7,13 @@ import {
   getInfinitepayHandle,
   emitirLinkInfinitepay,
   emitirLinkAgrupadoInfinitepay,
+  calcularDetalhesEfetivos,
 } from "../services/infinitepay";
+
+// Cache em memória para links dinâmicos (evita chamada à API InfinitePay a cada clique)
+// Chave: faturaId — expira após 30 minutos
+const linkCache = new Map<number, { link: string; orderNsu: string; slug?: string; valorCentavos: number; expiresAt: number }>();
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30 min
 
 const router = Router();
 
@@ -125,22 +131,122 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
 });
 
 // Redirecionador público: /api/infinitepay/pay/:id → link real do checkout
+// Opção B: recalcula multa/juros em tempo real se a fatura estiver vencida,
+// garantindo que o cliente sempre pague o valor correto independente de quando acessa.
 router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!id || isNaN(id)) {
     res.status(400).send("Link inválido");
     return;
   }
+
   const [fatura] = await db
-    .select({ link: faturasTable.infinitepayLink })
+    .select()
     .from(faturasTable)
     .where(eq(faturasTable.id, id));
 
-  if (!fatura?.link) {
+  if (!fatura?.infinitepayLink) {
     res.status(404).send("Link de pagamento não encontrado para esta fatura");
     return;
   }
-  res.redirect(302, fatura.link);
+
+  // Fatura já paga — redireciona direto sem gerar novo link
+  if (fatura.status === "pago") {
+    res.redirect(302, fatura.infinitepayLink);
+    return;
+  }
+
+  // Verifica se está vencida e tem multa/juros configurados
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const venc = fatura.vencimento ? new Date(fatura.vencimento + "T00:00:00") : null;
+  const estaVencida = venc !== null && venc < hoje;
+  const temEncargos =
+    parseFloat(fatura.multaPercent ?? "0") > 0 ||
+    parseFloat(fatura.multaR      ?? "0") > 0 ||
+    parseFloat(fatura.jurosMensalPercent ?? "0") > 0 ||
+    parseFloat(fatura.jurosR      ?? "0") > 0;
+
+  // Sem encargos ou dentro do prazo: redireciona ao link armazenado
+  if (!estaVencida || !temEncargos) {
+    res.redirect(302, fatura.infinitepayLink);
+    return;
+  }
+
+  // Fatura vencida com encargos — verifica cache antes de chamar a API
+  const cached = linkCache.get(id);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.redirect(302, cached.link);
+    return;
+  }
+
+  // Calcula valor atual com multa/juros do atraso
+  const det = calcularDetalhesEfetivos(fatura);
+  const valorCentavosAtual = Math.round(det.efetivo * 100);
+
+  // Se o valor calculado for o mesmo do cache anterior (mesmo que expirado), reutiliza
+  if (cached && cached.valorCentavos === valorCentavosAtual) {
+    linkCache.set(id, { ...cached, expiresAt: Date.now() + CACHE_TTL_MS });
+    res.redirect(302, cached.link);
+    return;
+  }
+
+  // Gera novo link com valor atualizado
+  try {
+    const [configRow] = await db.select().from(configuracoesTable).limit(1);
+    const handle = process.env["INFINITEPAY_HANDLE"] ?? configRow?.infinitepayHandle ?? null;
+    if (!handle) {
+      // Sem handle configurado — usa link armazenado como fallback
+      res.redirect(302, fatura.infinitepayLink);
+      return;
+    }
+
+    const [cliente] = await db
+      .select()
+      .from(clientesTable)
+      .where(eq(clientesTable.id, fatura.clienteId));
+
+    if (!cliente) {
+      res.redirect(302, fatura.infinitepayLink);
+      return;
+    }
+
+    const domains = process.env["REPLIT_DOMAINS"]?.split(",")[0];
+    const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
+    const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
+
+    const result = await emitirLinkInfinitepay(fatura, cliente, handle, webhookUrl);
+
+    // Persiste novo link e NSU no banco
+    await db
+      .update(faturasTable)
+      .set({
+        infinitepayLink: result.link,
+        infinitepayOrderNsu: result.orderNsu,
+        infinitepaySlug: result.slug ?? null,
+        infinitepayStatus: "emitido",
+      })
+      .where(eq(faturasTable.id, id));
+
+    // Armazena no cache por 30 min
+    linkCache.set(id, {
+      link: result.link,
+      orderNsu: result.orderNsu,
+      slug: result.slug,
+      valorCentavos: valorCentavosAtual,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+
+    req.log.info(
+      { faturaId: id, diasAtraso: det.diasAtraso, valorCentavos: valorCentavosAtual },
+      "Link InfinitePay atualizado com multa/juros do atraso"
+    );
+    res.redirect(302, result.link);
+  } catch (err) {
+    // Em caso de falha, redireciona ao link original (não bloqueia o cliente)
+    req.log.error({ err, faturaId: id }, "Erro ao atualizar link InfinitePay — usando link armazenado");
+    res.redirect(302, fatura.infinitepayLink);
+  }
 });
 
 router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Promise<void> => {
