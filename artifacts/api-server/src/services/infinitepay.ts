@@ -219,7 +219,8 @@ export async function emitirLinkInfinitepay(
   const estado     = (useCobranca ? cliente.estadoCobranca     : null) ?? cliente.estado;
   if (cep) {
     const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
-    if (logradouro)  addressData.street       = logradouro;
+    // InfinitePay exige street com mínimo 2 caracteres — omite se muito curto
+    if (logradouro && logradouro.trim().length >= 2) addressData.street = logradouro.trim();
     if (numero)      addressData.number       = numero;
     if (complemento) addressData.complement   = complemento;
     if (bairro)      addressData.neighborhood = bairro;
@@ -326,7 +327,8 @@ export async function emitirLinkAgrupadoInfinitepay(
   const estado2     = (useCobranca2 ? cliente.estadoCobranca     : null) ?? cliente.estado;
   if (cep2) {
     const addressData: Record<string, string> = { cep: cep2.replace(/\D/g, "") };
-    if (logradouro2)  addressData.street       = logradouro2;
+    // InfinitePay exige street com mínimo 2 caracteres — omite se muito curto
+    if (logradouro2 && logradouro2.trim().length >= 2) addressData.street = logradouro2.trim();
     if (numero2)      addressData.number       = numero2;
     if (complemento2) addressData.complement   = complemento2;
     if (bairro2)      addressData.neighborhood = bairro2;

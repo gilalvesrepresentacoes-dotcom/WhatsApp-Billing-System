@@ -2039,12 +2039,19 @@ export default function Clientes() {
   const handleSync = async () => {
     setSyncing(true);
     try {
-      const res = await fetch("/api/pedidook/sync", { method: "POST" });
+      const token = sessionStorage.getItem("cobrawhats_token");
+      const res = await fetch("/api/pedidook/sync", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (res.ok) {
         queryClient.invalidateQueries({ queryKey: getListClientesQueryKey() });
         toast({ title: "Sincronização concluída", description: "Clientes e faturas atualizados." });
+      } else if (res.status === 401 || res.status === 403) {
+        toast({ title: "Sem permissão", description: "Apenas administradores podem sincronizar.", variant: "destructive" });
       } else {
-        toast({ title: "Erro na sincronização", description: "Verifique a configuração do PedidoOk.", variant: "destructive" });
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        toast({ title: "Erro na sincronização", description: body.error ?? "Verifique a configuração do PedidoOk.", variant: "destructive" });
       }
     } catch {
       toast({ title: "Erro na sincronização", variant: "destructive" });
