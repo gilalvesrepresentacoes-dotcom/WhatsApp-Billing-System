@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   type Fatura,
   type ChavePix,
@@ -465,6 +465,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
   const [salvandoEnvio, setSalvandoEnvio] = useState(false);
   const [showProximaBanner, setShowProximaBanner] = useState(false);
+  const [proximaCountdown, setProximaCountdown] = useState(5);
+  const proximaAutoRef = useRef<{ parcela: Fatura; tipo: ExtendedTipo; semLink: boolean } | null>(null);
   const [pixBrCode, setPixBrCode] = useState<string | null>(null);
   const [pixCopiado, setPixCopiado] = useState(false);
   const [pixLinkGerado, setPixLinkGerado] = useState<string | null>(null);
@@ -500,6 +502,50 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     setShowProximaBanner(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
+
+  // Countdown automático quando o banner da próxima parcela abre
+  const dismissProximaBanner = useCallback(() => {
+    setShowProximaBanner(false);
+    proximaAutoRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!showProximaBanner || !proximaParcela || !onProximaFatura) {
+      setProximaCountdown(5);
+      return;
+    }
+
+    const semLink =
+      tipoSelecionado !== "pix_copia_cola" &&
+      !proximaParcela.linkPagamento &&
+      !proximaParcela.pixExtracaoLink &&
+      !proximaParcela.infinitepayLink &&
+      !proximaParcela.coraBoletoUrl;
+
+    proximaAutoRef.current = { parcela: proximaParcela, tipo: tipoSelecionado, semLink };
+    setProximaCountdown(5);
+
+    // Não avança automaticamente se há aviso de falta de link
+    if (semLink) return;
+
+    const interval = setInterval(() => {
+      setProximaCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          const ref = proximaAutoRef.current;
+          if (ref && !ref.semLink) {
+            setShowProximaBanner(false);
+            onProximaFatura(ref.parcela, ref.tipo);
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showProximaBanner]);
 
   // Regenera condição pagamento ao carregar parcelas
   useEffect(() => {
@@ -761,7 +807,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl w-full max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-3xl w-full max-h-[90vh] flex flex-col relative overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-green-600" />
@@ -946,81 +992,149 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
             </Button>
           </div>
 
-          {/* Banner: próxima parcela */}
-          {showProximaBanner && proximaParcela && onProximaFatura && (() => {
-            const semLink =
-              tipoSelecionado !== "pix_copia_cola" &&
-              !proximaParcela.linkPagamento &&
-              !proximaParcela.pixExtracaoLink &&
-              !proximaParcela.infinitepayLink &&
-              !proximaParcela.coraBoletoUrl;
+        </div>
+      </DialogContent>
 
-            const parcelaLabel = proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
-              ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal} — `
-              : "";
+      {/* ── Overlay: Próxima parcela ─────────────────────────────────────── */}
+      {showProximaBanner && proximaParcela && onProximaFatura && (() => {
+        const semLink =
+          tipoSelecionado !== "pix_copia_cola" &&
+          !proximaParcela.linkPagamento &&
+          !proximaParcela.pixExtracaoLink &&
+          !proximaParcela.infinitepayLink &&
+          !proximaParcela.coraBoletoUrl;
 
-            if (semLink) {
-              return (
-                <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-xs font-semibold text-amber-800">
-                        Próxima parcela sem link de pagamento
-                      </span>
-                      <span className="text-xs text-amber-700">
-                        {parcelaLabel}Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
-                      </span>
-                      <span className="text-xs text-amber-700 mt-0.5">
-                        Gere um boleto ou link InfinitePay para esta parcela antes de enviar a mensagem.
-                      </span>
-                    </div>
+        const parcelaNum = proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
+          ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal}`
+          : null;
+
+        // SVG countdown ring
+        const RADIUS = 22;
+        const CIRC = 2 * Math.PI * RADIUS;
+        const progress = semLink ? 0 : (proximaCountdown / 5);
+        const dash = CIRC * progress;
+
+        if (semLink) {
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200"
+                 style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)" }}>
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+                {/* Header amber */}
+                <div className="bg-amber-50 border-b border-amber-200 px-6 pt-6 pb-5 flex flex-col items-center gap-3">
+                  <div className="rounded-full bg-amber-100 p-3">
+                    <AlertTriangle className="h-7 w-7 text-amber-600" />
                   </div>
-                  <div className="flex gap-2 justify-end">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-amber-300 text-amber-800 hover:bg-amber-100 gap-1.5 text-xs h-7 px-3"
-                      onClick={() => {
-                        setShowProximaBanner(false);
-                        onProximaFatura(proximaParcela, tipoSelecionado);
-                      }}
-                    >
-                      Ir mesmo assim
-                      <ArrowRight className="h-3 w-3" />
-                    </Button>
+                  <div className="text-center">
+                    <p className="font-semibold text-amber-900 text-base leading-tight">Próxima parcela sem link</p>
+                    <p className="text-xs text-amber-700 mt-1">Gere um boleto ou link InfinitePay antes de enviar</p>
                   </div>
                 </div>
-              );
-            }
-
-            return (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <div className="flex flex-col gap-0.5 min-w-0">
-                  <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 shrink-0" />
-                    Próxima parcela não enviada
+                {/* Parcela info */}
+                <div className="px-6 py-4 flex flex-col gap-1 items-center text-center">
+                  {parcelaNum && (
+                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{parcelaNum}</span>
+                  )}
+                  <span className="text-sm font-semibold text-foreground">
+                    {formatMoeda(proximaParcela.valor)}
                   </span>
-                  <span className="text-xs text-emerald-700 truncate">
-                    {parcelaLabel}Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
+                  <span className="text-xs text-muted-foreground">
+                    Venc. {formatDataPtBR(proximaParcela.vencimento)}
                   </span>
                 </div>
+                {/* Actions */}
+                <div className="px-6 pb-6 flex flex-col gap-2">
+                  <Button
+                    className="w-full gap-2"
+                    variant="outline"
+                    onClick={() => {
+                      dismissProximaBanner();
+                      onProximaFatura(proximaParcela, tipoSelecionado);
+                    }}
+                  >
+                    Ir mesmo assim
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full text-muted-foreground text-xs"
+                    onClick={dismissProximaBanner}
+                  >
+                    Ficar nesta parcela
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center animate-in fade-in duration-200"
+               style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)" }}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+              {/* Header emerald */}
+              <div className="bg-emerald-50 border-b border-emerald-200 px-6 pt-6 pb-5 flex flex-col items-center gap-3">
+                {/* Countdown ring */}
+                <div className="relative flex items-center justify-center">
+                  <svg width="64" height="64" className="-rotate-90">
+                    {/* Track */}
+                    <circle cx="32" cy="32" r={RADIUS} fill="none" stroke="#d1fae5" strokeWidth="4" />
+                    {/* Progress */}
+                    <circle
+                      cx="32" cy="32" r={RADIUS}
+                      fill="none"
+                      stroke="#059669"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeDasharray={`${CIRC}`}
+                      strokeDashoffset={`${CIRC - dash}`}
+                      style={{ transition: "stroke-dashoffset 0.9s linear" }}
+                    />
+                  </svg>
+                  <span className="absolute text-lg font-bold text-emerald-700 rotate-90 select-none">
+                    {proximaCountdown}
+                  </span>
+                </div>
+                <div className="text-center">
+                  <p className="font-semibold text-emerald-900 text-base leading-tight">Próxima parcela não enviada</p>
+                  <p className="text-xs text-emerald-700 mt-1">Avançando automaticamente em {proximaCountdown}s…</p>
+                </div>
+              </div>
+              {/* Parcela info */}
+              <div className="px-6 py-4 flex flex-col gap-1 items-center text-center">
+                {parcelaNum && (
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{parcelaNum}</span>
+                )}
+                <span className="text-sm font-semibold text-foreground">
+                  {formatMoeda(proximaParcela.valor)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Venc. {formatDataPtBR(proximaParcela.vencimento)}
+                </span>
+              </div>
+              {/* Actions */}
+              <div className="px-6 pb-6 flex flex-col gap-2">
                 <Button
-                  size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shrink-0 text-xs h-8 px-3"
+                  className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => {
-                    setShowProximaBanner(false);
+                    dismissProximaBanner();
                     onProximaFatura(proximaParcela, tipoSelecionado);
                   }}
                 >
-                  Ir para próxima
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <Sparkles className="h-4 w-4" />
+                  Ir agora
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full text-muted-foreground text-xs"
+                  onClick={dismissProximaBanner}
+                >
+                  Ficar nesta parcela
                 </Button>
               </div>
-            );
-          })()}
-        </div>
-      </DialogContent>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Dialog de confirmação para salvar no histórico */}
       <Dialog open={showSalvarEnvio} onOpenChange={setShowSalvarEnvio}>
