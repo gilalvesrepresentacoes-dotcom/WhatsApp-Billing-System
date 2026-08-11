@@ -209,15 +209,22 @@ export async function emitirLinkInfinitepay(
   // logradouro é obrigatório: CEPs de logradouro (grandes cidades) a InfinitePay auto-preenche,
   // mas CEPs gerais (cidades pequenas, ex: 39390-000) não permitem inferir a rua — sem o campo
   // "street" a etapa Entrega fica presa com "O endereço é obrigatório".
-  const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
-  const logradouro = (cliente.logradouroCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
-  const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
+  const useCobranca = !!cliente.logradouroCobranca;
+  const cep        = (useCobranca ? cliente.cepCobranca        : null) ?? cliente.cep;
+  const logradouro = (useCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
+  const numero     = (useCobranca ? cliente.numeroCobranca     : null) ?? cliente.numero;
+  const complemento= (useCobranca ? cliente.complementoCobranca: null) ?? cliente.complemento;
+  const bairro     = (useCobranca ? cliente.bairroCobranca     : null) ?? cliente.bairro;
+  const cidade     = (useCobranca ? cliente.cidadeCobranca     : null) ?? cliente.cidade;
+  const estado     = (useCobranca ? cliente.estadoCobranca     : null) ?? cliente.estado;
   if (cep) {
     const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
-    if (logradouro) addressData.street = logradouro;
-    if (numero) addressData.number = numero;
-    const complemento = (cliente.logradouroCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
-    if (complemento) addressData.complement = complemento;
+    if (logradouro)  addressData.street       = logradouro;
+    if (numero)      addressData.number       = numero;
+    if (complemento) addressData.complement   = complemento;
+    if (bairro)      addressData.neighborhood = bairro;
+    if (cidade)      addressData.city         = cidade;
+    if (estado)      addressData.state        = estado;
     payload.address = addressData;
   }
 
@@ -309,15 +316,22 @@ export async function emitirLinkAgrupadoInfinitepay(
   if (documento) customerData.document = documento.replace(/\D/g, "");
   payload.customer = customerData;
 
-  const cep = (cliente.logradouroCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
-  const logradouro = (cliente.logradouroCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
-  const numero = (cliente.logradouroCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
-  if (cep) {
-    const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
-    if (logradouro) addressData.street = logradouro;
-    if (numero) addressData.number = numero;
-    const complemento = (cliente.logradouroCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
-    if (complemento) addressData.complement = complemento;
+  const useCobranca2 = !!cliente.logradouroCobranca;
+  const cep2        = (useCobranca2 ? cliente.cepCobranca        : null) ?? cliente.cep;
+  const logradouro2 = (useCobranca2 ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
+  const numero2     = (useCobranca2 ? cliente.numeroCobranca     : null) ?? cliente.numero;
+  const complemento2= (useCobranca2 ? cliente.complementoCobranca: null) ?? cliente.complemento;
+  const bairro2     = (useCobranca2 ? cliente.bairroCobranca     : null) ?? cliente.bairro;
+  const cidade2     = (useCobranca2 ? cliente.cidadeCobranca     : null) ?? cliente.cidade;
+  const estado2     = (useCobranca2 ? cliente.estadoCobranca     : null) ?? cliente.estado;
+  if (cep2) {
+    const addressData: Record<string, string> = { cep: cep2.replace(/\D/g, "") };
+    if (logradouro2)  addressData.street       = logradouro2;
+    if (numero2)      addressData.number       = numero2;
+    if (complemento2) addressData.complement   = complemento2;
+    if (bairro2)      addressData.neighborhood = bairro2;
+    if (cidade2)      addressData.city         = cidade2;
+    if (estado2)      addressData.state        = estado2;
     payload.address = addressData;
   }
 
