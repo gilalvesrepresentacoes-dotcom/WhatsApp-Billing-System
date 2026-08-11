@@ -907,7 +907,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl w-full max-h-[90vh] flex flex-col relative overflow-hidden">
+      <DialogContent className="max-w-3xl w-full max-h-[90vh] flex flex-col">
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-green-600" />
@@ -938,6 +938,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           </DialogDescription>
         </DialogHeader>
 
+        <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="flex flex-col gap-4 overflow-y-auto flex-1 min-h-0 pr-1">
           {/* Seletor de tipo */}
           <div className="space-y-2 shrink-0">
@@ -1095,7 +1096,6 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
         </div>
 
         {/* ── Overlay: Próxima parcela ─────────────────────────────────────── */}
-        {/* ── Overlay: Próxima parcela ─────────────────────────────────────── */}
         {showProximaBanner && proximaParcela && onProximaFatura && (
           <ProximaParcelaOverlay
             parcela={proximaParcela}
@@ -1112,6 +1112,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
             onFicar={dismissProximaBanner}
           />
         )}
+        </div>{/* end relative wrapper */}
       </DialogContent>
 
       {/* Dialog de confirmação para salvar no histórico */}
