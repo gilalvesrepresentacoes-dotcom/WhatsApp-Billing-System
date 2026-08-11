@@ -45,7 +45,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2 } from "lucide-react";
+import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 async function copiarTexto(texto: string): Promise<boolean> {
@@ -194,6 +194,8 @@ interface FaturaComposerDialogProps {
   tipoInicial?: ExtendedTipo;
   /** Se true, garante que o link de pagamento aparece no final da mensagem */
   appendLink?: boolean;
+  /** Chamado quando o operador aceita avançar para a próxima parcela */
+  onProximaFatura?: (proxima: Fatura, tipo: ExtendedTipo) => void;
 }
 
 export function FaturaComposerDialog({
@@ -203,6 +205,7 @@ export function FaturaComposerDialog({
   nomeEmpresa = "Minha Empresa",
   tipoInicial,
   appendLink = false,
+  onProximaFatura,
 }: FaturaComposerDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -224,6 +227,19 @@ export function FaturaComposerDialog({
         parcelaTotal: f.parcelaTotal,
       }));
   }, [todasFaturas, fatura.numeroPedido]);
+
+  /** Próxima parcela não paga do mesmo pedido, ordenada por parcelaAtual */
+  const proximaParcela = useMemo((): Fatura | null => {
+    if (!todasFaturas || !fatura.numeroPedido || !onProximaFatura) return null;
+    const candidatas = todasFaturas
+      .filter((f) =>
+        f.numeroPedido === fatura.numeroPedido &&
+        f.id !== fatura.id &&
+        f.status !== "pago"
+      )
+      .sort((a, b) => (a.parcelaAtual ?? 0) - (b.parcelaAtual ?? 0));
+    return candidatas[0] ?? null;
+  }, [todasFaturas, fatura.numeroPedido, fatura.id, onProximaFatura]);
 
   const empresa = config?.nomeEmpresa ?? nomeEmpresa;
 
@@ -448,6 +464,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const [copied, setCopied] = useState(false);
   const [showSalvarEnvio, setShowSalvarEnvio] = useState(false);
   const [salvandoEnvio, setSalvandoEnvio] = useState(false);
+  const [showProximaBanner, setShowProximaBanner] = useState(false);
   const [pixBrCode, setPixBrCode] = useState<string | null>(null);
   const [pixCopiado, setPixCopiado] = useState(false);
   const [pixLinkGerado, setPixLinkGerado] = useState<string | null>(null);
@@ -480,6 +497,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     setPixLinkGerado(null);
     pixLinkPromiseRef.current = null;
     setCopied(false);
+    setShowProximaBanner(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fatura.id]);
 
@@ -607,6 +625,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       setShowSalvarEnvio(true);
+      if (proximaParcela) setShowProximaBanner(true);
     } else {
       toast({ title: "Erro ao copiar", description: "Selecione o texto manualmente e copie.", variant: "destructive" });
     }
@@ -645,6 +664,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
         queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() }),
       ]);
       toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios e Ações." });
+      if (proximaParcela) setShowProximaBanner(true);
     } catch {
       toast({ title: "Erro ao salvar", variant: "destructive" });
     } finally {
@@ -680,6 +700,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     const fullPhone = phone.startsWith("55") && phone.length >= 12 ? phone : `55${phone}`;
     const url = `https://wa.me/${fullPhone}?text=${encodeURIComponent(mensagemFinal)}`;
     window.open(url, "_blank");
+    if (proximaParcela) setShowProximaBanner(true);
 
     // Registra no histórico de mensagens do cliente (com a mensagem final contendo o link real)
     registrar.mutate(
@@ -924,6 +945,35 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
               Abrir no WhatsApp Web
             </Button>
           </div>
+
+          {/* Banner: próxima parcela */}
+          {showProximaBanner && proximaParcela && onProximaFatura && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  Próxima parcela não enviada
+                </span>
+                <span className="text-xs text-emerald-700 truncate">
+                  {proximaParcela.parcelaAtual && proximaParcela.parcelaTotal
+                    ? `Parcela ${proximaParcela.parcelaAtual}/${proximaParcela.parcelaTotal} — `
+                    : ""}
+                  Venc. {formatDataPtBR(proximaParcela.vencimento)} · {formatMoeda(proximaParcela.valor)}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shrink-0 text-xs h-8 px-3"
+                onClick={() => {
+                  setShowProximaBanner(false);
+                  onProximaFatura(proximaParcela, tipoSelecionado);
+                }}
+              >
+                Ir para próxima
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
 

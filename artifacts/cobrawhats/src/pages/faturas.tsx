@@ -856,6 +856,7 @@ export default function Faturas() {
     try { return JSON.parse(config.chavesPixConfig) as ChavePix[]; } catch { return []; }
   }, [config?.chavesPixConfig]);
   const [composerFatura, setComposerFatura] = useState<Fatura | null>(null);
+  const [composerTipoInicial, setComposerTipoInicial] = useState<string | undefined>(undefined);
   const [infinitepayComposerFatura, setInfinitepayComposerFatura] = useState<Fatura | null>(null);
   const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
 
@@ -1930,9 +1931,14 @@ export default function Faturas() {
       {composerFatura && (
         <FaturaComposerDialog
           open={true}
-          onOpenChange={(open) => { if (!open) setComposerFatura(null); }}
+          onOpenChange={(open) => { if (!open) { setComposerFatura(null); setComposerTipoInicial(undefined); } }}
           fatura={composerFatura}
           nomeEmpresa={config?.nomeEmpresa}
+          tipoInicial={composerTipoInicial as any}
+          onProximaFatura={(proxima, tipo) => {
+            setComposerFatura(proxima);
+            setComposerTipoInicial(tipo as any);
+          }}
         />
       )}
 
