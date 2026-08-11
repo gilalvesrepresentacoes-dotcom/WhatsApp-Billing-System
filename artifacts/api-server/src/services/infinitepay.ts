@@ -104,7 +104,7 @@ function montarDescricaoItem(
 
   if (partes.length === 0) return descricaoBase.slice(0, 100);
 
-  const sufixo = " · " + partes.join(" · ");
+  const sufixo = " | " + partes.join(" | ");
   const maxBase = 100 - sufixo.length;
   const base = descricaoBase.slice(0, Math.max(maxBase, 10));
   return (base + sufixo).slice(0, 100);
