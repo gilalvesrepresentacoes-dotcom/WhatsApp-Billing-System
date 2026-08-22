@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
+import QRCode from "qrcode";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
 import { db, pixExtracoesTable, clientesTable, configuracoesTable, faturasTable } from "@workspace/db";
@@ -101,11 +102,18 @@ function fmtTelefone(tel: string): string {
   return t;
 }
 
-function gerarPixHtml(
+async function gerarPixHtml(
   row: typeof pixExtracoesTable.$inferSelect,
   config: { nomeEmpresa: string; numeroWhatsapp: string | null } | null,
   baseUrl: string,
-): string {
+): Promise<string> {
+  const qrSvg = await QRCode.toString(row.pixCode, {
+    type: "svg",
+    margin: 2,
+    width: 220,
+    color: { dark: "#000000", light: "#ffffff" },
+  });
+
   const nomeEmpresaRaw = config?.nomeEmpresa ?? "Sabbath Profissional Moc";
   const nomeEmpresa = escapeHtml(nomeEmpresaRaw);
   const wppNum = (config?.numeroWhatsapp ?? "5538999338918").replace(/\D/g, "");
@@ -196,6 +204,11 @@ function gerarPixHtml(
     .btn-copy:hover { background: #15803d; }
     .btn-copy:active { transform: scale(.97); background: #166534; }
     .btn-copy.copied { background: #f0fdf4; color: #16a34a; border: 2px solid #bbf7d0; }
+    .qr-section { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; }
+    .qr-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; color: #9ca3af; text-transform: uppercase; }
+    .qr-wrap { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; display: inline-flex; }
+    .qr-wrap svg { display: block; width: 200px; height: 200px; }
+    .qr-hint { font-size: 11px; color: #9ca3af; text-align: center; }
     .instructions { font-size: 12px; color: #9ca3af; text-align: center; line-height: 1.6; }
     .instructions strong { color: #6b7280; }
     footer { margin-top: 24px; font-size: 11px; color: #d1d5db; letter-spacing: .05em; }
@@ -276,6 +289,12 @@ function gerarPixHtml(
             <span class="info-box-value">${parcelaFmt}</span>
           </div>` : ""}
         </div>` : ""}
+
+        <div class="qr-section">
+          <p class="qr-label">QR Code PIX</p>
+          <div class="qr-wrap">${qrSvg}</div>
+          <p class="qr-hint">Aponte a câmera do seu banco para o QR Code</p>
+        </div>
 
         <div>
           <p class="code-label">Código Copia e Cola</p>
@@ -407,7 +426,7 @@ router.get("/px/:code", async (req, res): Promise<void> => {
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
-    res.send(gerarPixHtml(row, config ?? null, getBaseUrl()));
+    res.send(await gerarPixHtml(row, config ?? null, getBaseUrl()));
   } catch (e) {
     logger.error({ err: e }, "Erro ao servir página PIX pública");
     res.status(500).send("Erro interno");
@@ -429,7 +448,7 @@ router.get("/pix/link/:token", async (req, res): Promise<void> => {
       }).from(configuracoesTable).limit(1).catch(() => [null]);
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      res.send(gerarPixHtml(row, config ?? null, getBaseUrl()));
+      res.send(await gerarPixHtml(row, config ?? null, getBaseUrl()));
       return;
     }
 
