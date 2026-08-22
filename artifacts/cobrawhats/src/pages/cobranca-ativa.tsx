@@ -32,7 +32,7 @@ import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { PixCopiaColaDialog } from "@/components/PixCopiaColaDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
@@ -579,13 +579,31 @@ export default function CobrancaAtiva() {
     const ids = Array.from(selectedIds);
     setLoteProgress({ label: "Registrando boletos Cora", total: ids.length, done: 0 });
     let ok = 0;
+    const reemissoes: Array<{ id: number; aviso: ReturnType<typeof formatReemissaoToast> }> = [];
     for (const id of ids) {
-      try { await emitirBoleto.mutateAsync({ id }); ok++; } catch { /* ignora */ }
+      try {
+        const res = await emitirBoleto.mutateAsync({ id });
+        ok++;
+        if (res.reemissao) {
+          reemissoes.push({ id, aviso: formatReemissaoToast(res.reemissao) });
+        }
+      } catch { /* ignora */ }
       setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
     }
     await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
     setLoteProgress(null);
-    toast({ title: "Boletos Cora registrados", description: `${ok} de ${ids.length} registrados com sucesso.` });
+    if (reemissoes.length > 0) {
+      const descricao = reemissoes
+        .map(({ id, aviso }) => `Fatura #${id}: ${aviso.title}${aviso.description ? ` — ${aviso.description}` : ""}`)
+        .join("\n");
+      toast({
+        title: `${reemissoes.length} boleto${reemissoes.length > 1 ? "s" : ""} reemitido${reemissoes.length > 1 ? "s" : ""}`,
+        description: descricao,
+        variant: reemissoes.some(({ aviso }) => aviso.variant === "destructive") ? "destructive" : undefined,
+      });
+    } else {
+      toast({ title: "Boletos Cora registrados", description: `${ok} de ${ids.length} registrados com sucesso.` });
+    }
   }
 
   async function handleSincronizarLote() {
@@ -631,9 +649,11 @@ export default function CobrancaAtiva() {
 
   async function handleEmitirBoleto(fatura: Fatura) {
     try {
-      await emitirBoleto.mutateAsync({ id: fatura.id });
+      const res = await emitirBoleto.mutateAsync({ id: fatura.id });
       await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-      toast({ title: "Boleto Cora emitido com sucesso!" });
+      toast(res?.reemissao
+        ? formatReemissaoToast(res.reemissao)
+        : { title: "Boleto Cora emitido com sucesso!" });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao emitir boleto";
       toast({ title: "Erro ao emitir boleto", description: msg, variant: "destructive" });
