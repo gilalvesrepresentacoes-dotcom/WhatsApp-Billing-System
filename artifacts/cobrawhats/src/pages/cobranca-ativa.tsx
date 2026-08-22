@@ -163,6 +163,49 @@ interface FaturaComSugestao {
   diasInfo: string;
 }
 
+type ModoBusca = "cliente" | "titulo";
+
+interface ResumoCliente {
+  clienteId: number;
+  nome: string;
+  faturas: FaturaComSugestao[];
+  totalOriginal: number;
+  totalAtualizado: number;
+  multa: number;
+  juros: number;
+}
+
+function calcularValorAtualizado(fatura: Fatura) {
+  const numero = (valor: unknown) => {
+    const n = typeof valor === "number"
+      ? valor
+      : parseFloat(String(valor ?? "0").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const base = numero(fatura.valor);
+  const atraso = fatura.status !== "pago" && fatura.diasAtraso > 0;
+  const multaFixa = numero(fatura.multaR);
+  const multaPercentual = numero(fatura.multaPercent);
+  const jurosFixo = numero(fatura.jurosR);
+  const jurosMensal = numero(fatura.jurosMensalPercent);
+  const multa = atraso
+    ? multaFixa > 0 ? multaFixa : base * multaPercentual / 100
+    : 0;
+  const juros = atraso
+    ? jurosFixo > 0 ? jurosFixo : base * jurosMensal / 100 * fatura.diasAtraso / 30
+    : 0;
+  const total = Math.max(
+    0,
+    base - numero(fatura.descontoR) - numero(fatura.abatimentoR) +
+      multa + juros + numero(fatura.acrescimoR)
+  );
+  return {
+    total: Math.round(total * 100) / 100,
+    multa: Math.round(multa * 100) / 100,
+    juros: Math.round(juros * 100) / 100,
+  };
+}
+
 function sugerirTipo(f: Fatura, crit?: CriteriosCobranca): TipoMensagem | null {
   const tipo = determinaTipoMensagem(f.diasAtraso, f.diasParaVencer ?? null, crit);
   if (!tipo || !TIPOS_ATIVOS.includes(tipo as TipoMensagem)) return null;
@@ -188,6 +231,7 @@ export default function CobrancaAtiva() {
   const [, navigate] = useLocation();
 
   const [search, setSearch] = useState("");
+  const [modoBusca, setModoBusca] = useState<ModoBusca>("cliente");
   const [filtroTipo, setFiltroTipo] = useState<TipoMensagem | "todos">("todos");
   const [composerFatura, setComposerFatura] = useState<FaturaComSugestao | null>(null);
   const [selectedFatura, setSelectedFatura] = useState<Fatura | null>(null);
@@ -278,15 +322,77 @@ export default function CobrancaAtiva() {
   }, [faturas]);
 
   const filtradas = useMemo(() => {
-    return sugestoes.filter((s) => {
-      if (filtroTipo !== "todos" && s.tipo !== filtroTipo) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        if (!s.fatura.clienteNome.toLowerCase().includes(q)) return false;
+    const termo = search.trim().toLowerCase();
+    if (!termo) {
+      return sugestoes.filter((s) => filtroTipo === "todos" || s.tipo === filtroTipo);
+    }
+
+    const correspondencias = sugestoes.filter(({ fatura }) => {
+      if (modoBusca === "cliente") {
+        return fatura.clienteNome.toLowerCase().includes(termo);
       }
-      return true;
+      const parcela = fatura.parcelaAtual && fatura.parcelaTotal
+        ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+        : "";
+      return [
+        fatura.id,
+        fatura.numeroPedido ?? "",
+        fatura.descricao ?? "",
+        parcela,
+        `pedido ${fatura.numeroPedido ?? ""}`,
+        `parcela ${parcela}`,
+      ].some((valor) => String(valor).toLowerCase().includes(termo));
     });
-  }, [sugestoes, filtroTipo, search]);
+
+    // Na consulta por título, ao encontrar um título, exibe todos os títulos
+    // sugeridos do mesmo cliente para facilitar a cobrança agrupada.
+    const clientesEncontrados = modoBusca === "titulo"
+      ? new Set(correspondencias.map(({ fatura }) => fatura.clienteId))
+      : null;
+
+    return sugestoes.filter((s) => {
+      const encontrado = modoBusca === "titulo"
+        ? clientesEncontrados?.has(s.fatura.clienteId)
+        : correspondencias.some((item) => item.fatura.id === s.fatura.id);
+      if (!encontrado) return false;
+      return filtroTipo === "todos" || s.tipo === filtroTipo;
+    });
+  }, [sugestoes, filtroTipo, search, modoBusca]);
+
+  const resumosClientes = useMemo<ResumoCliente[]>(() => {
+    if (modoBusca !== "titulo" || !search.trim() || filtradas.length === 0) return [];
+    const porCliente = new Map<number, FaturaComSugestao[]>();
+    for (const item of filtradas) {
+      const atuais = porCliente.get(item.fatura.clienteId) ?? [];
+      atuais.push(item);
+      porCliente.set(item.fatura.clienteId, atuais);
+    }
+    return [...porCliente.entries()]
+      .filter(([, itens]) => itens.length > 1)
+      .map(([clienteId, itens]) => {
+        const valores = itens.map(({ fatura }) => {
+          const atualizado = calcularValorAtualizado(fatura);
+          return { original: Number(fatura.valor) || 0, ...atualizado };
+        });
+        return {
+          clienteId,
+          nome: itens[0].fatura.clienteNome,
+          faturas: itens,
+          totalOriginal: valores.reduce((total, item) => total + item.original, 0),
+          totalAtualizado: valores.reduce((total, item) => total + item.total, 0),
+          multa: valores.reduce((total, item) => total + item.multa, 0),
+          juros: valores.reduce((total, item) => total + item.juros, 0),
+        };
+      });
+  }, [modoBusca, search, filtradas]);
+
+  const selecionarCliente = (resumo: ResumoCliente) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      resumo.faturas.forEach(({ fatura }) => next.add(fatura.id));
+      return next;
+    });
+  };
 
   const contadores = useMemo(() => {
     const m: Partial<Record<TipoMensagem, number>> = {};
@@ -641,10 +747,41 @@ export default function CobrancaAtiva() {
       {/* Card com tabela — expande e rola internamente */}
       <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 pt-4 pb-3 flex flex-col sm:flex-row gap-2 border-b">
+          <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-1 shrink-0">
+            <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hidden lg:inline">
+              Buscar por
+            </span>
+            <button
+              type="button"
+              onClick={() => { setModoBusca("cliente"); setSearch(""); }}
+              className={cn(
+                "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                modoBusca === "cliente"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Cliente
+            </button>
+            <button
+              type="button"
+              onClick={() => { setModoBusca("titulo"); setSearch(""); }}
+              className={cn(
+                "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                modoBusca === "titulo"
+                  ? "bg-violet-100 text-violet-800 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Título/Pedido
+            </button>
+          </div>
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por cliente..."
+              placeholder={modoBusca === "cliente"
+                ? "Buscar por cliente..."
+                : "Buscar pedido, parcela ou descrição..."}
               className={search ? "pl-8 pr-8" : "pl-8"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -691,6 +828,83 @@ export default function CobrancaAtiva() {
             })}
           </div>
         </div>
+
+        {modoBusca === "titulo" && search.trim() && (
+          <div className="px-4 py-2 border-b bg-violet-50/60 text-xs text-violet-800 flex items-center gap-2">
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              Consulta por título: <strong>{filtradas.length} cobrança{filtradas.length !== 1 ? "s" : ""}</strong>
+              {resumosClientes.length > 0 && " — os demais títulos sugeridos do mesmo cliente também foram exibidos"}
+            </span>
+          </div>
+        )}
+
+        {resumosClientes.length > 0 && (
+          <div className="px-4 py-3 border-b bg-violet-50/35 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-foreground">Títulos em atraso encontrados</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Selecione todos para gerar uma cobrança agrupada
+                </p>
+              </div>
+              <Layers className="h-4 w-4 text-violet-600 shrink-0" />
+            </div>
+            <div className="grid gap-2 lg:grid-cols-2">
+              {resumosClientes.map((resumo) => {
+                const selecionados = resumo.faturas.filter(({ fatura }) => selectedIds.has(fatura.id)).length;
+                const todosSelecionados = selecionados === resumo.faturas.length;
+                return (
+                  <div key={resumo.clienteId} className="rounded-lg border border-violet-200 bg-background px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{resumo.nome}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {resumo.faturas.length} títulos · {resumo.faturas.map(({ fatura }) => (
+                            fatura.numeroPedido ? `#${fatura.numeroPedido}` : `Fatura ${fatura.id}`
+                          )).join(", ")}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={todosSelecionados ? "default" : "outline"}
+                        className="h-7 shrink-0 text-xs gap-1"
+                        onClick={() => {
+                          if (todosSelecionados) {
+                            setSelectedIds((prev) => {
+                              const next = new Set(prev);
+                              resumo.faturas.forEach(({ fatura }) => next.delete(fatura.id));
+                              return next;
+                            });
+                          } else {
+                            selecionarCliente(resumo);
+                          }
+                        }}
+                      >
+                        {todosSelecionados ? <CheckCheck className="h-3 w-3" /> : <CheckCheck className="h-3 w-3" />}
+                        {todosSelecionados ? "Selecionados" : "Selecionar todos"}
+                      </Button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                      <span><strong>{formatCurrency(resumo.totalAtualizado)}</strong> atualizado</span>
+                      <span className="text-muted-foreground">original {formatCurrency(resumo.totalOriginal)}</span>
+                      {resumo.multa > 0 && <span className="text-orange-700">multa {formatCurrency(resumo.multa)}</span>}
+                      {resumo.juros > 0 && <span className="text-orange-700">juros {formatCurrency(resumo.juros)}</span>}
+                      {selecionados > 0 && (
+                        <span className="text-violet-700 font-medium">{selecionados}/{resumo.faturas.length} selecionados</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {resumosClientes.some((resumo) => resumo.faturas.every(({ fatura }) => selectedIds.has(fatura.id))) && (
+              <p className="text-[11px] text-violet-700">
+                As ações <strong>Link Agrupado</strong> e <strong>Mensagem Agrupada</strong> aparecerão na barra de seleção acima da tabela.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Progress bar de operação em lote */}
         {loteProgress && (
