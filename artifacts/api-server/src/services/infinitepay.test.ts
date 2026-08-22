@@ -335,6 +335,33 @@ describe("emissão de checkout InfinitePay", () => {
     expect(payload.address.street).toBe("Avenida Paulista");
   });
 
+  it("usa o endereço principal quando o endereço de cobrança não tem CEP", async () => {
+    const clienteComCobrancaSemCep = {
+      ...clienteComEndereco,
+      logradouroCobranca: "Rua de cobrança",
+      numeroCobranca: "50",
+      bairroCobranca: "Centro",
+      cepCobranca: "",
+    } as Cliente;
+
+    await emitirLinkAgrupadoInfinitepay(
+      [{ id: 1, descricao: "Fatura de teste", valor: "100.00", vencimento: NAO_VENCIDA }],
+      clienteComCobrancaSemCep,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.address).toMatchObject({
+      cep: "01310100",
+      street: "Avenida Paulista",
+      neighborhood: "Bela Vista",
+      number: "1578",
+    });
+  });
+
   it("bloqueia a emissão quando o CEP existe, mas faltam campos obrigatórios do endereço", async () => {
     const clienteSemNumero = {
       ...clienteComEndereco,
@@ -351,7 +378,7 @@ describe("emissão de checkout InfinitePay", () => {
       clienteSemNumero,
       "lojadeTeste",
       "https://exemplo.com/webhook",
-    )).rejects.toThrow("informe o número");
+    )).rejects.toThrow("Endereço do cliente incompleto");
 
     expect(fetch).not.toHaveBeenCalled();
   });

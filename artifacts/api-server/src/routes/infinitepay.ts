@@ -152,10 +152,96 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
   }
 
   // Um link curto agrupado aponta para a primeira fatura do grupo, mas o
-  // checkout salvo é único e contém todos os itens selecionados. Não pode
-  // passar pelo fluxo individual abaixo, senão apenas essa fatura é cobrada.
+  // checkout salvo é único e contém todos os itens selecionados. Reemite o
+  // grupo quando o endereço mudou, mas nunca passa pelo fluxo individual.
   if (fatura.infinitepayOrderNsu?.startsWith("grupo-")) {
-    res.redirect(302, fatura.infinitepayLink);
+    if (fatura.status === "pago") {
+      res.redirect(302, fatura.infinitepayLink);
+      return;
+    }
+
+    const [clienteGrupo] = await db
+      .select()
+      .from(clientesTable)
+      .where(eq(clientesTable.id, fatura.clienteId));
+    let hashEnderecoGrupo: string | null = null;
+    try {
+      hashEnderecoGrupo = clienteGrupo ? obterHashEnderecoInfinitepay(clienteGrupo) : null;
+    } catch (err) {
+      const mensagem = err instanceof Error ? err.message : "Endereço do cliente inválido";
+      req.log.warn({ faturaId: id, err }, "Checkout agrupado bloqueado por endereço incompleto");
+      res.status(422).send(mensagem);
+      return;
+    }
+
+    const grupo = await db
+      .select()
+      .from(faturasTable)
+      .where(eq(faturasTable.infinitepayOrderNsu, fatura.infinitepayOrderNsu));
+    const grupoPodeSerReemitido =
+      grupo.length > 0 &&
+      grupo.every((item) => item.status !== "pago");
+    const enderecoGrupoFoiAtualizado =
+      hashEnderecoGrupo !== null &&
+      grupo.some((item) => item.infinitepayAddressHash !== hashEnderecoGrupo);
+
+    if (!grupoPodeSerReemitido || !enderecoGrupoFoiAtualizado || !clienteGrupo) {
+      res.redirect(302, fatura.infinitepayLink);
+      return;
+    }
+
+    try {
+      const [configRow] = await db.select().from(configuracoesTable).limit(1);
+      const handle = process.env["INFINITEPAY_HANDLE"] ?? configRow?.infinitepayHandle ?? null;
+      if (!handle) {
+        res.redirect(302, fatura.infinitepayLink);
+        return;
+      }
+
+      const domains = process.env["REPLIT_DOMAINS"]?.split(",")[0];
+      const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
+      const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
+      const result = await emitirLinkAgrupadoInfinitepay(
+        grupo.map((item) => ({
+          id: item.id,
+          descricao: item.descricao,
+          valor: item.valor,
+          vencimento: item.vencimento,
+          descontoR: item.descontoR,
+          abatimentoR: item.abatimentoR,
+          multaR: item.multaR,
+          multaPercent: item.multaPercent,
+          jurosR: item.jurosR,
+          jurosMensalPercent: item.jurosMensalPercent,
+          acrescimoR: item.acrescimoR,
+        })),
+        clienteGrupo,
+        handle,
+        webhookUrl,
+      );
+
+      for (const item of grupo) {
+        await db
+          .update(faturasTable)
+          .set({
+            infinitepayLink: result.link,
+            infinitepayOrderNsu: result.orderNsu,
+            infinitepaySlug: result.slug ?? null,
+            infinitepayStatus: "emitido",
+            infinitepayAddressHash: result.addressHash,
+          })
+          .where(eq(faturasTable.id, item.id));
+      }
+
+      req.log.info(
+        { faturaIds: grupo.map((item) => item.id), total: result.total },
+        "Checkout InfinitePay agrupado atualizado com endereço",
+      );
+      res.redirect(302, result.link);
+    } catch (err) {
+      req.log.error({ err, faturaId: id }, "Erro ao atualizar checkout agrupado — usando link armazenado");
+      res.redirect(302, fatura.infinitepayLink);
+    }
     return;
   }
 

@@ -32,47 +32,69 @@ type InfinitepayAddress = {
   hash: string;
 };
 
-function montarEnderecoInfinitepay(cliente: Cliente): InfinitepayAddress | null {
-  const useCobranca = !!cliente.logradouroCobranca;
-  const cep = (useCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
-  const street = (useCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
-  const number = (useCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
-  const complement = (useCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
-  const neighborhood = (useCobranca ? cliente.bairroCobranca : null) ?? cliente.bairro;
-  const cleanCep = cep?.replace(/\D/g, "");
+type AddressSource = {
+  cep: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+};
 
-  if (!cleanCep) return null;
-  if (cleanCep.length !== 8) {
-    throw new Error("CEP do cliente inválido: informe um CEP com 8 dígitos");
-  }
+function montarEnderecoDeFonte(fonte: AddressSource): InfinitepayAddress | null {
+  const cep = fonte.cep?.replace(/\D/g, "");
+  const street = fonte.street?.trim();
+  const number = fonte.number?.trim();
+  const neighborhood = fonte.neighborhood?.trim();
 
-  const streetValue = street?.trim();
-  const neighborhoodValue = neighborhood?.trim();
-  const numberValue = number?.trim();
-  if (!streetValue || streetValue.length < 2) {
-    throw new Error("Endereço do cliente incompleto: informe o logradouro");
-  }
-  if (!neighborhoodValue) {
-    throw new Error("Endereço do cliente incompleto: informe o bairro");
-  }
-  if (!numberValue) {
-    throw new Error("Endereço do cliente incompleto: informe o número");
+  if (!cep || cep.length !== 8 || !street || street.length < 2 || !number || !neighborhood) {
+    return null;
   }
 
-  // A InfinitePay documenta somente estes campos no objeto address.
-  // Cidade e estado são preenchidos pelo checkout a partir do CEP.
   const data: Record<string, string> = {
-    cep: cleanCep,
-    street: streetValue,
-    neighborhood: neighborhoodValue,
-    number: numberValue,
-    complement: complement?.trim() ?? "",
+    cep,
+    street,
+    neighborhood,
+    number,
+    complement: fonte.complement?.trim() ?? "",
   };
 
   return {
     data,
     hash: createHash("sha256").update(JSON.stringify(data)).digest("hex"),
   };
+}
+
+function montarEnderecoInfinitepay(cliente: Cliente): InfinitepayAddress | null {
+  const enderecoCobranca: AddressSource = {
+    cep: cliente.cepCobranca,
+    street: cliente.logradouroCobranca,
+    number: cliente.numeroCobranca,
+    complement: cliente.complementoCobranca,
+    neighborhood: cliente.bairroCobranca,
+  };
+  const enderecoPrincipal: AddressSource = {
+    cep: cliente.cep,
+    street: cliente.logradouro,
+    number: cliente.numero,
+    complement: cliente.complemento,
+    neighborhood: cliente.bairro,
+  };
+
+  // O endereço de cobrança só tem prioridade quando está completo. Caso seu
+  // CEP esteja em branco, usa o endereço principal do cliente.
+  const completo = montarEnderecoDeFonte(enderecoCobranca) ??
+    montarEnderecoDeFonte(enderecoPrincipal);
+  if (completo) return completo;
+
+  const cepInformado = enderecoCobranca.cep?.replace(/\D/g, "") ||
+    enderecoPrincipal.cep?.replace(/\D/g, "");
+  if (!cepInformado) return null;
+
+  if (cepInformado.length !== 8) {
+    throw new Error("CEP do cliente inválido: informe um CEP com 8 dígitos");
+  }
+
+  throw new Error("Endereço do cliente incompleto: informe logradouro, bairro e número");
 }
 
 export function obterHashEnderecoInfinitepay(cliente: Cliente): string | null {
