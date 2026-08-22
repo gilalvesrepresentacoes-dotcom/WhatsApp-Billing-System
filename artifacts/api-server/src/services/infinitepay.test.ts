@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { calcularDetalhesEfetivos } from "./infinitepay.js";
+import type { Cliente, Fatura } from "@workspace/db/schema";
+import {
+  calcularDetalhesEfetivos,
+  emitirLinkAgrupadoInfinitepay,
+  emitirLinkInfinitepay,
+} from "./infinitepay.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -259,5 +264,76 @@ describe("calcularDetalhesEfetivos", () => {
       expect(det.estaVencida).toBe(false);
       expect(det.multa).toBe(0);
     });
+  });
+});
+
+describe("emissão de checkout InfinitePay", () => {
+  const clienteComEndereco = {
+    id: 1,
+    nome: "Cliente de teste",
+    telefone: "11999998888",
+    cep: "01310-100",
+    logradouro: "Avenida Paulista",
+    numero: "1578",
+    complemento: "Sala 10",
+    bairro: "Bela Vista",
+    cidade: "São Paulo",
+    estado: "SP",
+  } as unknown as Cliente;
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        link: "https://checkout.infinitepay.io/exemplo",
+        order_nsu: "nsu-teste",
+      }),
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("envia o CEP e os demais campos de endereço no checkout individual", async () => {
+    await emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      clienteComEndereco,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.address).toEqual({
+      cep: "01310100",
+      street: "Avenida Paulista",
+      number: "1578",
+      complement: "Sala 10",
+      neighborhood: "Bela Vista",
+      city: "São Paulo",
+      state: "SP",
+    });
+  });
+
+  it("envia o CEP e os demais campos de endereço no checkout agrupado", async () => {
+    await emitirLinkAgrupadoInfinitepay(
+      [{ id: 1, descricao: "Fatura de teste", valor: "100.00", vencimento: NAO_VENCIDA }],
+      clienteComEndereco,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.address.cep).toBe("01310100");
+    expect(payload.address.street).toBe("Avenida Paulista");
   });
 });

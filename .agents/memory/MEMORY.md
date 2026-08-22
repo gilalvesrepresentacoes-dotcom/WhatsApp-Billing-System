@@ -1,1 +1,2 @@
 - [Grouped InfinitePay Link](grouped-infinitepay.md) — NSU format `grupo-id1_id2-ts`; webhook parses IDs to bulk-mark paid; button visible only when 2+ same-client faturas selected.
+- [InfinitePay address sync](infinitepay-address-sync.md) — hosted checkout links snapshot customer address; refresh individual links when the saved address changes.

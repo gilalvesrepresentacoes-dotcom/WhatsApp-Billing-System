@@ -8,6 +8,7 @@ import {
   emitirLinkInfinitepay,
   emitirLinkAgrupadoInfinitepay,
   calcularDetalhesEfetivos,
+  obterHashEnderecoInfinitepay,
 } from "../services/infinitepay";
 
 // Cache em memória para links dinâmicos (evita chamada à API InfinitePay a cada clique)
@@ -164,6 +165,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const [clienteAtual] = await db
+    .select()
+    .from(clientesTable)
+    .where(eq(clientesTable.id, fatura.clienteId));
+  const addressHashAtual = clienteAtual ? obterHashEnderecoInfinitepay(clienteAtual) : null;
+  const enderecoFoiAtualizado =
+    addressHashAtual !== null && addressHashAtual !== fatura.infinitepayAddressHash;
+
   // Verifica se está vencida e tem multa/juros configurados
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
@@ -175,15 +184,16 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     parseFloat(fatura.jurosMensalPercent ?? "0") > 0 ||
     parseFloat(fatura.jurosR      ?? "0") > 0;
 
-  // Sem encargos ou dentro do prazo: redireciona ao link armazenado
-  if (!estaVencida || !temEncargos) {
+  // Sem encargos ou dentro do prazo: redireciona ao link armazenado, salvo
+  // se o endereço mudou desde que o checkout foi emitido.
+  if ((!estaVencida || !temEncargos) && !enderecoFoiAtualizado) {
     res.redirect(302, fatura.infinitepayLink);
     return;
   }
 
   // Fatura vencida com encargos — verifica cache antes de chamar a API
   const cached = linkCache.get(id);
-  if (cached && cached.expiresAt > Date.now()) {
+  if (!enderecoFoiAtualizado && cached && cached.expiresAt > Date.now()) {
     res.redirect(302, cached.link);
     return;
   }
@@ -193,7 +203,7 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
   const valorCentavosAtual = Math.round(det.efetivo * 100);
 
   // Se o valor calculado for o mesmo do cache anterior (mesmo que expirado), reutiliza
-  if (cached && cached.valorCentavos === valorCentavosAtual) {
+  if (!enderecoFoiAtualizado && cached && cached.valorCentavos === valorCentavosAtual) {
     linkCache.set(id, { ...cached, expiresAt: Date.now() + CACHE_TTL_MS });
     res.redirect(302, cached.link);
     return;
@@ -209,12 +219,7 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
       return;
     }
 
-    const [cliente] = await db
-      .select()
-      .from(clientesTable)
-      .where(eq(clientesTable.id, fatura.clienteId));
-
-    if (!cliente) {
+    if (!clienteAtual) {
       res.redirect(302, fatura.infinitepayLink);
       return;
     }
@@ -223,7 +228,7 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
     const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
 
-    const result = await emitirLinkInfinitepay(fatura, cliente, handle, webhookUrl);
+    const result = await emitirLinkInfinitepay(fatura, clienteAtual, handle, webhookUrl);
 
     // Persiste novo link e NSU no banco
     await db
@@ -233,6 +238,7 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
         infinitepayOrderNsu: result.orderNsu,
         infinitepaySlug: result.slug ?? null,
         infinitepayStatus: "emitido",
+        infinitepayAddressHash: result.addressHash,
       })
       .where(eq(faturasTable.id, id));
 
@@ -303,6 +309,7 @@ router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Pr
         infinitepayOrderNsu: result.orderNsu,
         infinitepaySlug: result.slug ?? null,
         infinitepayStatus: "emitido",
+        infinitepayAddressHash: result.addressHash,
         linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, id));
@@ -395,6 +402,7 @@ router.post("/infinitepay/agrupado", requireAuth, async (req, res): Promise<void
           infinitepayOrderNsu: result.orderNsu,
           infinitepaySlug: result.slug ?? null,
           infinitepayStatus: "emitido",
+          infinitepayAddressHash: result.addressHash,
           linkPagamento: shortLink,
         })
         .where(eq(faturasTable.id, f.id));
@@ -450,6 +458,7 @@ export async function emitirLinkInfinitepayParaFatura(
         infinitepayOrderNsu: result.orderNsu,
         infinitepaySlug: result.slug ?? null,
         infinitepayStatus: "emitido",
+        infinitepayAddressHash: result.addressHash,
         linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, faturaId));

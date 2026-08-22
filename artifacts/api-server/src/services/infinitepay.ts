@@ -1,4 +1,5 @@
 import type { Fatura, Cliente } from "@workspace/db/schema";
+import { createHash } from "node:crypto";
 // Cliente é mantido na assinatura para compatibilidade com chamadores existentes
 import { logger } from "../lib/logger";
 
@@ -16,6 +17,7 @@ export interface InfinitepayLinkResult {
   link: string;
   orderNsu: string;
   slug?: string;
+  addressHash: string | null;
 }
 
 // InfinitePay usa phone_number no formato E.164: +5511999887766
@@ -23,6 +25,42 @@ function formatarTelefoneE164(telefone: string): string {
   const digits = telefone.replace(/\D/g, "");
   if (digits.startsWith("55") && digits.length >= 12) return `+${digits}`;
   return `+55${digits}`;
+}
+
+type InfinitepayAddress = {
+  data: Record<string, string>;
+  hash: string;
+};
+
+function montarEnderecoInfinitepay(cliente: Cliente): InfinitepayAddress | null {
+  const useCobranca = !!cliente.logradouroCobranca;
+  const cep = (useCobranca ? cliente.cepCobranca : null) ?? cliente.cep;
+  const street = (useCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
+  const number = (useCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
+  const complement = (useCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
+  const neighborhood = (useCobranca ? cliente.bairroCobranca : null) ?? cliente.bairro;
+  const city = (useCobranca ? cliente.cidadeCobranca : null) ?? cliente.cidade;
+  const state = (useCobranca ? cliente.estadoCobranca : null) ?? cliente.estado;
+  const cleanCep = cep?.replace(/\D/g, "");
+
+  if (!cleanCep) return null;
+
+  const data: Record<string, string> = { cep: cleanCep };
+  if (street && street.trim().length >= 2) data.street = street.trim();
+  if (number) data.number = number;
+  if (complement) data.complement = complement;
+  if (neighborhood) data.neighborhood = neighborhood;
+  if (city) data.city = city;
+  if (state) data.state = state;
+
+  return {
+    data,
+    hash: createHash("sha256").update(JSON.stringify(data)).digest("hex"),
+  };
+}
+
+export function obterHashEnderecoInfinitepay(cliente: Cliente): string | null {
+  return montarEnderecoInfinitepay(cliente)?.hash ?? null;
 }
 
 /**
@@ -204,29 +242,8 @@ export async function emitirLinkInfinitepay(
   }
   payload.customer = customerData;
 
-  // Inclui endereço para pular etapa "Entrega" quando disponível
-  // logradouro é obrigatório: CEPs de logradouro (grandes cidades) a InfinitePay auto-preenche,
-  // mas CEPs gerais (cidades pequenas, ex: 39390-000) não permitem inferir a rua — sem o campo
-  // "street" a etapa Entrega fica presa com "O endereço é obrigatório".
-  const useCobranca = !!cliente.logradouroCobranca;
-  const cep        = (useCobranca ? cliente.cepCobranca        : null) ?? cliente.cep;
-  const logradouro = (useCobranca ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
-  const numero     = (useCobranca ? cliente.numeroCobranca     : null) ?? cliente.numero;
-  const complemento= (useCobranca ? cliente.complementoCobranca: null) ?? cliente.complemento;
-  const bairro     = (useCobranca ? cliente.bairroCobranca     : null) ?? cliente.bairro;
-  const cidade     = (useCobranca ? cliente.cidadeCobranca     : null) ?? cliente.cidade;
-  const estado     = (useCobranca ? cliente.estadoCobranca     : null) ?? cliente.estado;
-  if (cep) {
-    const addressData: Record<string, string> = { cep: cep.replace(/\D/g, "") };
-    // InfinitePay exige street com mínimo 2 caracteres — omite se muito curto
-    if (logradouro && logradouro.trim().length >= 2) addressData.street = logradouro.trim();
-    if (numero)      addressData.number       = numero;
-    if (complemento) addressData.complement   = complemento;
-    if (bairro)      addressData.neighborhood = bairro;
-    if (cidade)      addressData.city         = cidade;
-    if (estado)      addressData.state        = estado;
-    payload.address = addressData;
-  }
+  const address = montarEnderecoInfinitepay(cliente);
+  if (address) payload.address = address.data;
 
   if (redirectUrl) {
     payload.redirect_url = redirectUrl;
@@ -262,6 +279,7 @@ export async function emitirLinkInfinitepay(
     link,
     orderNsu: data.order_nsu ?? orderNsu,
     slug: data.slug,
+    addressHash: address?.hash ?? null,
   };
 }
 
@@ -316,25 +334,8 @@ export async function emitirLinkAgrupadoInfinitepay(
   if (documento) customerData.document = documento.replace(/\D/g, "");
   payload.customer = customerData;
 
-  const useCobranca2 = !!cliente.logradouroCobranca;
-  const cep2        = (useCobranca2 ? cliente.cepCobranca        : null) ?? cliente.cep;
-  const logradouro2 = (useCobranca2 ? cliente.logradouroCobranca : null) ?? cliente.logradouro;
-  const numero2     = (useCobranca2 ? cliente.numeroCobranca     : null) ?? cliente.numero;
-  const complemento2= (useCobranca2 ? cliente.complementoCobranca: null) ?? cliente.complemento;
-  const bairro2     = (useCobranca2 ? cliente.bairroCobranca     : null) ?? cliente.bairro;
-  const cidade2     = (useCobranca2 ? cliente.cidadeCobranca     : null) ?? cliente.cidade;
-  const estado2     = (useCobranca2 ? cliente.estadoCobranca     : null) ?? cliente.estado;
-  if (cep2) {
-    const addressData: Record<string, string> = { cep: cep2.replace(/\D/g, "") };
-    // InfinitePay exige street com mínimo 2 caracteres — omite se muito curto
-    if (logradouro2 && logradouro2.trim().length >= 2) addressData.street = logradouro2.trim();
-    if (numero2)      addressData.number       = numero2;
-    if (complemento2) addressData.complement   = complemento2;
-    if (bairro2)      addressData.neighborhood = bairro2;
-    if (cidade2)      addressData.city         = cidade2;
-    if (estado2)      addressData.state        = estado2;
-    payload.address = addressData;
-  }
+  const address = montarEnderecoInfinitepay(cliente);
+  if (address) payload.address = address.data;
 
   const resp = await fetch(`${API_BASE}/links`, {
     method: "POST",
@@ -365,6 +366,7 @@ export async function emitirLinkAgrupadoInfinitepay(
     link,
     orderNsu: data.order_nsu ?? orderNsu,
     slug: data.slug,
+    addressHash: address?.hash ?? null,
     total,
   };
 }
