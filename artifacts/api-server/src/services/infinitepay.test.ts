@@ -317,8 +317,6 @@ describe("emissão de checkout InfinitePay", () => {
       number: "1578",
       complement: "Sala 10",
       neighborhood: "Bela Vista",
-      city: "São Paulo",
-      state: "SP",
     });
   });
 
@@ -335,5 +333,26 @@ describe("emissão de checkout InfinitePay", () => {
 
     expect(payload.address.cep).toBe("01310100");
     expect(payload.address.street).toBe("Avenida Paulista");
+  });
+
+  it("bloqueia a emissão quando o CEP existe, mas faltam campos obrigatórios do endereço", async () => {
+    const clienteSemNumero = {
+      ...clienteComEndereco,
+      numero: null,
+    } as Cliente;
+
+    await expect(emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      clienteSemNumero,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    )).rejects.toThrow("informe o número");
+
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

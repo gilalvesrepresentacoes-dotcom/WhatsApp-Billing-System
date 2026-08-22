@@ -4,8 +4,8 @@ description: Keep hosted checkout address data aligned with the customer's curre
 ---
 
 ## Rule
-An InfinitePay checkout is a snapshot: it receives the customer address only when the link is created. Store a hash of the normalized address payload with the fatura and refresh an unpaid individual short-link checkout when the customer now has a non-empty address hash that differs from the stored value.
+An InfinitePay checkout is a snapshot: it receives the customer address only when the link is created. Its documented address payload is `cep`, `street`, `neighborhood`, `number`, and `complement`, with CEP normalized to eight digits. Store a hash of that exact payload with the fatura and refresh an unpaid individual short-link checkout when the customer now has a non-empty address hash that differs from the stored value.
 
 **Why:** Editing a customer's CEP or street cannot modify an already-created InfinitePay checkout, so a short link otherwise keeps opening a stale checkout without the newly registered address.
 
-**How to apply:** Compute the hash from the exact `address` payload sent to InfinitePay. Do not use a raw address as the marker. New individual and grouped checkout emissions store it; public grouped redirects must preserve their existing group checkout rather than falling into the individual refresh path.
+**How to apply:** Require CEP, logradouro, bairro, and número whenever a CEP is supplied; block incomplete emission with a clear error rather than sending a partial address. Compute the hash from the exact `address` payload, not raw address data. New individual and grouped checkout emissions store it; public grouped redirects must preserve their existing group checkout rather than falling into the individual refresh path.

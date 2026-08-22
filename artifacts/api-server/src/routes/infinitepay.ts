@@ -169,7 +169,15 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     .select()
     .from(clientesTable)
     .where(eq(clientesTable.id, fatura.clienteId));
-  const addressHashAtual = clienteAtual ? obterHashEnderecoInfinitepay(clienteAtual) : null;
+  let addressHashAtual: string | null = null;
+  try {
+    addressHashAtual = clienteAtual ? obterHashEnderecoInfinitepay(clienteAtual) : null;
+  } catch (err) {
+    const mensagem = err instanceof Error ? err.message : "Endereço do cliente inválido";
+    req.log.warn({ faturaId: id, err }, "Checkout InfinitePay bloqueado por endereço incompleto");
+    res.status(422).send(mensagem);
+    return;
+  }
   const enderecoFoiAtualizado =
     addressHashAtual !== null && addressHashAtual !== fatura.infinitepayAddressHash;
 

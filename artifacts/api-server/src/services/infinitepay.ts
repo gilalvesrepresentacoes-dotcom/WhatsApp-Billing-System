@@ -39,19 +39,35 @@ function montarEnderecoInfinitepay(cliente: Cliente): InfinitepayAddress | null 
   const number = (useCobranca ? cliente.numeroCobranca : null) ?? cliente.numero;
   const complement = (useCobranca ? cliente.complementoCobranca : null) ?? cliente.complemento;
   const neighborhood = (useCobranca ? cliente.bairroCobranca : null) ?? cliente.bairro;
-  const city = (useCobranca ? cliente.cidadeCobranca : null) ?? cliente.cidade;
-  const state = (useCobranca ? cliente.estadoCobranca : null) ?? cliente.estado;
   const cleanCep = cep?.replace(/\D/g, "");
 
   if (!cleanCep) return null;
+  if (cleanCep.length !== 8) {
+    throw new Error("CEP do cliente inválido: informe um CEP com 8 dígitos");
+  }
 
-  const data: Record<string, string> = { cep: cleanCep };
-  if (street && street.trim().length >= 2) data.street = street.trim();
-  if (number) data.number = number;
-  if (complement) data.complement = complement;
-  if (neighborhood) data.neighborhood = neighborhood;
-  if (city) data.city = city;
-  if (state) data.state = state;
+  const streetValue = street?.trim();
+  const neighborhoodValue = neighborhood?.trim();
+  const numberValue = number?.trim();
+  if (!streetValue || streetValue.length < 2) {
+    throw new Error("Endereço do cliente incompleto: informe o logradouro");
+  }
+  if (!neighborhoodValue) {
+    throw new Error("Endereço do cliente incompleto: informe o bairro");
+  }
+  if (!numberValue) {
+    throw new Error("Endereço do cliente incompleto: informe o número");
+  }
+
+  // A InfinitePay documenta somente estes campos no objeto address.
+  // Cidade e estado são preenchidos pelo checkout a partir do CEP.
+  const data: Record<string, string> = {
+    cep: cleanCep,
+    street: streetValue,
+    neighborhood: neighborhoodValue,
+    number: numberValue,
+    complement: complement?.trim() ?? "",
+  };
 
   return {
     data,
