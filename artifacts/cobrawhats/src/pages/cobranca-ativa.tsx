@@ -30,6 +30,7 @@ import {
 } from "@/lib/mensagens";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
+import { PixCopiaColaDialog } from "@/components/PixCopiaColaDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,7 @@ import {
   CheckCheck,
   MessageSquare,
   CalendarClock,
+  QrCode,
 } from "lucide-react";
 
 const TIPO_LABELS: Record<TipoMensagem, string> = {
@@ -189,6 +191,7 @@ export default function CobrancaAtiva() {
   const [filtroTipo, setFiltroTipo] = useState<TipoMensagem | "todos">("todos");
   const [composerFatura, setComposerFatura] = useState<FaturaComSugestao | null>(null);
   const [selectedFatura, setSelectedFatura] = useState<Fatura | null>(null);
+  const [pixFatura, setPixFatura] = useState<Fatura | null>(null);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [excluirFatura, setExcluirFatura] = useState<Fatura | null>(null);
   const [excluirLote, setExcluirLote] = useState(false);
@@ -232,6 +235,7 @@ export default function CobrancaAtiva() {
         confirmarRegistroOpen ||
         !!composerFatura ||
         !!selectedFatura ||
+        !!pixFatura ||
         !!editFatura ||
         !!excluirFatura;
       if (!anyDialogOpen) {
@@ -240,7 +244,7 @@ export default function CobrancaAtiva() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [linkAgrupadoDialog, mensagemSemLinkDialog, confirmarRegistroOpen, composerFatura, selectedFatura, editFatura, excluirFatura]);
+  }, [linkAgrupadoDialog, mensagemSemLinkDialog, confirmarRegistroOpen, composerFatura, selectedFatura, pixFatura, editFatura, excluirFatura]);
 
   const emitirBoleto = useCoraEmitirBoleto();
   const consultarBoleto = useCoraConsultarBoleto();
@@ -508,7 +512,7 @@ export default function CobrancaAtiva() {
   }
 
   function handleCopiarLink(fatura: Fatura) {
-    const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+    const link = fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl;
     if (!link) {
       toast({ title: "Sem link disponível", description: "Esta fatura não possui link de pagamento.", variant: "destructive" });
       return;
@@ -878,6 +882,14 @@ export default function CobrancaAtiva() {
                                   </a>
                                 </DropdownMenuItem>
                               )}
+
+                              <DropdownMenuItem
+                                onClick={() => setPixFatura(fatura)}
+                                disabled={fatura.status === "pago"}
+                              >
+                                <QrCode className="h-3.5 w-3.5 mr-2" />
+                                Gerar PIX Copia e Cola
+                              </DropdownMenuItem>
 
                               <DropdownMenuSeparator />
 
@@ -1323,6 +1335,13 @@ export default function CobrancaAtiva() {
       <FaturaPreviewSheet
         fatura={selectedFatura}
         onClose={() => setSelectedFatura(null)}
+      />
+
+      <PixCopiaColaDialog
+        fatura={pixFatura}
+        config={config}
+        open={!!pixFatura}
+        onOpenChange={(open) => { if (!open) setPixFatura(null); }}
       />
 
       {editFatura && (
