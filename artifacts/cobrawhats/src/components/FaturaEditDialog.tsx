@@ -381,7 +381,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       const multaRVal = pNum(form.multaR);
       multa = multaRVal > 0 ? multaRVal : (pNum(form.multaPercent) > 0 ? base * pNum(form.multaPercent) / 100 : 0);
       const jurosRVal = pNum(form.jurosR);
-      juros  = jurosRVal > 0 ? jurosRVal : (pNum(form.jurosMensalPercent) > 0 ? base * pNum(form.jurosMensalPercent) / 100 : 0);
+      juros  = jurosRVal > 0
+        ? jurosRVal
+        : (pNum(form.jurosMensalPercent) > 0 ? base * pNum(form.jurosMensalPercent) / 100 * diasAtraso / 30 : 0);
     }
 
     const efetivo = Math.max(Math.round((base - desc - abat + multa + juros + acres) * 100) / 100, 0);

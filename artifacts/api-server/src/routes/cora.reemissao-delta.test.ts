@@ -132,6 +132,16 @@ import express from "express";
 import request from "supertest";
 import coraRouter from "./cora.js";
 
+function vencimentoHaDias(dias: number): string {
+  const vencimento = new Date();
+  vencimento.setHours(0, 0, 0, 0);
+  vencimento.setDate(vencimento.getDate() - dias);
+  const ano = vencimento.getFullYear();
+  const mes = String(vencimento.getMonth() + 1).padStart(2, "0");
+  const dia = String(vencimento.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
 function buildApp() {
   const app = express();
   app.use(express.json());
@@ -181,13 +191,13 @@ beforeEach(() => {
 
 describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () => {
   it("(A) jurosMensalPercent 2% sobre R$200 → emitirBoleto chamado com R$204 e deltaValor=4", async () => {
-    // base=200, jurosMensalPercent=2 → juros=4 → efetivo=204
+    // Com 30 dias: base=200, jurosMensalPercent=2 → juros=4 → efetivo=204
     // valorAnterior da Cora = 200 → delta = 4
     dbState2.fatura = {
       id: 100, clienteId: 10,
       coraInvoiceId: "invoice-antiga-100", coraStatus: "CANCELLED",
       valor: "200.00",
-      vencimento: "2020-01-01",   // definitivamente vencida
+      vencimento: vencimentoHaDias(30),
       jurosMensalPercent: "2",
       multaR: null, multaPercent: null,
       descontoR: null, abatimentoR: null, acrescimoR: null,
@@ -221,7 +231,7 @@ describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () =
       id: 101, clienteId: 10,
       coraInvoiceId: "invoice-antiga-101", coraStatus: "CANCELLED",
       valor: "200.00",
-      vencimento: "2020-01-01",
+      vencimento: vencimentoHaDias(30),
       jurosMensalPercent: "2",
       multaR: null, multaPercent: null,
       descontoR: null, abatimentoR: null, acrescimoR: null,
@@ -248,7 +258,7 @@ describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () =
       id: 102, clienteId: 10,
       coraInvoiceId: "invoice-antiga-102", coraStatus: "CANCELLED",
       valor: "100.00",
-      vencimento: "2020-01-01",
+      vencimento: vencimentoHaDias(30),
       multaPercent: "5",
       jurosR: null, jurosMensalPercent: null,
       descontoR: null, abatimentoR: null, acrescimoR: null,
@@ -270,12 +280,12 @@ describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () =
   });
 
   it("(D) multaPercent 2% + jurosMensalPercent 1% sobre R$300 → emitirBoleto com R$309", async () => {
-    // multa = 300 * 2/100 = 6, juros = 300 * 1/100 = 3, efetivo = 309
+    // Com 30 dias: multa = 300 * 2/100 = 6, juros = 300 * 1/100 = 3, efetivo = 309
     dbState2.fatura = {
       id: 103, clienteId: 10,
       coraInvoiceId: "invoice-antiga-103", coraStatus: "CANCELLED",
       valor: "300.00",
-      vencimento: "2020-01-01",
+      vencimento: vencimentoHaDias(30),
       multaPercent: "2",
       jurosMensalPercent: "1",
       multaR: null, jurosR: null,
@@ -303,7 +313,7 @@ describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () =
       id: 104, clienteId: 10,
       coraInvoiceId: "invoice-antiga-104", coraStatus: "CANCELLED",
       valor: "150.00",
-      vencimento: "2020-01-01",
+      vencimento: vencimentoHaDias(30),
       jurosMensalPercent: "2",
       multaR: null, multaPercent: null,
       descontoR: null, abatimentoR: null, acrescimoR: null,
@@ -316,7 +326,7 @@ describe("Reemissão — delta de valor com calcularDetalhesEfetivos real", () =
 
     expect(res.status).toBe(200);
     // Mesmo sem o valor anterior, emite com o valor calculado corretamente
-    // base=150, juros=150*2/100=3, efetivo=153
+    // Com 30 dias: base=150, juros=150*2/100=3, efetivo=153
     expect(coraMocks2.emitirBoleto).toHaveBeenCalledWith(
       expect.objectContaining({ valor: 153 })
     );

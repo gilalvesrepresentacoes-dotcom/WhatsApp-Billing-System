@@ -166,7 +166,7 @@ function detalharValorParaLink(f: Fatura): DetalheValorLink {
       juros = jurosRVal; jurosFonte = "salvo";
     } else {
       const pct = f.jurosMensalPercent ?? 0;
-      if (pct > 0) { juros = base * pct / 100; jurosFonte = "percentual"; }
+      if (pct > 0) { juros = base * pct / 100 * diasAtraso / 30; jurosFonte = "percentual"; }
     }
   }
 

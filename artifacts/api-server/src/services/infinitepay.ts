@@ -32,12 +32,28 @@ function formatarTelefoneE164(telefone: string): string {
  * Regras:
  * - Multa e juros SOMENTE se vencimento < hoje (fatura vencida).
  * - Se multaR está null/0 mas multaPercent está definido, calcula: valor * multaPercent / 100.
- * - Se jurosR está null/0 mas jurosMensalPercent está definido, calcula: valor * jurosMensalPercent / 100.
+ * - Se jurosR está null/0 mas jurosMensalPercent está definido, calcula a taxa mensal
+ *   proporcionalmente aos dias de atraso (jurosMensalPercent / 100 * diasAtraso / 30).
  * - Desconto e abatimento são sempre aplicados.
  */
 /** Formata valor em R$ para exibição compacta: "R$8,82" */
 function fmtBRL(v: number): string {
   return "R$" + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Aplica juros mensais de forma linear e proporcional aos dias de atraso.
+ * Um mês financeiro equivale a 30 dias: 15 dias geram meia taxa, 60 dias
+ * geram duas taxas. JurosR, quando informado, continua sendo o valor fixo
+ * previamente calculado e tem precedência sobre esta regra.
+ */
+function calcularJurosMensalProRata(
+  base: number,
+  jurosMensalPercent: number,
+  diasAtraso: number,
+): number {
+  if (jurosMensalPercent <= 0 || diasAtraso <= 0) return 0;
+  return base * jurosMensalPercent / 100 * diasAtraso / 30;
 }
 
 /**
@@ -78,7 +94,9 @@ export function calcularDetalhesEfetivos(fatura: {
     const multaRVal = parseFloat(fatura.multaR ?? "0") || 0;
     multa = multaRVal > 0 ? multaRVal : ((parseFloat(fatura.multaPercent ?? "0") || 0) > 0 ? base * (parseFloat(fatura.multaPercent ?? "0") || 0) / 100 : 0);
     const jurosRVal = parseFloat(fatura.jurosR ?? "0") || 0;
-    juros  = jurosRVal > 0 ? jurosRVal : ((parseFloat(fatura.jurosMensalPercent ?? "0") || 0) > 0 ? base * (parseFloat(fatura.jurosMensalPercent ?? "0") || 0) / 100 : 0);
+    juros  = jurosRVal > 0
+      ? jurosRVal
+      : calcularJurosMensalProRata(base, parseFloat(fatura.jurosMensalPercent ?? "0") || 0, diasAtraso);
   }
 
   const efetivo = Math.max(Math.round((base - desconto - abatimento + multa + juros + acrescimo) * 100) / 100, 0.01);
@@ -135,41 +153,8 @@ export function calcularValorEfetivo(fatura: {
   jurosMensalPercent?: string | null;
   acrescimoR?: string | null;
 }): number {
-  const base       = parseFloat(fatura.valor)               || 0;
-  const desconto   = parseFloat(fatura.descontoR   ?? "0")  || 0;
-  const abatimento = parseFloat(fatura.abatimentoR ?? "0")  || 0;
-  const acrescimo  = parseFloat(fatura.acrescimoR  ?? "0")  || 0;
-
-  // Multa e juros só incidem se a fatura está vencida
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  const venc = fatura.vencimento ? new Date(fatura.vencimento + "T00:00:00") : null;
-  const estaVencida = venc !== null && venc < hoje;
-
-  let multa = 0;
-  let juros  = 0;
-  if (estaVencida) {
-    // Usa o valor em R$ já calculado; se nulo/zero, calcula a partir do percentual
-    const multaRVal = parseFloat(fatura.multaR ?? "0") || 0;
-    if (multaRVal > 0) {
-      multa = multaRVal;
-    } else {
-      const multaPct = parseFloat(fatura.multaPercent ?? "0") || 0;
-      if (multaPct > 0) multa = base * multaPct / 100;
-    }
-
-    const jurosRVal = parseFloat(fatura.jurosR ?? "0") || 0;
-    if (jurosRVal > 0) {
-      juros = jurosRVal;
-    } else {
-      const jurosPct = parseFloat(fatura.jurosMensalPercent ?? "0") || 0;
-      if (jurosPct > 0) juros = base * jurosPct / 100;
-    }
-  }
-
-  const efetivo = base - desconto - abatimento + multa + juros + acrescimo;
-  // Arredonda para 2 casas e garante mínimo de R$ 0,01
-  return Math.max(Math.round(efetivo * 100) / 100, 0.01);
+  // Mantém o total individual e o total agrupado com a mesma regra de encargos.
+  return calcularDetalhesEfetivos(fatura).efetivo;
 }
 
 export async function emitirLinkInfinitepay(

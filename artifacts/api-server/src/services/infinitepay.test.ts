@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { calcularDetalhesEfetivos } from "./infinitepay.js";
 
 // ---------------------------------------------------------------------------
@@ -9,12 +9,29 @@ import { calcularDetalhesEfetivos } from "./infinitepay.js";
 const VENCIDA = "2020-01-01";
 /** Data no futuro (definitivamente não vencida) */
 const NAO_VENCIDA = "2099-12-31";
+const HOJE = new Date("2026-08-22T12:00:00");
+
+function vencimentoHaDias(dias: number): string {
+  const vencimento = new Date(HOJE);
+  vencimento.setHours(0, 0, 0, 0);
+  vencimento.setDate(vencimento.getDate() - dias);
+  return vencimento.toISOString().slice(0, 10);
+}
 
 // ---------------------------------------------------------------------------
 // calcularDetalhesEfetivos
 // ---------------------------------------------------------------------------
 
 describe("calcularDetalhesEfetivos", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(HOJE);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   describe("fatura não vencida", () => {
     it("não aplica multa nem juros", () => {
       const det = calcularDetalhesEfetivos({
@@ -99,10 +116,10 @@ describe("calcularDetalhesEfetivos", () => {
 
   describe("fatura vencida — multa/juros por percentual", () => {
     it("calcula multa e juros a partir de percentuais quando R$ não definidos", () => {
-      // base = 100, multaPercent = 2% → 2.00, jurosMensalPercent = 1% → 1.00
+      // Com 30 dias de atraso: multa = 2% e juros = 1% de R$ 100.
       const det = calcularDetalhesEfetivos({
         valor: "100.00",
-        vencimento: VENCIDA,
+        vencimento: vencimentoHaDias(30),
         multaPercent: "2",
         jurosMensalPercent: "1",
       });
@@ -110,6 +127,34 @@ describe("calcularDetalhesEfetivos", () => {
       expect(det.multa).toBeCloseTo(2, 5);
       expect(det.juros).toBeCloseTo(1, 5);
       expect(det.efetivo).toBeCloseTo(103, 5);
+    });
+
+    it.each([1, 2, 3])(
+      "acumula %i mensalidade(s) de juros após %i mês(es) de atraso",
+      (meses) => {
+        const det = calcularDetalhesEfetivos({
+          valor: "100.00",
+          vencimento: vencimentoHaDias(meses * 30),
+          jurosMensalPercent: "1",
+        });
+
+        expect(det.diasAtraso).toBe(meses * 30);
+        expect(det.juros).toBeCloseTo(meses, 5);
+        expect(det.efetivo).toBeCloseTo(100 + meses, 5);
+      },
+    );
+
+    it("calcula proporcionalmente uma fração de mês, em vez de aplicar uma mensalidade inteira", () => {
+      const det = calcularDetalhesEfetivos({
+        valor: "100.00",
+        vencimento: vencimentoHaDias(15),
+        jurosMensalPercent: "1",
+      });
+
+      // Taxa de 1% a.m. por 15/30 dias = 0,50% de R$ 100.
+      expect(det.diasAtraso).toBe(15);
+      expect(det.juros).toBeCloseTo(0.5, 5);
+      expect(det.efetivo).toBeCloseTo(100.5, 5);
     });
 
     it("prefere multaR sobre multaPercent quando ambos definidos", () => {
