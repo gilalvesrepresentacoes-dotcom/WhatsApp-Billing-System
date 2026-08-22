@@ -331,7 +331,9 @@ export function FaturaComposerDialog({
 
   /** Gera mensagem de cobrança agrupada com todas as faturas não pagas do cliente */
   function calcAgrupadaMsg(): { texto: string; usouTemplate: boolean } {
-    const link = fatura.infinitepayLink ?? fatura.linkPagamento ?? "";
+    // O link de pagamento salvo é o redirecionador curto do CobraWhats.
+    // Evita inserir o checkout extenso da InfinitePay na mensagem agrupada.
+    const link = fatura.linkPagamento ?? fatura.infinitepayLink ?? "";
     const faturasNaoPagas = (todasFaturas ?? []).filter((f) => f.status !== "pago");
     const faturasAgrupadas: FaturaAgrupada[] = (faturasNaoPagas.length > 0 ? faturasNaoPagas : [fatura]).map((f) => ({
       descricao: f.descricao ?? f.numeroPedido ?? `#${f.id}`,

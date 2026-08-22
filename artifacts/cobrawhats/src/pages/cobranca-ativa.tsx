@@ -497,8 +497,10 @@ export default function CobrancaAtiva() {
     const clienteNome = faturasItens[0]?.fatura.clienteNome ?? "Cliente";
     const telefone = faturasItens[0]?.fatura.clienteTelefone ?? null;
     const total = faturasItens.reduce((s, { fatura }) => s + Number(fatura.valor), 0);
-    const linkExistente = faturasItens[0]?.fatura.infinitepayLink ??
-      faturasItens[0]?.fatura.linkPagamento ?? "";
+    // Prefere o link curto do CobraWhats; o infinitepayLink é o checkout
+    // completo e pode deixar a mensagem do WhatsApp desnecessariamente longa.
+    const linkExistente = faturasItens[0]?.fatura.linkPagamento ??
+      faturasItens[0]?.fatura.infinitepayLink ?? "";
 
     const faturasAgrupadas: FaturaAgrupada[] = faturasItens.map((s) => ({
       descricao: s.fatura.descricao ?? `Fatura #${s.fatura.id}`,
