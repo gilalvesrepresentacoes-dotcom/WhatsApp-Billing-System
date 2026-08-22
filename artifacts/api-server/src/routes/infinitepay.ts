@@ -150,6 +150,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  // Um link curto agrupado aponta para a primeira fatura do grupo, mas o
+  // checkout salvo é único e contém todos os itens selecionados. Não pode
+  // passar pelo fluxo individual abaixo, senão apenas essa fatura é cobrada.
+  if (fatura.infinitepayOrderNsu?.startsWith("grupo-")) {
+    res.redirect(302, fatura.infinitepayLink);
+    return;
+  }
+
   // Fatura já paga — redireciona direto sem gerar novo link
   if (fatura.status === "pago") {
     res.redirect(302, fatura.infinitepayLink);
