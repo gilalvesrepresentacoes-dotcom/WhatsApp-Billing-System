@@ -42,4 +42,10 @@ export interface FaturaUpdate {
   numeroRemessa?: string;
   dataRemessaCnab?: string;
   descontoPagoAte?: string;
+  /**
+   * Link público persistido do PIX Copia e Cola desta fatura
+   * @nullable
+   * @pattern ^https?://\S+$
+   */
+  pixColaLink?: string | null;
 }

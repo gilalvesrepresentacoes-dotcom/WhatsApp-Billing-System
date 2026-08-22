@@ -20,6 +20,7 @@ import {
   useInfinitepayEmitirLink,
   useInfinitepayAgrupadoLink,
   useSalvarPixExtracao,
+  useUpdateFatura,
   getGetDashboardStatsQueryKey,
   getListClientesQueryKey,
   ListFaturasStatus,
@@ -46,7 +47,7 @@ import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { ConfirmarSenhaDialog } from "@/components/confirmar-senha-dialog";
 import { gerarMensagemParaFatura, gerarMensagemCobrancaAgrupada, resolverTemplateAgrupado, type FaturaAgrupada } from "@/lib/mensagens";
 import { QRCodeSVG } from "qrcode.react";
-import { gerarPixBrCode, labelTipoChave } from "@/lib/pix-brcode";
+import { gerarPixBrCode, isUrlHttpSegura, labelTipoChave } from "@/lib/pix-brcode";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -413,6 +414,15 @@ const COL_DEFS: Record<string, {
       </a>
     ) : <span>—</span>,
   },
+  pixColaLink: {
+    label: "PIX Copia e Cola",
+    renderContent: (f) => isUrlHttpSegura(f.pixColaLink) ? (
+      <a href={f.pixColaLink} target="_blank" rel="noopener noreferrer"
+        className="text-primary underline truncate block" title={f.pixColaLink}>
+        {f.pixColaLink}
+      </a>
+    ) : <span>—</span>,
+  },
   descontoR: {
     label: "Desconto R$",
     renderContent: (f) => (
@@ -633,6 +643,7 @@ export default function Faturas() {
   const [pixLinkCopiado, setPixLinkCopiado] = useState(false);
   const [pixSalvando, setPixSalvando] = useState(false);
   const salvarPixExtracao = useSalvarPixExtracao();
+  const updateFatura = useUpdateFatura();
   const [syncingFaturaId, setSyncingFaturaId] = useState<number | null>(null);
 
   async function handleConsultarBoleto(fatura: Fatura) {
@@ -1549,6 +1560,7 @@ export default function Faturas() {
                                   setPixFatura(fatura);
                                   setPixBrCode(null);
                                   setPixCopiado(false);
+                                  setPixLinkPublico(isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : null);
                                   setPixChaveIdx(0);
                                 }}
                                 disabled={fatura.status === "pago"}
@@ -1675,7 +1687,7 @@ export default function Faturas() {
                         {/* Ações — fixed */}
                         <TableCell className="px-2 py-1 text-right border-l border-border/40">
                           <div className="flex justify-end items-center gap-1">
-                            {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
+                            {(isUrlHttpSegura(fatura.pixColaLink) || fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -1687,7 +1699,7 @@ export default function Faturas() {
                                     : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => {
-                                  const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                  const link = (isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : undefined) ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
                                   if (link) {
                                     navigator.clipboard.writeText(link);
                                     setCopiadoLinkId(fatura.id);
@@ -2308,6 +2320,11 @@ export default function Faturas() {
                         descricao,
                       });
                       setPixBrCode(brcode);
+                      if (isUrlHttpSegura(pixFatura.pixColaLink)) {
+                        setPixLinkPublico(pixFatura.pixColaLink);
+                        return;
+                      }
+
                       // Salva no backend para gerar link público
                       setPixSalvando(true);
                       try {
@@ -2323,9 +2340,20 @@ export default function Faturas() {
                             parcelaTotal: pixFatura.parcelaTotal ?? undefined,
                           },
                         });
-                        setPixLinkPublico(`${window.location.origin}${base}/pix/${saved.token}`);
+                        const link = `${window.location.origin}${base}/pix/${saved.token}`;
+                        const faturaAtualizada = await updateFatura.mutateAsync({
+                          id: pixFatura.id,
+                          data: { pixColaLink: link },
+                        });
+                        setPixFatura(faturaAtualizada);
+                        setPixLinkPublico(link);
+                        await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
                       } catch {
-                        // link público não crítico — ignora erro silenciosamente
+                        toast({
+                          title: "Não foi possível salvar o link PIX",
+                          description: "O código foi gerado, mas abra o PIX novamente para tentar salvar o link na fatura.",
+                          variant: "destructive",
+                        });
                       } finally {
                         setPixSalvando(false);
                       }

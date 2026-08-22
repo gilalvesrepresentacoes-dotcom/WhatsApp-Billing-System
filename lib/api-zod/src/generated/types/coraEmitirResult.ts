@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CoraEmitirResultCora } from "./coraEmitirResultCora";
+import type { CoraEmitirResultReemissao } from "./coraEmitirResultReemissao";
 
 export interface CoraEmitirResult {
   ok: boolean;
   cora?: CoraEmitirResultCora;
+  reemissao?: CoraEmitirResultReemissao;
 }

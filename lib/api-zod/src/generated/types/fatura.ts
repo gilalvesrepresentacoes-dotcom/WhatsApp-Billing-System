@@ -109,5 +109,11 @@ export interface Fatura {
    * @nullable
    */
   pixExtracaoLink?: string | null;
+  /**
+   * Link público persistido do PIX Copia e Cola desta fatura
+   * @nullable
+   * @pattern ^https?://\S+$
+   */
+  pixColaLink?: string | null;
   createdAt: string;
 }

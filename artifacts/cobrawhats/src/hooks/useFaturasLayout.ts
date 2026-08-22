@@ -33,6 +33,7 @@ export const DEFAULT_LAYOUT: ColLayout[] = [
   { id: "caixaConta",        width: 120, visible: false },
   { id: "detalhePagamento",  width: 150, visible: false },
   { id: "linkPagamento",     width: 150, visible: false },
+  { id: "pixColaLink",       width: 180, visible: false },
   { id: "descontoR",         width: 96,  visible: false },
   { id: "abatimentoR",       width: 96,  visible: false },
   { id: "multaR",            width: 80,  visible: false },

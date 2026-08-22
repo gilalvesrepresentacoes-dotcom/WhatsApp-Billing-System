@@ -81,6 +81,18 @@ export function labelTipoChave(tipo: string): string {
   return labels[tipo] ?? tipo;
 }
 
+/** Retorna se um link público pode ser aberto ou enviado com segurança. */
+export function isUrlHttpSegura(valor: string | null | undefined): valor is string {
+  if (!valor || /\s/.test(valor)) return false;
+
+  try {
+    const url = new URL(valor);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 /** Validação básica de formato de chave */
 export function validarChavePix(tipo: string, valor: string): string | null {
   const v = valor.trim();

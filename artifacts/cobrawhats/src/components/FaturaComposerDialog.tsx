@@ -12,7 +12,7 @@ import {
   useSalvarPixExtracao,
   useUpdateFatura,
 } from "@workspace/api-client-react";
-import { gerarPixBrCode } from "@/lib/pix-brcode";
+import { gerarPixBrCode, isUrlHttpSegura } from "@/lib/pix-brcode";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
@@ -403,7 +403,7 @@ export function FaturaComposerDialog({
       descricao: pedidoDesc.slice(0, 72),
     });
 
-    const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    const link = getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
 
     const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
     const fmtD = (d: string) => { const [y, m, dia] = d.split("-"); return `${dia}/${m}/${y}`; };
@@ -553,6 +553,21 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const updateFatura = useUpdateFatura();
   // Armazena a Promise de geração de link para evitar race condition no handleWhatsApp
   const pixLinkPromiseRef = useRef<Promise<string | null> | null>(null);
+  // Guarda o link presente na mensagem antes da geração para substituí-lo após salvar.
+  const pixLinkOriginalRef = useRef<string | null>(null);
+  // Mantém o link recém-persistido enquanto a prop da fatura ainda aguarda o refetch.
+  const pixLinkPersistidoRef = useRef<string | null>(
+    isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : null,
+  );
+
+  function getPixLinkPersistido(): string | null {
+    if (isUrlHttpSegura(pixLinkPersistidoRef.current)) return pixLinkPersistidoRef.current;
+    if (isUrlHttpSegura(fatura.pixColaLink)) {
+      pixLinkPersistidoRef.current = fatura.pixColaLink;
+      return fatura.pixColaLink;
+    }
+    return null;
+  }
 
   const createEnvio = useCreateEnvio();
 
@@ -562,6 +577,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setShowProximaBanner(false);
       return;
     }
+    pixLinkPersistidoRef.current = isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : null;
     const t = calcTipoAuto();
     const tipo = tipoInicial ?? "condicao_pagamento";
     if (tipo === "pix_copia_cola") {
@@ -578,8 +594,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setUsouTemplate(ut);
     }
     setPixCopiado(false);
-    setPixLinkGerado(null);
+    setPixLinkGerado(getPixLinkPersistido());
     pixLinkPromiseRef.current = null;
+    pixLinkOriginalRef.current = null;
     setCopied(false);
     setShowProximaBanner(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -627,6 +644,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   /** Salva o BR Code no backend, persiste o link na fatura e retorna o link público */
   async function gerarLinkPublicoPix(brcode: string): Promise<string | null> {
+    const linkPersistido = getPixLinkPersistido();
+    if (linkPersistido) return linkPersistido;
+
     try {
       const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       const pNum = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
@@ -660,8 +680,15 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       // Persiste o link dentro da fatura para reaproveitamento futuro
       try {
         await updateFatura.mutateAsync({ id: fatura.id, data: { pixColaLink: link } });
+        pixLinkPersistidoRef.current = link;
         queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-      } catch { /* silencioso — link já está na UI */ }
+      } catch {
+        toast({
+          title: "Não foi possível salvar o link PIX",
+          description: "O link foi gerado, mas não ficou salvo na fatura para reutilização.",
+          variant: "destructive",
+        });
+      }
 
       return link;
     } catch {
@@ -681,12 +708,13 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setUsouTemplate(res.usouTemplate);
       // Gera link público assincronamente e atualiza a mensagem
       if (res.brcode) {
-        const promise = gerarLinkPublicoPix(res.brcode).then((link) => {
+        const linkOriginal = getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+        pixLinkOriginalRef.current = linkOriginal;
+        const promise = (pixLinkPromiseRef.current ?? gerarLinkPublicoPix(res.brcode)).then((link) => {
           if (!link) return link;
           setPixLinkGerado(link);
-          const fallback = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
-          setMensagem((prev) => prev.replace(fallback, link));
-          setMensagemGerada((prev) => prev.replace(fallback, link));
+          setMensagem((prev) => prev.replace(linkOriginal, link));
+          setMensagemGerada((prev) => prev.replace(linkOriginal, link));
           return link;
         });
         pixLinkPromiseRef.current = promise;
@@ -777,7 +805,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     if (tipoSelecionado === "pix_copia_cola" && pixLinkPromiseRef.current) {
       const link = await pixLinkPromiseRef.current;
       if (link && !mensagemFinal.includes(link)) {
-        const fallback = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+        const fallback = pixLinkOriginalRef.current ?? getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
         mensagemFinal = mensagemFinal.replace(fallback, link);
         // Atualiza o estado para ficar consistente
         setMensagem(mensagemFinal);

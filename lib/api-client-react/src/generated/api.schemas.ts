@@ -263,7 +263,11 @@ export interface Fatura {
    * @nullable
    */
   pixExtracaoLink?: string | null;
-  /** @nullable */
+  /**
+   * Link público persistido do PIX Copia e Cola desta fatura
+   * @nullable
+   * @pattern ^https?://\S+$
+   */
   pixColaLink?: string | null;
   createdAt: string;
 }
@@ -328,7 +332,11 @@ export interface FaturaUpdate {
   numeroRemessa?: string;
   dataRemessaCnab?: string;
   descontoPagoAte?: string;
-  /** @nullable */
+  /**
+   * Link público persistido do PIX Copia e Cola desta fatura
+   * @nullable
+   * @pattern ^https?://\S+$
+   */
   pixColaLink?: string | null;
 }
 
@@ -610,12 +618,6 @@ export interface ConfiguracoesUpdate {
   cidadeEmpresa?: string | null;
 }
 
-export interface ChavePix {
-  tipo: string;
-  valor: string;
-  label: string;
-}
-
 export interface HabilitarLojaInput {
   /** Senha para acesso à loja (gerada automaticamente se omitida) */
   senha?: string;
@@ -733,6 +735,51 @@ export interface CoraEmitirResult {
   ok: boolean;
   cora?: CoraEmitirResultCora;
   reemissao?: CoraEmitirResultReemissao;
+}
+
+export interface ChavePix {
+  tipo: string;
+  valor: string;
+  label: string;
+}
+
+export interface InfinitepayBaixaLinha {
+  id: number;
+  clienteId: number;
+  clienteNome: string;
+  /** @nullable */
+  descricao?: string | null;
+  /** @nullable */
+  numeroPedido?: string | null;
+  valor: number;
+  /** @nullable */
+  pagoR?: number | null;
+  dataPagamento: string;
+  vencimento: string;
+  captureMethod: string;
+  captureMethodLabel: string;
+  diasAtraso: number;
+}
+
+export interface InfinitepayBaixaMetodo {
+  method: string;
+  label: string;
+  count: number;
+  total: number;
+}
+
+export interface InfinitepayBaixasTotais {
+  totalRecebido: number;
+  quantidadeBaixas: number;
+  ticketMedio: number;
+  porMetodo: InfinitepayBaixaMetodo[];
+}
+
+export interface InfinitepayBaixasResponse {
+  dataInicio: string;
+  dataFim: string;
+  totais: InfinitepayBaixasTotais;
+  linhas: InfinitepayBaixaLinha[];
 }
 
 export interface ReceitaMensalItem {
@@ -1310,6 +1357,17 @@ export const GetRelatorioRecebimentosAgrupamento = {
   forma_pagamento: "forma_pagamento",
 } as const;
 
+export type GetInfinitepayBaixasParams = {
+  /**
+   * Data início no formato YYYY-MM-DD
+   */
+  dataInicio?: string;
+  /**
+   * Data fim no formato YYYY-MM-DD
+   */
+  dataFim?: string;
+};
+
 export type ListClientesParams = {
   search?: string;
 };
@@ -1428,49 +1486,4 @@ export const ListarVisitasTipo = {
 
 export type ExcluirVisita200 = {
   ok?: boolean;
-};
-
-// ── InfinitePay Baixas ────────────────────────────────────────────────────────
-export interface InfinitepayBaixaLinha {
-  id: number;
-  clienteId: number;
-  clienteNome: string;
-  /** @nullable */
-  descricao?: string | null;
-  /** @nullable */
-  numeroPedido?: string | null;
-  valor: number;
-  /** @nullable */
-  pagoR?: number | null;
-  dataPagamento: string;
-  vencimento: string;
-  captureMethod: string;
-  captureMethodLabel: string;
-  diasAtraso: number;
-}
-
-export interface InfinitepayBaixaMetodo {
-  method: string;
-  label: string;
-  count: number;
-  total: number;
-}
-
-export interface InfinitepayBaixasTotais {
-  totalRecebido: number;
-  quantidadeBaixas: number;
-  ticketMedio: number;
-  porMetodo: InfinitepayBaixaMetodo[];
-}
-
-export interface InfinitepayBaixasResponse {
-  dataInicio: string;
-  dataFim: string;
-  totais: InfinitepayBaixasTotais;
-  linhas: InfinitepayBaixaLinha[];
-}
-
-export type GetInfinitepayBaixasParams = {
-  dataInicio?: string;
-  dataFim?: string;
 };

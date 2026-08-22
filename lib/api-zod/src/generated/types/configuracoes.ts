@@ -62,6 +62,11 @@ export interface Configuracoes {
   /** Whether to use the custom PIX template (true) or the default one (false) */
   templatePixPersonalizado?: boolean;
   /**
+   * Custom template for PIX Copia e Cola message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {valor}, {vencimento}, {link}, {brcode}
+   * @nullable
+   */
+  templatePixCola?: string | null;
+  /**
    * Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}
    * @nullable
    */
@@ -104,5 +109,12 @@ export interface Configuracoes {
    * @nullable
    */
   pedidookLojaUrl?: string | null;
+  /**
+   * JSON array of PIX keys, e.g. [{"tipo":"pix","valor":"11999998888","label":"Principal"}]
+   * @nullable
+   */
+  chavesPixConfig?: string | null;
+  /** @nullable */
+  cidadeEmpresa?: string | null;
   updatedAt?: string;
 }

@@ -260,6 +260,54 @@ export const GetRelatorioRecebimentosResponse = zod.object({
 });
 
 /**
+ * @summary Relatório de baixas automáticas pela InfinitePay
+ */
+export const GetInfinitepayBaixasQueryParams = zod.object({
+  dataInicio: zod.coerce
+    .string()
+    .optional()
+    .describe("Data início no formato YYYY-MM-DD"),
+  dataFim: zod.coerce
+    .string()
+    .optional()
+    .describe("Data fim no formato YYYY-MM-DD"),
+});
+
+export const GetInfinitepayBaixasResponse = zod.object({
+  dataInicio: zod.string(),
+  dataFim: zod.string(),
+  totais: zod.object({
+    totalRecebido: zod.number(),
+    quantidadeBaixas: zod.number(),
+    ticketMedio: zod.number(),
+    porMetodo: zod.array(
+      zod.object({
+        method: zod.string(),
+        label: zod.string(),
+        count: zod.number(),
+        total: zod.number(),
+      }),
+    ),
+  }),
+  linhas: zod.array(
+    zod.object({
+      id: zod.number(),
+      clienteId: zod.number(),
+      clienteNome: zod.string(),
+      descricao: zod.string().nullish(),
+      numeroPedido: zod.string().nullish(),
+      valor: zod.number(),
+      pagoR: zod.number().nullish(),
+      dataPagamento: zod.string(),
+      vencimento: zod.string(),
+      captureMethod: zod.string(),
+      captureMethodLabel: zod.string(),
+      diasAtraso: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -550,6 +598,10 @@ export const ListFaturasQueryParams = zod.object({
   dataFim: zod.coerce.string().optional(),
 });
 
+export const listFaturasResponsePixColaLinkRegExp = new RegExp(
+  "^https?:\/\/\\S+$",
+);
+
 export const ListFaturasResponseItem = zod.object({
   id: zod.number(),
   clienteId: zod.number(),
@@ -609,7 +661,12 @@ export const ListFaturasResponseItem = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
-  pixColaLink: zod.string().nullish(),
+  pixColaLink: zod
+    .string()
+    .url()
+    .regex(listFaturasResponsePixColaLinkRegExp)
+    .nullish()
+    .describe("Link público persistido do PIX Copia e Cola desta fatura"),
   createdAt: zod.string(),
 });
 export const ListFaturasResponse = zod.array(ListFaturasResponseItem);
@@ -638,6 +695,10 @@ export const CreateFaturaBody = zod.object({
 export const GetFaturaParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const getFaturaResponsePixColaLinkRegExp = new RegExp(
+  "^https?:\/\/\\S+$",
+);
 
 export const GetFaturaResponse = zod.object({
   id: zod.number(),
@@ -698,7 +759,12 @@ export const GetFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
-  pixColaLink: zod.string().nullish(),
+  pixColaLink: zod
+    .string()
+    .url()
+    .regex(getFaturaResponsePixColaLinkRegExp)
+    .nullish()
+    .describe("Link público persistido do PIX Copia e Cola desta fatura"),
   createdAt: zod.string(),
 });
 
@@ -708,6 +774,10 @@ export const GetFaturaResponse = zod.object({
 export const UpdateFaturaParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const updateFaturaBodyPixColaLinkRegExp = new RegExp(
+  "^https?:\/\/\\S+$",
+);
 
 export const UpdateFaturaBody = zod.object({
   descricao: zod.string().optional(),
@@ -741,8 +811,17 @@ export const UpdateFaturaBody = zod.object({
   numeroRemessa: zod.string().optional(),
   dataRemessaCnab: zod.string().optional(),
   descontoPagoAte: zod.string().optional(),
-  pixColaLink: zod.string().nullish(),
+  pixColaLink: zod
+    .string()
+    .url()
+    .regex(updateFaturaBodyPixColaLinkRegExp)
+    .nullish()
+    .describe("Link público persistido do PIX Copia e Cola desta fatura"),
 });
+
+export const updateFaturaResponsePixColaLinkRegExp = new RegExp(
+  "^https?:\/\/\\S+$",
+);
 
 export const UpdateFaturaResponse = zod.object({
   id: zod.number(),
@@ -803,7 +882,12 @@ export const UpdateFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
-  pixColaLink: zod.string().nullish(),
+  pixColaLink: zod
+    .string()
+    .url()
+    .regex(updateFaturaResponsePixColaLinkRegExp)
+    .nullish()
+    .describe("Link público persistido do PIX Copia e Cola desta fatura"),
   createdAt: zod.string(),
 });
 
@@ -962,6 +1046,13 @@ export const CoraEmitirBoletoResponse = zod.object({
       boletoUrl: zod.string().nullish(),
     })
     .optional(),
+  reemissao: zod
+    .object({
+      valorAnterior: zod.number().nullable(),
+      valorNovo: zod.number(),
+      deltaValor: zod.number().nullable(),
+    })
+    .optional(),
 });
 
 /**
@@ -993,6 +1084,10 @@ export const CoraConsultarBoletoResponse = zod.object({
 export const PagarFaturaParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const pagarFaturaResponsePixColaLinkRegExp = new RegExp(
+  "^https?:\/\/\\S+$",
+);
 
 export const PagarFaturaResponse = zod.object({
   id: zod.number(),
@@ -1053,7 +1148,12 @@ export const PagarFaturaResponse = zod.object({
     .describe(
       "Link público da extração PIX vinculada a esta fatura (via extrator PIX)",
     ),
-  pixColaLink: zod.string().nullish(),
+  pixColaLink: zod
+    .string()
+    .url()
+    .regex(pagarFaturaResponsePixColaLinkRegExp)
+    .nullish()
+    .describe("Link público persistido do PIX Copia e Cola desta fatura"),
   createdAt: zod.string(),
 });
 
@@ -1370,6 +1470,13 @@ export const GetConfiguracoesResponse = zod.object({
     .describe(
       "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
     ),
+  chavesPixConfig: zod
+    .string()
+    .nullish()
+    .describe(
+      'JSON array of PIX keys, e.g. [{\"tipo\":\"pix\",\"valor\":\"11999998888\",\"label\":\"Principal\"}]',
+    ),
+  cidadeEmpresa: zod.string().nullish(),
   updatedAt: zod.string().optional(),
 });
 
@@ -1552,6 +1659,13 @@ export const UpdateConfiguracoesResponse = zod.object({
     .describe(
       "URL da loja B2B PedidoOk (ex: https:\/\/suaconta.pedidook.com.br)",
     ),
+  chavesPixConfig: zod
+    .string()
+    .nullish()
+    .describe(
+      'JSON array of PIX keys, e.g. [{\"tipo\":\"pix\",\"valor\":\"11999998888\",\"label\":\"Principal\"}]',
+    ),
+  cidadeEmpresa: zod.string().nullish(),
   updatedAt: zod.string().optional(),
 });
 

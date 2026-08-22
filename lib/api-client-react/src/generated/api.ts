@@ -51,6 +51,7 @@ import type {
   Fatura,
   FaturaInput,
   FaturaUpdate,
+  GetInfinitepayBaixasParams,
   GetRelatorioRecebimentosParams,
   HabilitarLojaInput,
   HabilitarLojaResult,
@@ -68,7 +69,6 @@ import type {
   InfinitepayEmitirResult,
   InfinitepayStatus,
   InfinitepayWebhookInput,
-  GetInfinitepayBaixasParams,
   ListClientesParams,
   ListEnviosParams,
   ListFaturasParams,
@@ -1189,6 +1189,112 @@ export function useGetRelatorioRecebimentos<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetRelatorioRecebimentosQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Relatório de baixas automáticas pela InfinitePay
+ */
+export const getGetInfinitepayBaixasUrl = (
+  params?: GetInfinitepayBaixasParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/relatorios/infinitepay-baixas?${stringifiedParams}`
+    : `/api/relatorios/infinitepay-baixas`;
+};
+
+export const getInfinitepayBaixas = async (
+  params?: GetInfinitepayBaixasParams,
+  options?: RequestInit,
+): Promise<InfinitepayBaixasResponse> => {
+  return customFetch<InfinitepayBaixasResponse>(
+    getGetInfinitepayBaixasUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetInfinitepayBaixasQueryKey = (
+  params?: GetInfinitepayBaixasParams,
+) => {
+  return [
+    `/api/relatorios/infinitepay-baixas`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetInfinitepayBaixasQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInfinitepayBaixas>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetInfinitepayBaixasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInfinitepayBaixas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetInfinitepayBaixasQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getInfinitepayBaixas>>
+  > = ({ signal }) =>
+    getInfinitepayBaixas(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInfinitepayBaixas>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInfinitepayBaixasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInfinitepayBaixas>>
+>;
+export type GetInfinitepayBaixasQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Relatório de baixas automáticas pela InfinitePay
+ */
+
+export function useGetInfinitepayBaixas<
+  TData = Awaited<ReturnType<typeof getInfinitepayBaixas>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetInfinitepayBaixasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInfinitepayBaixas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInfinitepayBaixasQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -6390,75 +6496,3 @@ export const useExcluirVisita = <
 > => {
   return useMutation(getExcluirVisitaMutationOptions(options));
 };
-
-// ── InfinitePay Baixas ────────────────────────────────────────────────────────
-
-export const getGetInfinitepayBaixasUrl = (
-  params?: GetInfinitepayBaixasParams,
-) => {
-  const normalizedParams = new URLSearchParams();
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-  const stringifiedParams = normalizedParams.toString();
-  return stringifiedParams.length > 0
-    ? `/api/relatorios/infinitepay-baixas?${stringifiedParams}`
-    : `/api/relatorios/infinitepay-baixas`;
-};
-
-export const getInfinitepayBaixas = async (
-  params?: GetInfinitepayBaixasParams,
-  options?: RequestInit,
-): Promise<InfinitepayBaixasResponse> => {
-  return customFetch<InfinitepayBaixasResponse>(
-    getGetInfinitepayBaixasUrl(params),
-    { ...options, method: "GET" },
-  );
-};
-
-export const getGetInfinitepayBaixasQueryKey = (
-  params?: GetInfinitepayBaixasParams,
-) => {
-  return [`/api/relatorios/infinitepay-baixas`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetInfinitepayBaixasQueryOptions = <
-  TData = Awaited<ReturnType<typeof getInfinitepayBaixas>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetInfinitepayBaixasParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getInfinitepayBaixas>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetInfinitepayBaixasQueryKey(params);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInfinitepayBaixas>>> =
-    ({ signal }) => getInfinitepayBaixas(params, { signal, ...requestOptions });
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getInfinitepayBaixas>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetInfinitepayBaixasQueryResult = NonNullable<Awaited<ReturnType<typeof getInfinitepayBaixas>>>;
-export type GetInfinitepayBaixasQueryError = ErrorType<unknown>;
-
-export function useGetInfinitepayBaixas<
-  TData = Awaited<ReturnType<typeof getInfinitepayBaixas>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetInfinitepayBaixasParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getInfinitepayBaixas>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetInfinitepayBaixasQueryOptions(params, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  return { ...query, queryKey: queryOptions.queryKey };
-}

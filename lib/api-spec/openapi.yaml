@@ -289,6 +289,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/RelatorioRecebimentos"
 
+  /relatorios/infinitepay-baixas:
+    get:
+      operationId: getInfinitepayBaixas
+      tags: [relatorios]
+      summary: Relatório de baixas automáticas pela InfinitePay
+      parameters:
+        - in: query
+          name: dataInicio
+          schema:
+            type: string
+          required: false
+          description: "Data início no formato YYYY-MM-DD"
+        - in: query
+          name: dataFim
+          schema:
+            type: string
+          required: false
+          description: "Data fim no formato YYYY-MM-DD"
+      responses:
+        "200":
+          description: Baixas InfinitePay no período
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InfinitepayBaixasResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -1875,6 +1901,11 @@ components:
         pixExtracaoLink:
           type: ["string", "null"]
           description: Link público da extração PIX vinculada a esta fatura (via extrator PIX)
+        pixColaLink:
+          type: ["string", "null"]
+          format: uri
+          pattern: "^https?://\\S+$"
+          description: Link público persistido do PIX Copia e Cola desta fatura
         createdAt:
           type: string
 
@@ -1973,6 +2004,11 @@ components:
           type: string
         descontoPagoAte:
           type: string
+        pixColaLink:
+          type: ["string", "null"]
+          format: uri
+          pattern: "^https?://\\S+$"
+          description: Link público persistido do PIX Copia e Cola desta fatura
 
     Envio:
       type: object
@@ -2122,6 +2158,9 @@ components:
         templatePixPersonalizado:
           type: boolean
           description: "Whether to use the custom PIX template (true) or the default one (false)"
+        templatePixCola:
+          type: ["string", "null"]
+          description: "Custom template for PIX Copia e Cola message. Variables: {nome}, {primeiroNome}, {empresa}, {pedido}, {valor}, {vencimento}, {link}, {brcode}"
         templateCobrancaAgrupada:
           type: ["string", "null"]
           description: "Custom template for grouped overdue invoices message. Variables: {nome}, {primeiroNome}, {empresa}, {lista_faturas}, {total}, {link}, {quantidade}"
@@ -2171,6 +2210,11 @@ components:
         pedidookLojaUrl:
           type: ["string", "null"]
           description: "URL da loja B2B PedidoOk (ex: https://suaconta.pedidook.com.br)"
+        chavesPixConfig:
+          type: ["string", "null"]
+          description: 'JSON array of PIX keys, e.g. [{"tipo":"pix","valor":"11999998888","label":"Principal"}]'
+        cidadeEmpresa:
+          type: ["string", "null"]
         updatedAt:
           type: string
 
@@ -2209,6 +2253,8 @@ components:
           type: string
         templatePixPersonalizado:
           type: boolean
+        templatePixCola:
+          type: string
         templateCobrancaAgrupada:
           type: string
         backupAtivo:
@@ -2245,6 +2291,10 @@ components:
           type: boolean
         pedidookLojaUrl:
           type: string
+        chavesPixConfig:
+          type: ["string", "null"]
+        cidadeEmpresa:
+          type: ["string", "null"]
 
     HabilitarLojaInput:
 
@@ -2420,6 +2470,99 @@ components:
               type: ["string", "null"]
             boletoUrl:
               type: ["string", "null"]
+        reemissao:
+          type: object
+          required: [valorAnterior, valorNovo, deltaValor]
+          properties:
+            valorAnterior:
+              type: ["number", "null"]
+            valorNovo:
+              type: number
+            deltaValor:
+              type: ["number", "null"]
+
+    ChavePix:
+      type: object
+      required: [tipo, valor, label]
+      properties:
+        tipo:
+          type: string
+        valor:
+          type: string
+        label:
+          type: string
+
+    InfinitepayBaixaLinha:
+      type: object
+      required: [id, clienteId, clienteNome, valor, dataPagamento, vencimento, captureMethod, captureMethodLabel, diasAtraso]
+      properties:
+        id:
+          type: integer
+        clienteId:
+          type: integer
+        clienteNome:
+          type: string
+        descricao:
+          type: ["string", "null"]
+        numeroPedido:
+          type: ["string", "null"]
+        valor:
+          type: number
+        pagoR:
+          type: ["number", "null"]
+        dataPagamento:
+          type: string
+        vencimento:
+          type: string
+        captureMethod:
+          type: string
+        captureMethodLabel:
+          type: string
+        diasAtraso:
+          type: integer
+
+    InfinitepayBaixaMetodo:
+      type: object
+      required: [method, label, count, total]
+      properties:
+        method:
+          type: string
+        label:
+          type: string
+        count:
+          type: integer
+        total:
+          type: number
+
+    InfinitepayBaixasTotais:
+      type: object
+      required: [totalRecebido, quantidadeBaixas, ticketMedio, porMetodo]
+      properties:
+        totalRecebido:
+          type: number
+        quantidadeBaixas:
+          type: integer
+        ticketMedio:
+          type: number
+        porMetodo:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfinitepayBaixaMetodo"
+
+    InfinitepayBaixasResponse:
+      type: object
+      required: [dataInicio, dataFim, totais, linhas]
+      properties:
+        dataInicio:
+          type: string
+        dataFim:
+          type: string
+        totais:
+          $ref: "#/components/schemas/InfinitepayBaixasTotais"
+        linhas:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfinitepayBaixaLinha"
 
     ReceitaMensalItem:
       type: object

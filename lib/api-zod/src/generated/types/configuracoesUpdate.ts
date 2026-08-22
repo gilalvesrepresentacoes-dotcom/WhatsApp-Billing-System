@@ -24,6 +24,7 @@ export interface ConfiguracoesUpdate {
   templateFormal?: string;
   templatePix?: string;
   templatePixPersonalizado?: boolean;
+  templatePixCola?: string;
   templateCobrancaAgrupada?: string;
   backupAtivo?: boolean;
   backupHorario?: string;
@@ -45,4 +46,8 @@ export interface ConfiguracoesUpdate {
   infinitepayHandle?: string;
   infinitepayAutoEmitir?: boolean;
   pedidookLojaUrl?: string;
+  /** @nullable */
+  chavesPixConfig?: string | null;
+  /** @nullable */
+  cidadeEmpresa?: string | null;
 }
