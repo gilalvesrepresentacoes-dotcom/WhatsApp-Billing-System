@@ -34,7 +34,7 @@ export function useTableKeyboard(count: number) {
   const getRowProps = useCallback(
     (index: number) => ({
       "data-active": activeIndex === index ? "true" : undefined,
-      onMouseEnter: () => setActiveIndex(index),
+      onClick: () => setActiveIndex(index),
       ref: (el: HTMLTableRowElement | null) => {
         rowRefs.current[index] = el;
       },

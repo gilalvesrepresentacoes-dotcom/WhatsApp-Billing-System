@@ -1477,17 +1477,19 @@ export default function Faturas() {
                     const isSelected = selectedIds.has(fatura.id);
                     const isPago = fatura.status === "pago";
                     const isAtrasado = fatura.status === "atrasado";
+                    const rowKeyboardProps = getRowPropsFatura(rowIdx);
                     return (
                       <TableRow
                         key={fatura.id}
-                        {...getRowPropsFatura(rowIdx)}
+                        {...rowKeyboardProps}
                         className={cn(
-                          "h-9 hover:bg-muted/40 cursor-pointer",
+                          "h-9 cursor-pointer",
                           isSelected && "bg-primary/8",
                           isAtrasado && !isSelected && "bg-destructive/3",
                           previewFatura?.id === fatura.id && "ring-1 ring-inset ring-primary/40"
                         )}
                         onClick={(e) => {
+                          rowKeyboardProps.onClick();
                           if ((e.target as HTMLElement).closest('button, input, a, [role="checkbox"], [data-radix-popper-content-wrapper]')) return;
                           if (clickTimerRef.current) {
                             clearTimeout(clickTimerRef.current);
