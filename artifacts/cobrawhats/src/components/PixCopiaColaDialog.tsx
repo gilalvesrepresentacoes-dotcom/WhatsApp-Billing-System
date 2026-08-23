@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCheck, Copy, MessageCircle, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { gerarPixBrCode, labelTipoChave } from "@/lib/pix-brcode";
+import { gerarPixBrCodeComChaveSelecionada, labelTipoChave } from "@/lib/pix-brcode";
 
 function numero(v: unknown): number {
   if (v == null) return 0;
@@ -66,6 +66,7 @@ interface Props {
 export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props) {
   const salvarPix = useSalvarPixExtracao();
   const [chaveIdx, setChaveIdx] = useState(0);
+  const chaveIdxRef = useRef(0);
   const [brCode, setBrCode] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [linkPublico, setLinkPublico] = useState<string | null>(null);
@@ -85,33 +86,33 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
   const invoice = fatura;
 
   const detalhes = calcularValorPix(invoice);
-  const chave = chaves[chaveIdx] ?? null;
   const fechar = (nextOpen: boolean) => {
     if (!nextOpen) {
       setBrCode(null);
       setCopiado(false);
       setLinkPublico(null);
       setLinkCopiado(false);
+      chaveIdxRef.current = 0;
       setChaveIdx(0);
     }
     onOpenChange(nextOpen);
   };
 
   async function gerarCodigo() {
-    if (!chave) return;
     const nomeEmpresa = (config?.nomeEmpresa ?? "EMPRESA").toUpperCase().slice(0, 25);
     const cidadeEmpresa = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
     const txid = String(invoice.numeroPedido ?? invoice.id)
       .replace(/[^a-zA-Z0-9]/g, "")
       .slice(0, 25) || "FAT";
-    const codigo = gerarPixBrCode({
-      chave: chave.valor,
+    const cobranca = gerarPixBrCodeComChaveSelecionada(chaves, chaveIdxRef.current, {
       valor: detalhes.total,
       nomeRecebedor: nomeEmpresa,
       cidadeRecebedor: cidadeEmpresa,
       txid,
       descricao: (invoice.descricao ?? `Fatura ${invoice.id}`).slice(0, 72),
     });
+    if (!cobranca) return;
+    const codigo = cobranca.pixCode;
     setBrCode(codigo);
     setSalvando(true);
     try {
@@ -236,12 +237,17 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-xs font-medium">Chave PIX para cobrança</p>
+              <label htmlFor="select-chave-pix-avulso" className="text-xs font-medium">
+                Chave PIX para cobrança
+              </label>
               <select
+                id="select-chave-pix-avulso"
                 className="w-full text-sm border rounded-md px-3 py-2 bg-background"
                 value={chaveIdx}
                 onChange={(event) => {
-                  setChaveIdx(Number(event.target.value));
+                  const nextIdx = Number(event.target.value);
+                  chaveIdxRef.current = nextIdx;
+                  setChaveIdx(nextIdx);
                   setBrCode(null);
                   setLinkPublico(null);
                 }}
