@@ -61,11 +61,13 @@ function BRLInput({
   onChange,
   className,
   placeholder,
+  "aria-label": ariaLabel,
 }: {
   value: string;
   onChange: (v: string) => void;
   className?: string;
   placeholder?: string;
+  "aria-label"?: string;
 }) {
   const isFocused = useRef(false);
   const [display, setDisplay] = useState(() => toBRL(value));
@@ -79,6 +81,7 @@ function BRLInput({
   return (
     <Input
       value={display}
+      aria-label={ariaLabel}
       placeholder={placeholder ?? "0,00"}
       className={cn("h-7 text-xs px-2 w-full", className)}
       onFocus={() => { isFocused.current = true; }}
@@ -151,7 +154,17 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     const pago = new Date(f.dataPagamento + "T00:00:00");
     const atrasado = venc != null && pago > venc;
     const multa = atrasado ? pNum(f.multaR) : 0;
-    const juros = atrasado ? pNum(f.jurosR) : 0;
+    const diasAtraso = atrasado && venc
+      ? Math.round((pago.getTime() - venc.getTime()) / 86400000)
+      : 0;
+    const jurosFixo = pNum(f.jurosR);
+    const juros = atrasado
+      ? jurosFixo > 0
+        ? jurosFixo
+        : pNum(f.jurosMensalPercent) > 0
+          ? val * pNum(f.jurosMensalPercent) / 100 * diasAtraso / 30
+          : 0
+      : 0;
     return fmt2(Math.max(0, val - desc - abat + multa + juros + acres));
   }, []);
 
@@ -159,10 +172,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
     if (!fatura) return;
     const val = fatura.valor ?? 0;
     const multaPct = fatura.multaPercent ?? 0;
-    const jurosPct = fatura.jurosMensalPercent ?? 0;
-    // Se o banco não tem R$ calculado mas tem percentual, calcula automaticamente
+    // Multa em R$ continua sendo exibida para facilitar a edição, mas juros
+    // mensais devem permanecer percentuais para continuarem crescendo com o atraso.
     const multaRVal = (fatura.multaR ?? 0) > 0 ? fatura.multaR! : (multaPct > 0 ? val * multaPct / 100 : 0);
-    const jurosRVal = (fatura.jurosR ?? 0) > 0 ? fatura.jurosR! : (jurosPct > 0 ? val * jurosPct / 100 : 0);
     const baseForm = {
       descricao: fatura.descricao ?? "",
       numeroPedido: fatura.numeroPedido ?? "",
@@ -175,7 +187,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
       multaPercent: numStr(fatura.multaPercent),
       multaR: fmt2(multaRVal),
       jurosMensalPercent: numStr(fatura.jurosMensalPercent),
-      jurosR: fmt2(jurosRVal),
+      jurosR: (fatura.jurosR ?? 0) > 0 ? fmt2(fatura.jurosR!) : "",
       acrescimoR: numStr(fatura.acrescimoR),
       pagoR: numStr(fatura.pagoR),
       dataPagamento: fatura.dataPagamento ? fatura.dataPagamento.slice(0, 10) : "",
@@ -245,10 +257,10 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
 
   const setJurosMensalPercent = (pct: string) => {
     setForm(prev => {
-      const val = pNum(prev.valor);
-      // Se % foi zerado/apagado → zera R$ também; caso contrário recalcula
-      const jurosR = pct ? (val ? fmt2(val * pNum(pct) / 100) : prev.jurosR) : "";
-      const next = { ...prev, jurosMensalPercent: pct, jurosR };
+      // Não preencher jurosR: quando o operador informa uma taxa mensal,
+      // o servidor precisa continuar calculando o encargo pelos dias de atraso.
+      // Se houver um valor em R$, ele foi informado manualmente e permanece fixo.
+      const next = { ...prev, jurosMensalPercent: pct };
       if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
       return next;
     });
@@ -270,9 +282,7 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
         if (key === "valor") {
           const novoVal = pNum(v);
           const multaPct = pNum(prev.multaPercent);
-          const jurosPct = pNum(prev.jurosMensalPercent);
           if (multaPct > 0) next = { ...next, multaR: fmt2(novoVal * multaPct / 100) };
-          if (jurosPct > 0) next = { ...next, jurosR: fmt2(novoVal * jurosPct / 100) };
         }
         if (!pagoRManual) return { ...next, pagoR: calcTotal(next) };
         return next;
@@ -557,13 +567,18 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground shrink-0">%</span>
                     <Input
+                      aria-label="Juros mensal (%)"
                       value={form.jurosMensalPercent}
                       onChange={(e) => setJurosMensalPercent(e.target.value)}
                       className="h-7 text-xs px-2 w-20"
                       placeholder="0"
                     />
                     <span className="text-xs text-muted-foreground shrink-0">R$</span>
-                    <BRLInput value={form.jurosR} onChange={setJurosR} />
+                    <BRLInput
+                      value={form.jurosR}
+                      onChange={setJurosR}
+                      aria-label="Juros fixo (R$)"
+                    />
                   </div>
                 </div>
               </div>
