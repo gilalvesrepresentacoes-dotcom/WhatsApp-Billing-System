@@ -9,7 +9,11 @@ import {
   useSalvarPixExtracao,
   useUpdateFatura,
 } from "@workspace/api-client-react";
-import { gerarPixBrCode, isUrlHttpSegura, labelTipoChave } from "@/lib/pix-brcode";
+import {
+  gerarPixBrCodeComChaveSelecionada,
+  isUrlHttpSegura,
+  labelTipoChave,
+} from "@/lib/pix-brcode";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type TipoMensagem,
@@ -68,6 +72,7 @@ async function copiarTexto(texto: string): Promise<boolean> {
 }
 
 type ExtendedTipo = TipoMensagem | "pix" | "agrupada" | "pix_copia_cola";
+const PIX_LINK_PENDENTE = "[Link PIX sendo gerado]";
 
 // ── Overlay "próxima parcela" ────────────────────────────────────────────────
 interface ProximaParcelaOverlayProps {
@@ -325,6 +330,9 @@ export function FaturaComposerDialog({
     try { return JSON.parse(config.chavesPixConfig) as ChavePix[]; } catch { return []; }
   }, [config?.chavesPixConfig]);
   const [pixChaveIdx, setPixChaveIdx] = useState(0);
+  // A ref permite gerar o mesmo BR Code selecionado mesmo antes de o React
+  // concluir a atualização de estado ao voltar para PIX Copia e Cola.
+  const pixChaveIdxRef = useRef(0);
 
   /** Gera mensagem de cobrança agrupada com todas as faturas não pagas do cliente */
   function calcAgrupadaMsg(): { texto: string; usouTemplate: boolean } {
@@ -349,7 +357,9 @@ export function FaturaComposerDialog({
   }
 
   /** Gera mensagem PIX Copia e Cola com BR Code EMV embutido */
-  function calcPixCopiaColaMsg(chaveIdx = pixChaveIdx): { texto: string; usouTemplate: boolean; brcode: string | null } {
+  function calcPixCopiaColaMsg(
+    chaveIdx = pixChaveIdxRef.current,
+  ): { texto: string; usouTemplate: boolean; brcode: string | null } {
     if (chavesPixList.length === 0) {
       return {
         texto: "⚠️ Nenhuma chave PIX configurada.\n\nAcesse Configurações → PIX para cadastrar suas chaves antes de gerar mensagens PIX Copia e Cola.",
@@ -381,7 +391,6 @@ export function FaturaComposerDialog({
     }
     const total = Math.round(Math.max(0, valorOriginal - desconto - abatimento + multa + juros + acrescimo) * 100) / 100;
 
-    const chave = chavesPixList[chaveIdx] ?? chavesPixList[0];
     const nomeRecebedor = (config?.nomeEmpresa ?? empresa).toUpperCase().slice(0, 25);
     const cidadeRecebedor = (config?.cidadeEmpresa ?? "CIDADE").toUpperCase().slice(0, 15);
     const txid = String(fatura.numeroPedido ?? fatura.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25) || "FAT";
@@ -393,16 +402,25 @@ export function FaturaComposerDialog({
       ? `Pedido ${fatura.numeroPedido}${parcelaDesc}`
       : `Fatura ${fatura.id}${parcelaDesc}`;
 
-    const brcode = gerarPixBrCode({
-      chave: chave.valor,
+    const cobrancaPix = gerarPixBrCodeComChaveSelecionada(chavesPixList, chaveIdx, {
       valor: total,
       nomeRecebedor,
       cidadeRecebedor,
       txid,
       descricao: pedidoDesc.slice(0, 72),
     });
+    if (!cobrancaPix) {
+      return {
+        texto: "⚠️ Nenhuma chave PIX configurada.\n\nAcesse Configurações → PIX para cadastrar suas chaves antes de gerar mensagens PIX Copia e Cola.",
+        usouTemplate: false,
+        brcode: null,
+      };
+    }
+    const brcode = cobrancaPix.pixCode;
 
-    const link = getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    // Links persistidos não carregam a chave PIX que os originou. Enquanto o
+    // link desta geração não estiver pronto, nunca reutilize um link antigo.
+    const link = PIX_LINK_PENDENTE;
 
     const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
     const fmtD = (d: string) => { const [y, m, dia] = d.split("-"); return `${dia}/${m}/${y}`; };
@@ -560,6 +578,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   const pixLinkPersistidoRef = useRef<string | null>(
     isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : null,
   );
+  // Cada geração passa pela fila para que uma resposta antiga nunca persista
+  // depois da chave mais recente escolhida pelo operador.
+  const pixGenerationQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   function getPixLinkPersistido(): string | null {
     if (isUrlHttpSegura(pixLinkPersistidoRef.current)) return pixLinkPersistidoRef.current;
@@ -579,6 +600,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       return;
     }
     pixLinkPersistidoRef.current = isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : null;
+    pixLinkPromiseRef.current = null;
+    pixLinkOriginalRef.current = null;
     const t = calcTipoAuto();
     const tipo = tipoInicial ?? "condicao_pagamento";
     if (tipo === "pix_copia_cola") {
@@ -587,6 +610,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setTipoAuto(t); setTipoSelecionado(tipo);
       setMensagem(res.texto); setMensagemGerada(res.texto);
       setUsouTemplate(res.usouTemplate);
+      setPixLinkGerado(null);
+      if (res.brcode) iniciarGeracaoLinkPix(res.brcode, true);
     } else {
       const { texto, usouTemplate: ut } = calcMsg(tipo);
       setPixBrCode(null);
@@ -595,9 +620,9 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setUsouTemplate(ut);
     }
     setPixCopiado(false);
-    setPixLinkGerado(getPixLinkPersistido());
-    pixLinkPromiseRef.current = null;
-    pixLinkOriginalRef.current = null;
+    if (tipo !== "pix_copia_cola") {
+      setPixLinkGerado(getPixLinkPersistido());
+    }
     setCopied(false);
     setShowProximaBanner(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -610,6 +635,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // Regenera condição pagamento ao carregar parcelas
   useEffect(() => {
     if (!open || tipoSelecionado !== "condicao_pagamento") return;
+    if (tipoInicial === "pix_copia_cola" && !pixBrCode) return;
     const { texto, usouTemplate: ut } = calcMsg("condicao_pagamento");
     setMensagem(texto);
     setMensagemGerada(texto);
@@ -630,11 +656,23 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // Regenera ao carregar configurações (templates podem ter chegado depois do dialog abrir)
   useEffect(() => {
     if (!open || !config) return;
+    // No primeiro ciclo de uma abertura direta em PIX, o estado ainda carrega
+    // "condicao_pagamento" até o efeito de abertura aplicar o tipo inicial.
+    // Não sobrescreva o BR Code recém-calculado com essa mensagem transitória.
+    if (
+      tipoInicial === "pix_copia_cola" &&
+      tipoSelecionado === "condicao_pagamento" &&
+      !pixBrCode
+    ) {
+      return;
+    }
     if (tipoSelecionado === "pix_copia_cola") {
       const res = calcPixCopiaColaMsg();
       setPixBrCode(res.brcode);
       setMensagem(res.texto); setMensagemGerada(res.texto);
       setUsouTemplate(res.usouTemplate);
+      setPixLinkGerado(null);
+      if (res.brcode) iniciarGeracaoLinkPix(res.brcode, true);
     } else {
       const { texto, usouTemplate: ut } = calcMsg(tipoSelecionado);
       setMensagem(texto); setMensagemGerada(texto);
@@ -643,7 +681,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
-  /** Salva o BR Code no backend, persiste o link na fatura e retorna o link público */
+  /** Salva o BR Code no backend e retorna o link público correspondente. */
   async function gerarLinkPublicoPix(brcode: string, force = false): Promise<string | null> {
     const linkPersistido = getPixLinkPersistido();
     if (linkPersistido && !force) return linkPersistido;
@@ -677,20 +715,6 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
         },
       });
       const link = `${window.location.origin}${base}/pix/${saved.token}`;
-
-      // Persiste o link dentro da fatura para reaproveitamento futuro
-      try {
-        await updateFatura.mutateAsync({ id: fatura.id, data: { pixColaLink: link } });
-        pixLinkPersistidoRef.current = link;
-        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-      } catch {
-        toast({
-          title: "Não foi possível salvar o link PIX",
-          description: "O link foi gerado, mas não ficou salvo na fatura para reutilização.",
-          variant: "destructive",
-        });
-      }
-
       return link;
     } catch {
       return null;
@@ -699,26 +723,55 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   function iniciarGeracaoLinkPix(brcode: string, force = false) {
     const generationId = ++pixGenerationIdRef.current;
-    const linkOriginal = getPixLinkPersistido() ??
-      fatura.pixExtracaoLink ??
-      fatura.infinitepayLink ??
-      fatura.coraBoletoUrl ??
-      fatura.linkPagamento ??
-      `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    const linkOriginal = PIX_LINK_PENDENTE;
     pixLinkOriginalRef.current = linkOriginal;
-    const promise = gerarLinkPublicoPix(brcode, force).then((link) => {
-      if (!link || generationId !== pixGenerationIdRef.current) return link;
-      setPixLinkGerado(link);
-      setMensagem((prev) => prev.replace(linkOriginal, link));
-      setMensagemGerada((prev) => prev.replace(linkOriginal, link));
-      return link;
-    });
+    const promise = pixGenerationQueueRef.current
+      .catch(() => null)
+      .then(async () => {
+        if (generationId !== pixGenerationIdRef.current) return null;
+
+        const link = await gerarLinkPublicoPix(brcode, force);
+        if (!link || generationId !== pixGenerationIdRef.current) return null;
+
+        try {
+          await updateFatura.mutateAsync({ id: fatura.id, data: { pixColaLink: link } });
+          if (generationId !== pixGenerationIdRef.current) return null;
+
+          pixLinkPersistidoRef.current = link;
+          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+          setPixLinkGerado(link);
+          setMensagem((prev) => prev.replace(linkOriginal, link));
+          setMensagemGerada((prev) => prev.replace(linkOriginal, link));
+          return link;
+        } catch {
+          if (generationId === pixGenerationIdRef.current) {
+            toast({
+              title: "Não foi possível salvar o link PIX",
+              description: "O link foi gerado, mas não ficou salvo na fatura para reutilização.",
+              variant: "destructive",
+            });
+            // O link recém-gerado continua válido para este BR Code, mesmo
+            // quando a fatura não pôde ser atualizada para reutilizá-lo.
+            setPixLinkGerado(link);
+            setMensagem((prev) => prev.replace(linkOriginal, link));
+            setMensagemGerada((prev) => prev.replace(linkOriginal, link));
+            return link;
+          }
+          return null;
+        }
+      });
+    pixGenerationQueueRef.current = promise;
     pixLinkPromiseRef.current = promise;
   }
 
   function handlePixChaveChange(chaveIdx: number) {
-    const res = calcPixCopiaColaMsg(chaveIdx);
-    setPixChaveIdx(chaveIdx);
+    const indiceNormalizado =
+      Number.isInteger(chaveIdx) && chaveIdx >= 0 && chaveIdx < chavesPixList.length
+        ? chaveIdx
+        : 0;
+    const res = calcPixCopiaColaMsg(indiceNormalizado);
+    pixChaveIdxRef.current = indiceNormalizado;
+    setPixChaveIdx(indiceNormalizado);
     setPixBrCode(res.brcode);
     setPixCopiado(false);
     setPixLinkGerado(null);
@@ -739,15 +792,19 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
       setMensagem(res.texto);
       setMensagemGerada(res.texto);
       setUsouTemplate(res.usouTemplate);
-      // Gera link público assincronamente e atualiza a mensagem
+      // Um link existente não informa qual chave o originou. Ao entrar no
+      // modo PIX, gere um link novo para manter link e BR Code na mesma chave.
       if (res.brcode) {
-        iniciarGeracaoLinkPix(res.brcode);
+        iniciarGeracaoLinkPix(res.brcode, true);
       }
     } else {
       setPixBrCode(null);
       setPixCopiado(false);
       setPixLinkGerado(null);
       pixLinkPromiseRef.current = null;
+      // Uma geração que termina depois da troca de tipo não pode substituir
+      // a mensagem que o operador acabou de escolher.
+      pixGenerationIdRef.current++;
       const { texto, usouTemplate: ut } = calcMsg(t);
       setTipoSelecionado(t);
       setMensagem(texto);
@@ -961,6 +1018,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
                   className="w-full text-sm border rounded-md px-3 py-2 bg-background"
                   value={pixChaveIdx}
                   onChange={(e) => handlePixChaveChange(Number(e.target.value))}
+                  aria-label="Chave PIX para cobrança"
+                  data-testid="select-chave-pix-cobranca"
                 >
                   {chavesPixList.map((chave, i) => (
                     <option key={i} value={i}>
@@ -1006,6 +1065,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
               onChange={(e) => setMensagem(e.target.value)}
               rows={10}
               className="font-mono text-xs resize-none flex-1"
+              aria-label="Mensagem de cobrança"
+              data-testid="textarea-mensagem-cobranca"
             />
           </div>
         </div>

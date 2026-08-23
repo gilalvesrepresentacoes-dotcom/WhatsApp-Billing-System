@@ -12,6 +12,15 @@ export interface PixBrCodeParams {
   descricao?: string;    // max 72 chars
 }
 
+export interface PixChaveParaCobranca {
+  valor: string;
+}
+
+export interface PixBrCodeComChaveSelecionada {
+  pixCode: string;
+  chaveIndice: number;
+}
+
 function tlv(id: string, value: string): string {
   const len = String(value.length).padStart(2, "0");
   return `${id}${len}${value}`;
@@ -67,6 +76,30 @@ export function gerarPixBrCode(params: PixBrCodeParams): string {
   payload += "6304";                       // CRC placeholder
 
   return payload + crc16ccitt(payload);
+}
+
+/**
+ * Gera um BR Code a partir da chave que o operador selecionou no composer.
+ * O índice normalizado retorna ao primeiro item somente quando a lista de
+ * chaves mudou e a opção anterior já não existe.
+ */
+export function gerarPixBrCodeComChaveSelecionada(
+  chaves: readonly PixChaveParaCobranca[],
+  chaveIndice: number,
+  params: Omit<PixBrCodeParams, "chave">,
+): PixBrCodeComChaveSelecionada | null {
+  if (chaves.length === 0) return null;
+
+  const indiceNormalizado =
+    Number.isInteger(chaveIndice) && chaveIndice >= 0 && chaveIndice < chaves.length
+      ? chaveIndice
+      : 0;
+  const chave = chaves[indiceNormalizado];
+
+  return {
+    chaveIndice: indiceNormalizado,
+    pixCode: gerarPixBrCode({ ...params, chave: chave.valor }),
+  };
 }
 
 /** Formata o tipo da chave para exibição */
