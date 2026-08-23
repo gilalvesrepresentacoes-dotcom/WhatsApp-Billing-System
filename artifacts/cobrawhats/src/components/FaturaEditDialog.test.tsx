@@ -68,6 +68,14 @@ afterEach(() => {
 });
 
 describe("FaturaEditDialog — juros mensais", () => {
+  it("explica que o valor em reais é fixo e substitui a taxa mensal", async () => {
+    renderDialog();
+
+    expect(await screen.findByText("(+) Juros por atraso")).toBeTruthy();
+    expect(screen.getByText("ou R$ fixos")).toBeTruthy();
+    expect(screen.getByText("Deixe o campo R$ fixos vazio para a taxa mensal crescer conforme os dias de atraso.")).toBeTruthy();
+  });
+
   it("não transforma a taxa mensal em juros fixos ao salvar", async () => {
     const user = userEvent.setup();
     renderDialog();

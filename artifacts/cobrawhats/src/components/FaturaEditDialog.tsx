@@ -563,9 +563,9 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <Label className="text-[11px] text-muted-foreground">(+) Juros Mensal</Label>
+                  <Label className="text-[11px] text-muted-foreground">(+) Juros por atraso</Label>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-muted-foreground shrink-0">%</span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">% a.m.</span>
                     <Input
                       aria-label="Juros mensal (%)"
                       value={form.jurosMensalPercent}
@@ -573,13 +573,16 @@ export function FaturaEditDialog({ fatura, open, onOpenChange }: FaturaEditDialo
                       className="h-7 text-xs px-2 w-20"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground shrink-0">R$</span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">ou R$ fixos</span>
                     <BRLInput
                       value={form.jurosR}
                       onChange={setJurosR}
                       aria-label="Juros fixo (R$)"
                     />
                   </div>
+                  <p className="text-[10px] leading-tight text-muted-foreground">
+                    Deixe o campo R$ fixos vazio para a taxa mensal crescer conforme os dias de atraso.
+                  </p>
                 </div>
               </div>
 
