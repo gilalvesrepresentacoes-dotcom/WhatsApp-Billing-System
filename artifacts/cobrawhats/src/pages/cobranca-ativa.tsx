@@ -36,6 +36,7 @@ import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 import { useToast } from "@/hooks/use-toast";
+import { useTableKeyboard } from "@/hooks/use-table-keyboard";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -358,6 +359,11 @@ export default function CobrancaAtiva() {
       return filtroTipo === "todos" || s.tipo === filtroTipo;
     });
   }, [sugestoes, filtroTipo, search, modoBusca]);
+
+  const {
+    getRowProps: getRowPropsCobranca,
+    handleKeyDown: handleCobrancaTableKeyDown,
+  } = useTableKeyboard(filtradas.length);
 
   const resumosClientes = useMemo<ResumoCliente[]>(() => {
     if (modoBusca !== "titulo" || !search.trim() || filtradas.length === 0) return [];
@@ -998,7 +1004,11 @@ export default function CobrancaAtiva() {
         )}
 
         <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-          <TableScrollWrapper className="flex-1 min-h-0">
+          <TableScrollWrapper
+            className="flex-1 min-h-0 outline-none"
+            tabIndex={0}
+            onKeyDown={handleCobrancaTableKeyDown}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1041,9 +1051,11 @@ export default function CobrancaAtiva() {
                     const Icon = TIPO_ICON[tipo] ?? AlertCircle;
                     const isSelected = selectedFatura?.id === fatura.id;
                     const isBulkSelected = selectedIds.has(fatura.id);
+                    const rowKeyboardProps = getRowPropsCobranca(i);
                     return (
                       <TableRow
                         key={fatura.id}
+                        {...rowKeyboardProps}
                         className={cn(
                           "animate-in fade-in slide-in-from-bottom-1 cursor-pointer",
                           isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/20",
