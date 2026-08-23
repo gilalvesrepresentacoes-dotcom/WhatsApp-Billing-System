@@ -5,6 +5,7 @@ import { db, faturasTable, clientesTable, configuracoesTable, enviosTable, pixEx
 import { emitirBoleto, cancelarBoleto, isCoraConfigured } from "../services/cora";
 import { criarOuAtualizarPixCoraLink } from "../lib/pix-cora-helper";
 import { emitirLinkInfinitepayParaFatura } from "./infinitepay";
+import { mapearUltimasAcoes } from "../services/ultimas-acoes";
 import {
   ListFaturasQueryParams,
   CreateFaturaBody,
@@ -121,12 +122,7 @@ async function enrichFaturas(rows: (typeof faturasTable.$inferSelect)[]) {
 
   const clienteMap: ClienteMap = new Map(clientesRows.map((c) => [c.id, c]));
 
-  const ultimaAcaoMap: UltimaAcaoMap = new Map();
-  for (const e of envios) {
-    if (e.faturaId == null) continue;
-    // Sempre sobrescreve — envios vêm em ordem crescente, o último fica como ação mais recente
-    ultimaAcaoMap.set(e.faturaId, { tipoMensagem: e.tipoMensagem, criadoEm: e.criadoEm });
-  }
+  const ultimaAcaoMap = mapearUltimasAcoes(envios);
 
   // Busca extrações PIX — vínculo explícito por faturaId OU auto-match por clienteId+valor+vencimento
   const [pixPorFaturaId, pixAutoMatch] = await Promise.all([

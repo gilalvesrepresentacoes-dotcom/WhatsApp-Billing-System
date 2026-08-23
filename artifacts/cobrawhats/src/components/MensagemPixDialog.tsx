@@ -19,6 +19,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_TEMPLATE_PIX, resolverTemplatePix } from "@/lib/mensagens";
 import { cn } from "@/lib/utils";
+import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 
 async function copiarTexto(texto: string): Promise<boolean> {
   try {
@@ -294,6 +295,7 @@ export function MensagemPixDialog({ open, onOpenChange, item, linkPublico, telef
           status: "enviado",
         },
       });
+      await refreshMessageActivity(queryClient);
       setSavedToHistory(true);
       toast({ title: "Salvo no histórico!", description: "Mensagem registrada em Histórico de Envios." });
     } catch {

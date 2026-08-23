@@ -2,13 +2,10 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   type Fatura,
   type ChavePix,
-  useRegistrarHistoricoMensagem,
   useGetConfiguracoes,
-  getListHistoricoMensagensQueryKey,
   getListFaturasQueryKey,
   useListFaturas,
   useCreateEnvio,
-  getListEnviosQueryKey,
   useSalvarPixExtracao,
   useUpdateFatura,
 } from "@workspace/api-client-react";
@@ -45,6 +42,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 import { Copy, Check, RotateCcw, ExternalLink, MessageCircle, Sparkles, BookTemplate, QrCode, Link2, ArrowRight, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -288,7 +286,6 @@ export function FaturaComposerDialog({
 }: FaturaComposerDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const registrar = useRegistrarHistoricoMensagem();
 
   const { data: config } = useGetConfiguracoes();
   const { data: todasFaturas } = useListFaturas({ clienteId: fatura.clienteId });
@@ -791,22 +788,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           status: "simulado",
         },
       });
-      // Também registra no histórico de mensagens do cliente (aparece em "Ações")
-      if (fatura.clienteId > 0) {
-        await registrar.mutateAsync({
-          id: fatura.clienteId,
-          data: {
-            faturaId: fatura.id > 0 ? fatura.id : undefined,
-            tipoMensagem: tipoEnvio,
-            mensagem,
-          },
-        });
-        queryClient.invalidateQueries({ queryKey: getListHistoricoMensagensQueryKey(fatura.clienteId) });
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() }),
-      ]);
+      await refreshMessageActivity(queryClient);
       toast({ title: "Salvo!", description: "Registro salvo no Histórico de Envios e Ações." });
       if (proximaParcela) setShowProximaBanner(true);
     } catch {
@@ -846,26 +828,8 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     window.open(url, "_blank");
     if (proximaParcela) setShowProximaBanner(true);
 
-    // Registra no histórico de mensagens do cliente (com a mensagem final contendo o link real)
-    registrar.mutate(
-      {
-        id: fatura.clienteId,
-        data: {
-          faturaId: fatura.id,
-          tipoMensagem: tipoEnvio,
-          mensagem: mensagemFinal,
-        },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListHistoricoMensagensQueryKey(fatura.clienteId) });
-        },
-      }
-    );
-
-    // Cria envio para atualizar "Última Ação" nas telas de Faturas e Cobrança Ativa
-    createEnvio.mutate(
-      {
+    try {
+      await createEnvio.mutateAsync({
         data: {
           faturaId: fatura.id,
           clienteNome: fatura.clienteNome,
@@ -874,14 +838,15 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
           mensagem: mensagemFinal,
           status: "simulado",
         },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
-        },
-      }
-    );
+      });
+      await refreshMessageActivity(queryClient);
+    } catch {
+      toast({
+        title: "Mensagem aberta, mas não foi registrada",
+        description: "Tente reenviar para salvar a ação no histórico.",
+        variant: "destructive",
+      });
+    }
   }
 
   const isEditado = mensagem !== mensagemGerada;

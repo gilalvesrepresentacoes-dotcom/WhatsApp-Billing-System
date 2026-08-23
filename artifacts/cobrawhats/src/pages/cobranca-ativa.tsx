@@ -34,6 +34,7 @@ import { PixCopiaColaDialog } from "@/components/PixCopiaColaDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -252,7 +253,6 @@ export default function CobrancaAtiva() {
   const [linkAgrupadoCopiado, setLinkAgrupadoCopiado] = useState(false);
   const [mensagemAgrupadaCopiada, setMensagemAgrupadaCopiada] = useState(false);
   const [copiadoLinkId, setCopiadoLinkId] = useState<number | null>(null);
-  const [ultimaAcaoMap, setUltimaAcaoMap] = useState<Map<number, { tipo: "link" | "mensagem"; data: Date }>>(new Map());
   const [mensagemSemLinkDialog, setMensagemSemLinkDialog] = useState<{
     mensagem: string;
     telefone: string | null;
@@ -463,11 +463,6 @@ export default function CobrancaAtiva() {
 
       navigator.clipboard.writeText(res.link).catch(() => {});
 
-      setUltimaAcaoMap(prev => {
-        const next = new Map(prev);
-        ids.forEach(id => next.set(id, { tipo: "link", data: new Date() }));
-        return next;
-      });
       setRegistroEnvioCtx({
         faturaIds: ids,
         tiposMensagem: new Map(faturasItens.map(s => [s.fatura.id, s.tipo])),
@@ -519,11 +514,6 @@ export default function CobrancaAtiva() {
 
     navigator.clipboard.writeText(mensagem).catch(() => {});
 
-    setUltimaAcaoMap(prev => {
-      const next = new Map(prev);
-      ids.forEach(id => next.set(id, { tipo: "mensagem", data: new Date() }));
-      return next;
-    });
     setRegistroEnvioCtx({
       faturaIds: ids,
       tiposMensagem: new Map(faturasItens.map(s => [s.fatura.id, s.tipo])),
@@ -553,7 +543,7 @@ export default function CobrancaAtiva() {
           })
         )
       );
-      await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
+      await refreshMessageActivity(queryClient);
       toast({ title: `${faturaIds.length} envio(s) registrado(s) no histórico.` });
     } catch {
       toast({ title: "Erro ao registrar envios", variant: "destructive" });
@@ -1249,15 +1239,13 @@ export default function CobrancaAtiva() {
                         {/* Última Ação */}
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {(() => {
-                            const sessao = ultimaAcaoMap.get(fatura.id);
-                            const emISO = sessao ? sessao.data.toISOString() : fatura.ultimaAcaoEm ?? null;
-                            const tipoAcao = sessao ? sessao.tipo : fatura.ultimaAcaoTipo ? "mensagem" : null;
+                            const emISO = fatura.ultimaAcaoEm ?? null;
 
                             if (emISO) {
                               const dt = new Date(emISO);
                               const dia = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
                               const hora = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-                              const label = tipoAcao === "link" ? "Link" : fatura.ultimaAcaoTipo
+                              const label = fatura.ultimaAcaoTipo
                                 ? fatura.ultimaAcaoTipo.replace(/_/g, " ")
                                 : "Mensagem";
                               return (
@@ -1288,7 +1276,7 @@ export default function CobrancaAtiva() {
 
                         <TableCell className="text-right">
                           {(() => {
-                            const jaEnviou = ultimaAcaoMap.has(fatura.id) || !!fatura.ultimaAcaoEm;
+                            const jaEnviou = !!fatura.ultimaAcaoEm;
                             return (
                               <div className="flex justify-end items-center gap-1">
                                 {(fatura.infinitepayLink || fatura.coraBoletoUrl || fatura.linkPagamento) && (

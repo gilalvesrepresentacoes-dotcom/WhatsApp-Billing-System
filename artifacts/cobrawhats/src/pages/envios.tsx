@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useTableKeyboard } from "@/hooks/use-table-keyboard";
-import { useListEnvios, ListEnviosTipoMensagem, ListEnviosStatus, useCreateEnvio, getListEnviosQueryKey } from "@workspace/api-client-react";
+import { useListEnvios, ListEnviosTipoMensagem, ListEnviosStatus, useCreateEnvio } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatDateTime } from "@/lib/format";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MessageSquare, AlertTriangle, Info, Search, CalendarRange, X, Copy, CheckCheck, ChevronDown, ChevronRight, Send, RefreshCw } from "lucide-react";
 import { MensagemButtons } from "@/components/MensagemDialog";
 import { cn } from "@/lib/utils";
+import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 
 const TIPO_LABELS: Record<string, string> = {
   condicao_pagamento: "Condição Pag.",
@@ -61,7 +62,7 @@ export default function Envios() {
     try {
       await createEnvio.mutateAsync({
         data: {
-          faturaId: (envio.faturaId ?? 0) as number,
+          faturaId: envio.faturaId ?? undefined,
           clienteNome: envio.clienteNome,
           telefone: envio.telefone,
           tipoMensagem: envio.tipoMensagem as import("@workspace/api-client-react").EnvioCreateTipoMensagem,
@@ -69,7 +70,7 @@ export default function Envios() {
           status: "simulado",
         },
       });
-      await queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+      await refreshMessageActivity(queryClient);
     } catch {
       // silencia erro de reenvio
     }

@@ -1,6 +1,13 @@
 import { Router } from "express";
 import { eq } from "drizzle-orm";
-import { db, enviosTable, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
+import {
+  db,
+  enviosTable,
+  faturasTable,
+  clientesTable,
+  configuracoesTable,
+  historicoMensagensTable,
+} from "@workspace/db";
 import { ListEnviosQueryParams, EnviarMensagemFaturaParams, CreateEnvioBody } from "@workspace/api-zod";
 import {
   processarCobrancasInterno,
@@ -23,15 +30,48 @@ router.post("/envios", async (req, res): Promise<void> => {
     res.status(400).json({ error: body.error.message });
     return;
   }
-  const { faturaId, clienteNome, telefone, tipoMensagem, mensagem, status } = body.data;
-  const [envio] = await db.insert(enviosTable).values({
-    faturaId,
-    clienteNome,
-    telefone,
-    tipoMensagem,
-    mensagem: mensagem ?? null,
-    status: status ?? "simulado",
-  }).returning();
+  const { clienteNome, telefone, tipoMensagem, mensagem, status } = body.data;
+  const faturaId = body.data.faturaId && body.data.faturaId > 0 ? body.data.faturaId : null;
+
+  let cliente: typeof clientesTable.$inferSelect | undefined;
+  if (faturaId) {
+    const [fatura] = await db.select().from(faturasTable).where(eq(faturasTable.id, faturaId));
+    if (!fatura) {
+      res.status(404).json({ error: "Fatura não encontrada" });
+      return;
+    }
+    [cliente] = await db.select().from(clientesTable).where(eq(clientesTable.id, fatura.clienteId));
+    if (!cliente) {
+      res.status(404).json({ error: "Cliente não encontrado" });
+      return;
+    }
+  }
+
+  // Um registro de envio associado a uma fatura também precisa aparecer no
+  // histórico do cliente. Mantemos as duas gravações atômicas para que a
+  // última ação e as telas de histórico nunca fiquem divergentes.
+  const envio = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(enviosTable).values({
+      faturaId,
+      clienteNome: cliente?.nome ?? clienteNome,
+      telefone: cliente?.telefone ?? telefone,
+      tipoMensagem,
+      mensagem: mensagem ?? null,
+      status: status ?? "simulado",
+    }).returning();
+
+    if (cliente && faturaId) {
+      await tx.insert(historicoMensagensTable).values({
+        clienteId: cliente.id,
+        faturaId,
+        clienteNome: cliente.nome,
+        tipoMensagem,
+        mensagem: mensagem ?? "",
+      });
+    }
+
+    return created;
+  });
   res.status(201).json({ ...envio, criadoEm: envio.criadoEm.toISOString() });
 });
 

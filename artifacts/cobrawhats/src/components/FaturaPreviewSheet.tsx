@@ -8,7 +8,6 @@ import {
   useCoraAncancelarBoleto,
   useCoraConsultarBoleto,
   useGetCoraStatus,
-  getListEnviosQueryKey,
   getListFaturasQueryKey,
   type Fatura,
   type Envio,
@@ -21,6 +20,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 import { useToast } from "@/hooks/use-toast";
 import { Phone, FileText, MessageCircle, CalendarDays, Copy, Send, Receipt, Ban, ExternalLink, RefreshCw, Link2, CheckCheck, Clock } from "lucide-react";
 import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
@@ -244,7 +244,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
           status: "simulado",
         },
       });
-      await queryClient.invalidateQueries({ queryKey: getListEnviosQueryKey() });
+      await refreshMessageActivity(queryClient);
       toast({ title: "Reenviado!", description: "Novo registro gerado no histórico." });
     } catch {
       toast({ title: "Erro ao reenviar", variant: "destructive" });
