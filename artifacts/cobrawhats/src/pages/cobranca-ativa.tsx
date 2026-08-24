@@ -223,23 +223,59 @@ function calcDiasInfo(f: Fatura, tipo: TipoMensagem): string {
   return "";
 }
 
-function correspondeAoTermo(fatura: Fatura, termo: string, modo: ModoBusca) {
-  if (modo === "cliente") {
-    return fatura.clienteNome.toLowerCase().includes(termo);
-  }
-
+function pontuarBuscaTitulo(fatura: Fatura, termo: string) {
   const parcela = fatura.parcelaAtual && fatura.parcelaTotal
     ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
     : "";
-
-  return [
-    fatura.id,
+  const valoresDoTitulo = [
     fatura.numeroPedido ?? "",
     fatura.descricao ?? "",
     parcela,
     `pedido ${fatura.numeroPedido ?? ""}`,
     `parcela ${parcela}`,
-  ].some((valor) => String(valor).toLowerCase().includes(termo));
+  ]
+    .map((valor) => String(valor).toLowerCase().trim())
+    .filter(Boolean);
+
+  if (valoresDoTitulo.some((valor) => valor === termo)) return 2;
+  if (valoresDoTitulo.some((valor) => valor.includes(termo))) return 1;
+
+  // O ID interno só deve desempatar uma busca quando nenhum campo do título
+  // correspondente foi encontrado. Isso evita confundir Pedido 2185 com a
+  // fatura de outro cliente que tenha ID interno 2185.
+  if (String(fatura.id).toLowerCase() === termo) return 0;
+  return -1;
+}
+
+function correspondeAoTermo(fatura: Fatura, termo: string, modo: ModoBusca) {
+  if (modo === "cliente") {
+    return fatura.clienteNome.toLowerCase().includes(termo);
+  }
+
+  return pontuarBuscaTitulo(fatura, termo) >= 0;
+}
+
+function obterClientesDaBusca(faturas: Fatura[], termo: string, modo: ModoBusca) {
+  const abertas = faturas.filter((fatura) => fatura.status !== "pago");
+  if (modo === "cliente") {
+    return new Set(
+      abertas
+        .filter((fatura) => correspondeAoTermo(fatura, termo, modo))
+        .map((fatura) => fatura.clienteId),
+    );
+  }
+
+  const candidatos = abertas
+    .map((fatura) => ({ fatura, pontuacao: pontuarBuscaTitulo(fatura, termo) }))
+    .filter(({ pontuacao }) => pontuacao >= 0);
+  if (candidatos.length === 0) return new Set<number>();
+
+  const melhorPontuacao = Math.max(...candidatos.map(({ pontuacao }) => pontuacao));
+  return new Set(
+    candidatos
+      .filter(({ pontuacao }) => pontuacao === melhorPontuacao)
+      .map(({ fatura }) => fatura.clienteId),
+  );
 }
 
 export default function CobrancaAtiva() {
@@ -350,11 +386,7 @@ export default function CobrancaAtiva() {
     }
 
     const correspondencias = sugestoes.filter(({ fatura }) => correspondeAoTermo(fatura, termo, modoBusca));
-    const clientesDoTermo = new Set(
-      (faturas ?? [])
-        .filter((fatura) => fatura.status !== "pago" && correspondeAoTermo(fatura, termo, modoBusca))
-        .map((fatura) => fatura.clienteId),
-    );
+    const clientesDoTermo = obterClientesDaBusca(faturas ?? [], termo, modoBusca);
 
     // Na consulta por título, ao encontrar um título, exibe todos os títulos
     // sugeridos do mesmo cliente para facilitar a cobrança agrupada.
@@ -384,11 +416,7 @@ export default function CobrancaAtiva() {
     const termo = search.trim().toLowerCase();
     if (!termo || !faturas) return [];
 
-    const clientesDoTermo = new Set(
-      faturas
-        .filter((fatura) => fatura.status !== "pago" && correspondeAoTermo(fatura, termo, modoBusca))
-        .map((fatura) => fatura.clienteId),
-    );
+    const clientesDoTermo = obterClientesDaBusca(faturas, termo, modoBusca);
 
     return [...clientesDoTermo]
       .map((clienteId) => {
