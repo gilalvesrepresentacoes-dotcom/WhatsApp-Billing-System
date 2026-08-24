@@ -171,6 +171,8 @@ interface ResumoCliente {
   clienteId: number;
   nome: string;
   faturas: FaturaComSugestao[];
+  titulosVencidos: Fatura[];
+  titulosAVencer: Fatura[];
   totalOriginal: number;
   totalAtualizado: number;
   multa: number;
@@ -219,6 +221,25 @@ function calcDiasInfo(f: Fatura, tipo: TipoMensagem): string {
   if (tipo === "dia_vencimento") return "vence hoje";
   if (f.diasAtraso > 0) return `${f.diasAtraso} dia(s) em atraso`;
   return "";
+}
+
+function correspondeAoTermo(fatura: Fatura, termo: string, modo: ModoBusca) {
+  if (modo === "cliente") {
+    return fatura.clienteNome.toLowerCase().includes(termo);
+  }
+
+  const parcela = fatura.parcelaAtual && fatura.parcelaTotal
+    ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+    : "";
+
+  return [
+    fatura.id,
+    fatura.numeroPedido ?? "",
+    fatura.descricao ?? "",
+    parcela,
+    `pedido ${fatura.numeroPedido ?? ""}`,
+    `parcela ${parcela}`,
+  ].some((valor) => String(valor).toLowerCase().includes(termo));
 }
 
 export default function CobrancaAtiva() {
@@ -328,37 +349,31 @@ export default function CobrancaAtiva() {
       return sugestoes.filter((s) => filtroTipo === "todos" || s.tipo === filtroTipo);
     }
 
-    const correspondencias = sugestoes.filter(({ fatura }) => {
-      if (modoBusca === "cliente") {
-        return fatura.clienteNome.toLowerCase().includes(termo);
-      }
-      const parcela = fatura.parcelaAtual && fatura.parcelaTotal
-        ? `${fatura.parcelaAtual}/${fatura.parcelaTotal}`
-        : "";
-      return [
-        fatura.id,
-        fatura.numeroPedido ?? "",
-        fatura.descricao ?? "",
-        parcela,
-        `pedido ${fatura.numeroPedido ?? ""}`,
-        `parcela ${parcela}`,
-      ].some((valor) => String(valor).toLowerCase().includes(termo));
-    });
+    const correspondencias = sugestoes.filter(({ fatura }) => correspondeAoTermo(fatura, termo, modoBusca));
+    const clientesDoTermo = new Set(
+      (faturas ?? [])
+        .filter((fatura) => fatura.status !== "pago" && correspondeAoTermo(fatura, termo, modoBusca))
+        .map((fatura) => fatura.clienteId),
+    );
 
     // Na consulta por título, ao encontrar um título, exibe todos os títulos
     // sugeridos do mesmo cliente para facilitar a cobrança agrupada.
-    const clientesEncontrados = modoBusca === "titulo"
-      ? new Set(correspondencias.map(({ fatura }) => fatura.clienteId))
-      : null;
+    const resultado = modoBusca === "titulo"
+      ? sugestoes.filter(({ fatura }) => clientesDoTermo.has(fatura.clienteId))
+      : correspondencias;
 
-    return sugestoes.filter((s) => {
-      const encontrado = modoBusca === "titulo"
-        ? clientesEncontrados?.has(s.fatura.clienteId)
-        : correspondencias.some((item) => item.fatura.id === s.fatura.id);
-      if (!encontrado) return false;
-      return filtroTipo === "todos" || s.tipo === filtroTipo;
+    const filtradasPorTipo = resultado.filter((s) => filtroTipo === "todos" || s.tipo === filtroTipo);
+
+    // Em uma busca individual, os atrasados aparecem antes dos títulos a vencer.
+    return [...filtradasPorTipo].sort((a, b) => {
+      const grupoA = a.fatura.diasAtraso > 0 ? 0 : 1;
+      const grupoB = b.fatura.diasAtraso > 0 ? 0 : 1;
+      if (grupoA !== grupoB) return grupoA - grupoB;
+      if (grupoA === 0) return b.fatura.diasAtraso - a.fatura.diasAtraso;
+      return (a.fatura.diasParaVencer ?? Number.MAX_SAFE_INTEGER) -
+        (b.fatura.diasParaVencer ?? Number.MAX_SAFE_INTEGER);
     });
-  }, [sugestoes, filtroTipo, search, modoBusca]);
+  }, [faturas, sugestoes, filtroTipo, search, modoBusca]);
 
   const {
     getRowProps: getRowPropsCobranca,
@@ -366,31 +381,58 @@ export default function CobrancaAtiva() {
   } = useTableKeyboard(filtradas.length);
 
   const resumosClientes = useMemo<ResumoCliente[]>(() => {
-    if (modoBusca !== "titulo" || !search.trim() || filtradas.length === 0) return [];
-    const porCliente = new Map<number, FaturaComSugestao[]>();
-    for (const item of filtradas) {
-      const atuais = porCliente.get(item.fatura.clienteId) ?? [];
-      atuais.push(item);
-      porCliente.set(item.fatura.clienteId, atuais);
-    }
-    return [...porCliente.entries()]
-      .filter(([, itens]) => itens.length > 1)
-      .map(([clienteId, itens]) => {
-        const valores = itens.map(({ fatura }) => {
+    const termo = search.trim().toLowerCase();
+    if (!termo || !faturas) return [];
+
+    const clientesDoTermo = new Set(
+      faturas
+        .filter((fatura) => fatura.status !== "pago" && correspondeAoTermo(fatura, termo, modoBusca))
+        .map((fatura) => fatura.clienteId),
+    );
+
+    return [...clientesDoTermo]
+      .map((clienteId) => {
+        const itens = filtradas.filter(({ fatura }) => fatura.clienteId === clienteId && fatura.diasAtraso > 0);
+        const titulosVencidos = faturas
+          .filter((fatura) =>
+            fatura.status !== "pago" &&
+            fatura.clienteId === clienteId &&
+            fatura.diasAtraso > 0
+          )
+          .sort((a, b) => b.diasAtraso - a.diasAtraso);
+        const titulosAVencer = faturas
+          .filter((fatura) =>
+            fatura.status !== "pago" &&
+            fatura.clienteId === clienteId &&
+            fatura.diasAtraso <= 0
+          )
+          .sort((a, b) => {
+            const diasA = a.diasParaVencer ?? Number.MAX_SAFE_INTEGER;
+            const diasB = b.diasParaVencer ?? Number.MAX_SAFE_INTEGER;
+            if (diasA !== diasB) return diasA - diasB;
+            return String(a.vencimento).localeCompare(String(b.vencimento));
+          });
+
+        const valores = titulosVencidos.map((fatura) => {
           const atualizado = calcularValorAtualizado(fatura);
           return { original: Number(fatura.valor) || 0, ...atualizado };
         });
+        const nome = faturas.find((fatura) => fatura.clienteId === clienteId)?.clienteNome ?? "Cliente";
+
         return {
           clienteId,
-          nome: itens[0].fatura.clienteNome,
+          nome,
           faturas: itens,
+          titulosVencidos,
+          titulosAVencer,
           totalOriginal: valores.reduce((total, item) => total + item.original, 0),
           totalAtualizado: valores.reduce((total, item) => total + item.total, 0),
           multa: valores.reduce((total, item) => total + item.multa, 0),
           juros: valores.reduce((total, item) => total + item.juros, 0),
         };
-      });
-  }, [modoBusca, search, filtradas]);
+      })
+      .filter((resumo) => resumo.titulosVencidos.length > 0 || resumo.titulosAVencer.length > 0);
+  }, [faturas, modoBusca, search, filtradas]);
 
   const selecionarCliente = (resumo: ResumoCliente) => {
     setSelectedIds((prev) => {
@@ -847,12 +889,13 @@ export default function CobrancaAtiva() {
           </div>
         </div>
 
-        {modoBusca === "titulo" && search.trim() && (
+        {search.trim() && (
           <div className="px-4 py-2 border-b bg-violet-50/60 text-xs text-violet-800 flex items-center gap-2">
             <Search className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Consulta por título: <strong>{filtradas.length} cobrança{filtradas.length !== 1 ? "s" : ""}</strong>
-              {resumosClientes.length > 0 && " — os demais títulos sugeridos do mesmo cliente também foram exibidos"}
+              Consulta por {modoBusca === "titulo" ? "título" : "cliente"}:{" "}
+              <strong>{filtradas.length} cobrança{filtradas.length !== 1 ? "s" : ""} elegível{filtradas.length !== 1 ? "s" : ""}</strong>
+              {resumosClientes.length > 0 && " — a carteira aberta do cliente foi organizada em vencidos e a vencer"}
             </span>
           </div>
         )}
@@ -861,62 +904,129 @@ export default function CobrancaAtiva() {
           <div className="px-4 py-3 border-b bg-violet-50/35 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold text-foreground">Títulos em atraso encontrados</p>
+                <p className="text-xs font-semibold text-foreground">Resumo da carteira encontrada</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Selecione todos para gerar uma cobrança agrupada
+                  Os títulos vencidos aparecem primeiro; os títulos a vencer ficam ao lado para consulta.
                 </p>
               </div>
               <Layers className="h-4 w-4 text-violet-600 shrink-0" />
             </div>
-            <div className="grid gap-2 lg:grid-cols-2">
+            <div className="grid gap-3">
               {resumosClientes.map((resumo) => {
                 const selecionados = resumo.faturas.filter(({ fatura }) => selectedIds.has(fatura.id)).length;
-                const todosSelecionados = selecionados === resumo.faturas.length;
+                const todosSelecionados = resumo.faturas.length > 0 && selecionados === resumo.faturas.length;
+                const totalAVencer = resumo.titulosAVencer.reduce(
+                  (total, fatura) => total + calcularValorAtualizado(fatura).total,
+                  0,
+                );
                 return (
-                  <div key={resumo.clienteId} className="rounded-lg border border-violet-200 bg-background px-3 py-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">{resumo.nome}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {resumo.faturas.length} títulos · {resumo.faturas.map(({ fatura }) => (
-                            fatura.numeroPedido ? `#${fatura.numeroPedido}` : `Fatura ${fatura.id}`
-                          )).join(", ")}
-                        </p>
+                  <div key={resumo.clienteId} className="grid gap-2 lg:grid-cols-2">
+                    {resumo.titulosVencidos.length > 0 && (
+                      <div className="rounded-lg border border-violet-200 bg-background px-3 py-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-violet-800">Títulos em atraso</p>
+                            <p className="text-sm font-semibold truncate">{resumo.nome}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {resumo.titulosVencidos.length} título{resumo.titulosVencidos.length !== 1 ? "s" : ""} em atraso · {resumo.titulosVencidos.map((fatura) => (
+                                fatura.numeroPedido ? `#${fatura.numeroPedido}` : `Fatura ${fatura.id}`
+                              )).join(", ")}
+                            </p>
+                          </div>
+                          {resumo.faturas.length > 0 ? (
+                            <Button
+                              size="sm"
+                              variant={todosSelecionados ? "default" : "outline"}
+                              className="h-7 shrink-0 text-xs gap-1"
+                              onClick={() => {
+                                if (todosSelecionados) {
+                                  setSelectedIds((prev) => {
+                                    const next = new Set(prev);
+                                    resumo.faturas.forEach(({ fatura }) => next.delete(fatura.id));
+                                    return next;
+                                  });
+                                } else {
+                                  selecionarCliente(resumo);
+                                }
+                              }}
+                            >
+                              <CheckCheck className="h-3 w-3" />
+                              {todosSelecionados ? "Selecionados" : "Selecionar elegíveis"}
+                            </Button>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground text-right">
+                              Sem ação sugerida
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                          <span><strong>{formatCurrency(resumo.totalAtualizado)}</strong> atualizado</span>
+                          <span className="text-muted-foreground">original {formatCurrency(resumo.totalOriginal)}</span>
+                          {resumo.multa > 0 && <span className="text-orange-700">multa {formatCurrency(resumo.multa)}</span>}
+                          {resumo.juros > 0 && <span className="text-orange-700">juros {formatCurrency(resumo.juros)}</span>}
+                          {selecionados > 0 && (
+                            <span className="text-violet-700 font-medium">{selecionados}/{resumo.faturas.length} selecionados</span>
+                          )}
+                          {resumo.faturas.length > 0 && resumo.faturas.length !== resumo.titulosVencidos.length && (
+                            <span className="text-muted-foreground">
+                              {resumo.faturas.length} {resumo.faturas.length === 1 ? "elegível" : "elegíveis"} para ação
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant={todosSelecionados ? "default" : "outline"}
-                        className="h-7 shrink-0 text-xs gap-1"
-                        onClick={() => {
-                          if (todosSelecionados) {
-                            setSelectedIds((prev) => {
-                              const next = new Set(prev);
-                              resumo.faturas.forEach(({ fatura }) => next.delete(fatura.id));
-                              return next;
-                            });
-                          } else {
-                            selecionarCliente(resumo);
-                          }
-                        }}
-                      >
-                        {todosSelecionados ? <CheckCheck className="h-3 w-3" /> : <CheckCheck className="h-3 w-3" />}
-                        {todosSelecionados ? "Selecionados" : "Selecionar todos"}
-                      </Button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                      <span><strong>{formatCurrency(resumo.totalAtualizado)}</strong> atualizado</span>
-                      <span className="text-muted-foreground">original {formatCurrency(resumo.totalOriginal)}</span>
-                      {resumo.multa > 0 && <span className="text-orange-700">multa {formatCurrency(resumo.multa)}</span>}
-                      {resumo.juros > 0 && <span className="text-orange-700">juros {formatCurrency(resumo.juros)}</span>}
-                      {selecionados > 0 && (
-                        <span className="text-violet-700 font-medium">{selecionados}/{resumo.faturas.length} selecionados</span>
-                      )}
-                    </div>
+                    )}
+
+                    {resumo.titulosAVencer.length > 0 && (
+                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/45 px-3 py-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-emerald-900 truncate">Títulos a vencer</p>
+                            <p className="text-[11px] text-emerald-800/75">
+                              {resumo.titulosAVencer.length} título{resumo.titulosAVencer.length !== 1 ? "s" : ""} · total {formatCurrency(totalAVencer)}
+                            </p>
+                          </div>
+                          <CalendarCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          {resumo.titulosAVencer.map((fatura) => {
+                            const dias = fatura.diasParaVencer ?? 0;
+                            const referencia = fatura.numeroPedido
+                              ? `Pedido #${fatura.numeroPedido}`
+                              : `Fatura #${fatura.id}`;
+                            const parcela = fatura.parcelaAtual && fatura.parcelaTotal
+                              ? ` · Parcela ${fatura.parcelaAtual}/${fatura.parcelaTotal}`
+                              : "";
+                            return (
+                              <div
+                                key={fatura.id}
+                                className="flex items-center justify-between gap-3 rounded-md border border-emerald-200/70 bg-white/65 px-2 py-1.5 text-[11px]"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-medium text-emerald-950 truncate">{referencia}{parcela}</p>
+                                  <p className="text-emerald-800/70 truncate">
+                                    {fatura.descricao || "Título em aberto"}
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p className="font-semibold text-emerald-900">{formatCurrency(calcularValorAtualizado(fatura).total)}</p>
+                                  <p className="text-emerald-800/70">
+                                    {dias === 0 ? "vence hoje" : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`} · {formatDate(fatura.vencimento)}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-            {resumosClientes.some((resumo) => resumo.faturas.every(({ fatura }) => selectedIds.has(fatura.id))) && (
+            {resumosClientes.some((resumo) =>
+              resumo.faturas.length > 0 &&
+              resumo.faturas.every(({ fatura }) => selectedIds.has(fatura.id))
+            ) && (
               <p className="text-[11px] text-violet-700">
                 As ações <strong>Link Agrupado</strong> e <strong>Mensagem Agrupada</strong> aparecerão na barra de seleção acima da tabela.
               </p>
