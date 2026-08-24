@@ -32,7 +32,7 @@ import { FaturaComposerDialog } from "@/components/FaturaComposerDialog";
 import { FaturaPreviewSheet } from "@/components/FaturaPreviewSheet";
 import { PixCopiaColaDialog } from "@/components/PixCopiaColaDialog";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
-import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
+import { formatCurrency, formatDate, formatReemissaoLoteToast, formatReemissaoToast } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { refreshMessageActivity } from "@/lib/refresh-message-activity";
 import { useToast } from "@/hooks/use-toast";
@@ -659,14 +659,7 @@ export default function CobrancaAtiva() {
     await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
     setLoteProgress(null);
     if (reemissoes.length > 0) {
-      const descricao = reemissoes
-        .map(({ id, aviso }) => `Fatura #${id}: ${aviso.title}${aviso.description ? ` — ${aviso.description}` : ""}`)
-        .join("\n");
-      toast({
-        title: `${reemissoes.length} boleto${reemissoes.length > 1 ? "s" : ""} reemitido${reemissoes.length > 1 ? "s" : ""}`,
-        description: descricao,
-        variant: reemissoes.some(({ aviso }) => aviso.variant === "destructive") ? "destructive" : undefined,
-      });
+      toast(formatReemissaoLoteToast(reemissoes));
     } else {
       toast({ title: "Boletos Cora registrados", description: `${ok} de ${ids.length} registrados com sucesso.` });
     }

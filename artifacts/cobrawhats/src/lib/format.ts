@@ -39,6 +39,21 @@ export function formatReemissaoToast({
   };
 }
 
+type AvisoReemissao = ReturnType<typeof formatReemissaoToast>;
+
+export function formatReemissaoLoteToast(
+  reemissoes: Array<{ id: number; aviso: AvisoReemissao }>,
+): AvisoReemissao & { title: string; description: string } {
+  const plural = reemissoes.length > 1;
+  return {
+    title: `${reemissoes.length} boleto${plural ? "s" : ""} reemitido${plural ? "s" : ""}`,
+    description: reemissoes
+      .map(({ id, aviso }) => `Fatura #${id}: ${aviso.title}${aviso.description ? ` — ${aviso.description}` : ""}`)
+      .join("\n"),
+    variant: reemissoes.some(({ aviso }) => aviso.variant === "destructive") ? "destructive" : undefined,
+  };
+}
+
 export function formatDate(dateString: string): string {
   // Datas sem componente de hora (YYYY-MM-DD) são interpretadas como meia-noite UTC pelo browser,
   // o que em UTC-3 exibiria o dia anterior. Adicionamos T12:00:00 (meio-dia local) para evitar isso.

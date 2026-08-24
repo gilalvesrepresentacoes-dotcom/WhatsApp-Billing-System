@@ -28,7 +28,7 @@ import {
   type ChavePix,
 } from "@workspace/api-client-react";
 
-import { formatCurrency, formatDate, formatReemissaoToast } from "@/lib/format";
+import { formatCurrency, formatDate, formatReemissaoLoteToast, formatReemissaoToast } from "@/lib/format";
 import { DatePickerButton } from "@/components/DatePickerButton";
 import { FaturaEditDialog } from "@/components/FaturaEditDialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -989,14 +989,7 @@ export default function Faturas() {
     await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
     setLoteProgress(null);
     if (reemissoes.length > 0) {
-      const descricao = reemissoes
-        .map(({ id, aviso }) => `Fatura #${id}: ${aviso.title}${aviso.description ? ` — ${aviso.description}` : ""}`)
-        .join("\n");
-      toast({
-        title: `${reemissoes.length} boleto${reemissoes.length > 1 ? "s" : ""} reemitido${reemissoes.length > 1 ? "s" : ""}`,
-        description: descricao,
-        variant: reemissoes.some(({ aviso }) => aviso.variant === "destructive") ? "destructive" : undefined,
-      });
+      toast(formatReemissaoLoteToast(reemissoes));
     } else {
       toast({ title: "Boletos Cora registrados", description: `${ok} de ${ids.length} registrados com sucesso.` });
     }
