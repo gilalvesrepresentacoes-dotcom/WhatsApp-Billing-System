@@ -466,10 +466,12 @@ export async function emitirLinkAgrupadoInfinitepay(
 export async function consultarPagamentoInfinitepay(
   handle: string,
   orderNsu: string,
-  slug?: string
+  slug?: string,
+  transactionNsu?: string,
 ): Promise<{ paid: boolean; captureMethod?: string; paidAmount?: number }> {
   const payload: Record<string, string> = { handle, order_nsu: orderNsu };
   if (slug) payload.slug = slug;
+  if (transactionNsu) payload.transaction_nsu = transactionNsu;
 
   const resp = await fetch(`${API_BASE}/payment_check`, {
     method: "POST",

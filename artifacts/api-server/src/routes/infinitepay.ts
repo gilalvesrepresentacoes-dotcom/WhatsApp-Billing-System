@@ -10,6 +10,7 @@ import {
   calcularDetalhesEfetivos,
   obterHashEnderecoInfinitepay,
   InfinitepayValidationError,
+  consultarPagamentoInfinitepay,
 } from "../services/infinitepay";
 
 // Cache em memória para links dinâmicos (evita chamada à API InfinitePay a cada clique)
@@ -46,6 +47,45 @@ type CheckoutHistorico = {
   slug?: string | null;
   createdAt: string;
 };
+
+type InfinitepayWebhookBody = {
+  order_nsu?: string;
+  invoice_slug?: string;
+  transaction_nsu?: string;
+  paid_amount?: number;
+  capture_method?: string;
+};
+
+/**
+ * A documentação oficial do Checkout Integrado não define assinatura HMAC ou
+ * outro header secreto para o webhook. Ela orienta confirmar o pagamento com
+ * POST /payment_check antes de baixar o pedido. O transaction_nsu é enviado
+ * para checkouts atuais; omitimos apenas para manter compatibilidade com
+ * eventos de checkouts criados antes desse campo ser usado.
+ */
+async function confirmarPagamentoWebhook(
+  handle: string,
+  body: InfinitepayWebhookBody,
+  req: { log: { warn: (context: unknown, message: string) => void } },
+): Promise<{ paid: boolean; captureMethod?: string; paidAmount?: number }> {
+  const orderNsu = body.order_nsu;
+  if (!orderNsu) {
+    throw new Error("order_nsu ausente para confirmação no payment_check");
+  }
+
+  try {
+    const pagamento = await consultarPagamentoInfinitepay(
+      handle,
+      orderNsu,
+      body.invoice_slug,
+      body.transaction_nsu,
+    );
+    return pagamento;
+  } catch (err) {
+    req.log.warn({ err, orderNsu }, "Não foi possível confirmar webhook na InfinitePay");
+    throw err;
+  }
+}
 
 export function lerHistoricoCheckouts(valor: string | null): CheckoutHistorico[] {
   if (!valor) return [];
@@ -138,12 +178,7 @@ router.get("/infinitepay/status", requireAuth, (_req, res): void => {
 });
 
 router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
-  const body = req.body as {
-    order_nsu?: string;
-    invoice_slug?: string;
-    paid_amount?: number;
-    capture_method?: string;
-  };
+  const body = req.body as InfinitepayWebhookBody;
 
   req.log.info({ body }, "Webhook InfinitePay recebido");
 
@@ -155,15 +190,77 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
     return;
   }
 
+  let handle = process.env["INFINITEPAY_HANDLE"] ?? null;
+  if (!handle) {
+    const [configRow] = await db.select().from(configuracoesTable).limit(1);
+    handle = configRow?.infinitepayHandle ?? null;
+  }
+  if (!handle) {
+    req.log.error({}, "Webhook InfinitePay rejeitado: handle não configurado");
+    res.status(503).json({ error: "InfinitePay não configurado" });
+    return;
+  }
+
+  // Webhooks atuais sempre trazem order_nsu. Para eventos antigos que tragam
+  // somente invoice_slug, recupera o NSU salvo (inclusive no histórico) antes
+  // de consultar o payment_check.
+  let orderNsuConfirmacao = orderNsu;
+  if (!orderNsuConfirmacao && invoiceSlug) {
+    const atuais = await db
+      .select()
+      .from(faturasTable)
+      .where(eq(faturasTable.infinitepaySlug, invoiceSlug))
+      .limit(1);
+    orderNsuConfirmacao = atuais[0]?.infinitepayOrderNsu ?? undefined;
+
+    if (!orderNsuConfirmacao) {
+      const historicoSlug = JSON.stringify([{ slug: invoiceSlug }]);
+      const historicas = await db
+        .select()
+        .from(faturasTable)
+        .where(sql`${faturasTable.infinitepayLinksHistorico}::jsonb @> ${historicoSlug}::jsonb`)
+        .limit(1);
+      const checkoutHistorico = lerHistoricoCheckouts(
+        historicas[0]?.infinitepayLinksHistorico ?? null,
+      ).find((checkout) => checkout.slug === invoiceSlug);
+      orderNsuConfirmacao = checkoutHistorico?.orderNsu;
+    }
+  }
+
+  if (!orderNsuConfirmacao) {
+    req.log.warn({ invoiceSlug }, "Webhook InfinitePay rejeitado: order_nsu não identificado");
+    res.status(400).json({ error: "Não foi possível identificar o checkout InfinitePay" });
+    return;
+  }
+  const orderNsuEfetivo = orderNsuConfirmacao;
+
+  let pagamentoConfirmado: { paid: boolean; captureMethod?: string; paidAmount?: number };
+  try {
+    pagamentoConfirmado = await confirmarPagamentoWebhook(
+      handle,
+      { ...body, order_nsu: orderNsuEfetivo },
+      req,
+    );
+  } catch {
+    res.status(502).json({ error: "Não foi possível confirmar o pagamento na InfinitePay" });
+    return;
+  }
+
+  if (!pagamentoConfirmado.paid) {
+    req.log.warn({ orderNsu, invoiceSlug }, "Webhook InfinitePay rejeitado: pagamento não confirmado");
+    res.status(400).json({ error: "Pagamento não confirmado pela InfinitePay" });
+    return;
+  }
+
   // NSU agrupado: "grupo-id1_id2_...-timestamp"
-  if (orderNsu && orderNsu.startsWith("grupo-")) {
-    const withoutPrefix = orderNsu.slice("grupo-".length);
+  if (orderNsuEfetivo.startsWith("grupo-")) {
+    const withoutPrefix = orderNsuEfetivo.slice("grupo-".length);
     const lastDash = withoutPrefix.lastIndexOf("-");
     const idsPart = lastDash > -1 ? withoutPrefix.slice(0, lastDash) : withoutPrefix;
     const ids = idsPart.split("_").map(Number).filter((n) => !isNaN(n) && n > 0);
 
     if (ids.length === 0) {
-      req.log.warn({ orderNsu }, "InfinitePay webhook agrupado: nenhum ID parseado");
+      req.log.warn({ orderNsu: orderNsuEfetivo }, "InfinitePay webhook agrupado: nenhum ID parseado");
       res.json({ ok: true, aviso: "ids_invalidos" });
       return;
     }
@@ -176,14 +273,22 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
     const checkoutConhecido =
       faturas.length === ids.length &&
       faturas.every((fatura) =>
-        fatura.infinitepayOrderNsu === orderNsu ||
+         (
+           fatura.infinitepayOrderNsu === orderNsuEfetivo &&
+           (!invoiceSlug || fatura.infinitepaySlug === invoiceSlug)
+         ) ||
         lerHistoricoCheckouts(fatura.infinitepayLinksHistorico).some(
-          (checkout) => checkout.orderNsu === orderNsu,
+           (checkout) =>
+             checkout.orderNsu === orderNsuEfetivo &&
+             (!invoiceSlug || checkout.slug === invoiceSlug),
         )
       );
     if (!checkoutConhecido) {
-      req.log.warn({ orderNsu }, "InfinitePay webhook agrupado: checkout não reconhecido");
-      res.json({ ok: true, aviso: "checkout_nao_reconhecido" });
+      req.log.warn(
+        { orderNsu: orderNsuEfetivo, invoiceSlug },
+        "InfinitePay webhook agrupado: checkout não reconhecido",
+      );
+      res.status(400).json({ error: "Checkout InfinitePay não reconhecido" });
       return;
     }
 
@@ -194,13 +299,15 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
     }
 
     const dataPagamento = new Date();
-    const statusVal = body.capture_method ?? "pago";
-    const paidAmount = body.paid_amount ? String(body.paid_amount / 100) : null;
+    const statusVal = pagamentoConfirmado.captureMethod ?? "pago";
+    const paidAmount = pagamentoConfirmado.paidAmount !== undefined
+      ? String(pagamentoConfirmado.paidAmount / 100)
+      : null;
     const totalNaoPago = naopagas.reduce((s, f) => s + parseFloat(f.valor), 0);
 
     for (const f of naopagas) {
       const pagoR = paidAmount
-        ? String((parseFloat(f.valor) / totalNaoPago) * (body.paid_amount! / 100))
+        ? String((parseFloat(f.valor) / totalNaoPago) * (pagamentoConfirmado.paidAmount! / 100))
         : f.valor;
       await db
         .update(faturasTable)
@@ -208,7 +315,10 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
         .where(eq(faturasTable.id, f.id));
     }
 
-    req.log.info({ faturaIds: naopagas.map((f) => f.id), orderNsu }, "InfinitePay baixa automática agrupada");
+    req.log.info(
+      { faturaIds: naopagas.map((f) => f.id), orderNsu: orderNsuEfetivo },
+      "InfinitePay baixa automática agrupada",
+    );
     res.json({ ok: true, baixadas: naopagas.length });
     return;
   }
@@ -237,8 +347,15 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
     // A renovação troca o NSU/slug atual. Procura também nos checkouts
     // anteriores para que um pagamento iniciado antes da renovação seja
     // reconhecido normalmente.
-    const historicoOrderNsu = orderNsu ? JSON.stringify([{ orderNsu }]) : null;
-    const historicoSlug = invoiceSlug ? JSON.stringify([{ slug: invoiceSlug }]) : null;
+    const historicoOrderNsu = orderNsu
+      ? JSON.stringify([{
+          orderNsu,
+          ...(invoiceSlug ? { slug: invoiceSlug } : {}),
+        }])
+      : null;
+    const historicoSlug = !orderNsu && invoiceSlug
+      ? JSON.stringify([{ slug: invoiceSlug }])
+      : null;
     const historicas = await db
       .select()
       .from(faturasTable)
@@ -255,7 +372,28 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
 
     if (!fatura) {
       req.log.warn({ orderNsu, invoiceSlug }, "InfinitePay webhook: fatura não encontrada");
-      res.json({ ok: true, aviso: "fatura_nao_encontrada" });
+      res.status(400).json({ error: "Checkout InfinitePay não reconhecido" });
+      return;
+    }
+  }
+
+  if (orderNsu && invoiceSlug) {
+    const checkoutAtualCorresponde =
+      fatura.infinitepayOrderNsu === orderNsu &&
+      fatura.infinitepaySlug === invoiceSlug;
+    const checkoutHistoricoCorresponde = lerHistoricoCheckouts(
+      fatura.infinitepayLinksHistorico,
+    ).some((checkout) =>
+      checkout.orderNsu === orderNsu &&
+      checkout.slug === invoiceSlug
+    );
+
+    if (!checkoutAtualCorresponde && !checkoutHistoricoCorresponde) {
+      req.log.warn(
+        { orderNsu, invoiceSlug },
+        "Webhook InfinitePay rejeitado: order_nsu e invoice_slug não pertencem ao mesmo checkout",
+      );
+      res.status(400).json({ error: "Identificadores do checkout InfinitePay não correspondem" });
       return;
     }
   }
@@ -270,8 +408,10 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
     .set({
       status: "pago",
       dataPagamento: new Date(),
-      infinitepayStatus: body.capture_method ?? "pago",
-      pagoR: body.paid_amount ? String(body.paid_amount / 100) : fatura.valor,
+      infinitepayStatus: pagamentoConfirmado.captureMethod ?? "pago",
+      pagoR: pagamentoConfirmado.paidAmount !== undefined
+        ? String(pagamentoConfirmado.paidAmount / 100)
+        : fatura.valor,
     })
     .where(eq(faturasTable.id, fatura.id));
 

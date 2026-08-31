@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import type { Cliente, Fatura } from "@workspace/db/schema";
 import {
   calcularDetalhesEfetivos,
+  consultarPagamentoInfinitepay,
   emitirLinkAgrupadoInfinitepay,
   emitirLinkInfinitepay,
 } from "./infinitepay.js";
@@ -489,5 +490,41 @@ describe("emissão de checkout InfinitePay", () => {
     )).rejects.toThrow("Endereço do cliente incompleto");
 
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmação de pagamento InfinitePay", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("envia o transaction_nsu do webhook ao payment_check oficial", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        paid: true,
+        paid_amount: 10000,
+        capture_method: "pix",
+      }),
+    }));
+
+    await expect(consultarPagamentoInfinitepay(
+      "loja-teste",
+      "fatura-10-atual",
+      "slug-atual",
+      "transacao-valida",
+    )).resolves.toEqual({
+      paid: true,
+      paidAmount: 10000,
+      captureMethod: "pix",
+    });
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    expect(JSON.parse(String(request?.body))).toEqual({
+      handle: "loja-teste",
+      order_nsu: "fatura-10-atual",
+      slug: "slug-atual",
+      transaction_nsu: "transacao-valida",
+    });
   });
 });
