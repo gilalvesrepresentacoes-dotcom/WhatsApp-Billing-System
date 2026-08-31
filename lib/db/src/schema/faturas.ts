@@ -73,6 +73,8 @@ export const faturasTable = pgTable("faturas", {
   infinitepaySlug: text("infinitepay_slug"),
   infinitepayStatus: text("infinitepay_status"),
   infinitepayAddressHash: text("infinitepay_address_hash"),
+  infinitepayCheckoutCreatedAt: timestamp("infinitepay_checkout_created_at", { withTimezone: true }),
+  infinitepayLinksHistorico: text("infinitepay_links_historico"),
 
   pixColaLink: text("pix_cola_link"),
 

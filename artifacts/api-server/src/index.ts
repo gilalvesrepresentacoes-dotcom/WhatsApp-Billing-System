@@ -35,7 +35,9 @@ app.listen(port, async (err) => {
     await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS cidade_empresa text`);
     await db.execute(sql`ALTER TABLE faturas ADD COLUMN IF NOT EXISTS pix_cola_link text`);
     await db.execute(sql`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS template_pix_cola text`);
-    logger.info("Migração: colunas chaves_pix_config, cidade_empresa, pix_cola_link e template_pix_cola adicionadas");
+    await db.execute(sql`ALTER TABLE faturas ADD COLUMN IF NOT EXISTS infinitepay_checkout_created_at timestamptz`);
+    await db.execute(sql`ALTER TABLE faturas ADD COLUMN IF NOT EXISTS infinitepay_links_historico text`);
+    logger.info("Migração: colunas PIX e histórico de checkouts InfinitePay verificadas");
   } catch (e) {
     logger.warn({ err: e }, "Erro na migração de colunas PIX");
   }
