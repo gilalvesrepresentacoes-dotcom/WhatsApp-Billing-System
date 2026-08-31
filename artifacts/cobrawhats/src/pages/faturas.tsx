@@ -703,7 +703,7 @@ export default function Faturas() {
   }
 
   function handleCopiarLink(fatura: Fatura) {
-    const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+    const link = fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl;
     if (!link) {
       toast({ title: "Sem link disponível", description: "Esta fatura não possui link de pagamento.", variant: "destructive" });
       return;
@@ -1714,7 +1714,7 @@ export default function Faturas() {
                                     : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => {
-                                  const link = (isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : undefined) ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                  const link = (isUrlHttpSegura(fatura.pixColaLink) ? fatura.pixColaLink : undefined) ?? fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl;
                                   if (link) {
                                     navigator.clipboard.writeText(link);
                                     setCopiadoLinkId(fatura.id);

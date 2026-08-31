@@ -571,7 +571,7 @@ export default function CobrancaAtiva() {
     // Prefere o link curto do CobraWhats; o infinitepayLink é o checkout
     // completo e pode deixar a mensagem do WhatsApp desnecessariamente longa.
     const linkExistente = faturasItens[0]?.fatura.linkPagamento ??
-      faturasItens[0]?.fatura.infinitepayLink ?? "";
+      faturasItens[0]?.fatura.linkPagamento ?? faturasItens[0]?.fatura.infinitepayLink ?? "";
 
     const faturasAgrupadas: FaturaAgrupada[] = faturasItens.map((s) => ({
       descricao: s.fatura.descricao ?? `Fatura #${s.fatura.id}`,
@@ -1423,7 +1423,7 @@ export default function CobrancaAtiva() {
                             }
 
                             // Sem envio registrado — mas pode ter link gerado
-                            const linkDisp = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                            const linkDisp = fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl;
                             if (linkDisp) {
                               return (
                                 <div className="flex flex-col gap-0.5">
@@ -1458,7 +1458,7 @@ export default function CobrancaAtiva() {
                                     )}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      const link = fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento;
+                                      const link = fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl;
                                       if (link) {
                                         navigator.clipboard.writeText(link);
                                         setCopiadoLinkId(fatura.id);

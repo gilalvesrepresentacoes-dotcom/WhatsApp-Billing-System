@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 import { db, faturasTable, clientesTable, configuracoesTable } from "@workspace/db";
 import { requireAuth } from "../middleware";
 import {
@@ -15,8 +15,104 @@ import {
 // Chave: faturaId — expira após 30 minutos
 const linkCache = new Map<number, { link: string; orderNsu: string; slug?: string; valorCentavos: number; expiresAt: number }>();
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 min
+// A InfinitePay pode invalidar um checkout em aproximadamente 72 horas.
+// Renovamos antes desse limite para que o link curto continue funcionando.
+export const CHECKOUT_RENEWAL_AGE_MS = 48 * 60 * 60 * 1000;
+const MAX_CHECKOUT_HISTORY = 50;
+const renovacoesEmAndamento = new Map<string, Promise<unknown>>();
 
 const router = Router();
+
+type CheckoutHistorico = {
+  link: string;
+  orderNsu: string;
+  slug?: string | null;
+  createdAt: string;
+};
+
+export function lerHistoricoCheckouts(valor: string | null): CheckoutHistorico[] {
+  if (!valor) return [];
+  try {
+    const parsed: unknown = JSON.parse(valor);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is CheckoutHistorico =>
+      typeof item === "object" &&
+      item !== null &&
+      typeof (item as CheckoutHistorico).link === "string" &&
+      typeof (item as CheckoutHistorico).orderNsu === "string" &&
+      typeof (item as CheckoutHistorico).createdAt === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function checkoutPrecisaRenovacao(createdAt: Date | null): boolean {
+  if (!createdAt || isNaN(createdAt.getTime())) return true;
+  return Date.now() - createdAt.getTime() >= CHECKOUT_RENEWAL_AGE_MS;
+}
+
+export function preservarCheckoutAtual(fatura: {
+  infinitepayLink: string | null;
+  infinitepayOrderNsu: string | null;
+  infinitepaySlug: string | null;
+  infinitepayCheckoutCreatedAt: Date | null;
+  infinitepayLinksHistorico: string | null;
+}): string | null {
+  if (!fatura.infinitepayLink || !fatura.infinitepayOrderNsu) {
+    return fatura.infinitepayLinksHistorico;
+  }
+
+  const historico = lerHistoricoCheckouts(fatura.infinitepayLinksHistorico);
+  if (historico.some((item) => item.orderNsu === fatura.infinitepayOrderNsu)) {
+    return fatura.infinitepayLinksHistorico;
+  }
+
+  historico.push({
+    link: fatura.infinitepayLink,
+    orderNsu: fatura.infinitepayOrderNsu,
+    slug: fatura.infinitepaySlug,
+    createdAt: (fatura.infinitepayCheckoutCreatedAt ?? new Date()).toISOString(),
+  });
+  return JSON.stringify(historico.slice(-MAX_CHECKOUT_HISTORY));
+}
+
+function dadosNovoCheckout(
+  fatura: {
+    infinitepayLink: string | null;
+    infinitepayOrderNsu: string | null;
+    infinitepaySlug: string | null;
+    infinitepayCheckoutCreatedAt: Date | null;
+    infinitepayLinksHistorico: string | null;
+  },
+  result: { link: string; orderNsu: string; slug?: string; addressHash: string | null },
+) {
+  return {
+    infinitepayLink: result.link,
+    infinitepayOrderNsu: result.orderNsu,
+    infinitepaySlug: result.slug ?? null,
+    infinitepayStatus: "emitido",
+    infinitepayAddressHash: result.addressHash,
+    infinitepayCheckoutCreatedAt: new Date(),
+    infinitepayLinksHistorico: preservarCheckoutAtual(fatura),
+  };
+}
+
+export async function executarRenovacaoUnica<T>(
+  chave: string,
+  renovar: () => Promise<T>,
+): Promise<T> {
+  const existente = renovacoesEmAndamento.get(chave) as Promise<T> | undefined;
+  if (existente) return existente;
+
+  const promise = renovar().finally(() => {
+    if (renovacoesEmAndamento.get(chave) === promise) {
+      renovacoesEmAndamento.delete(chave);
+    }
+  });
+  renovacoesEmAndamento.set(chave, promise);
+  return promise;
+}
 
 router.get("/infinitepay/status", requireAuth, (_req, res): void => {
   const configurado = isInfinitepayConfigured();
@@ -59,6 +155,20 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
       .select()
       .from(faturasTable)
       .where(inArray(faturasTable.id, ids));
+
+    const checkoutConhecido =
+      faturas.length === ids.length &&
+      faturas.every((fatura) =>
+        fatura.infinitepayOrderNsu === orderNsu ||
+        lerHistoricoCheckouts(fatura.infinitepayLinksHistorico).some(
+          (checkout) => checkout.orderNsu === orderNsu,
+        )
+      );
+    if (!checkoutConhecido) {
+      req.log.warn({ orderNsu }, "InfinitePay webhook agrupado: checkout não reconhecido");
+      res.json({ ok: true, aviso: "checkout_nao_reconhecido" });
+      return;
+    }
 
     const naopagas = faturas.filter((f) => f.status !== "pago");
     if (naopagas.length === 0) {
@@ -107,9 +217,30 @@ router.post("/infinitepay/webhook", async (req, res): Promise<void> => {
   }
 
   if (!fatura) {
-    req.log.warn({ orderNsu, invoiceSlug }, "InfinitePay webhook: fatura não encontrada");
-    res.json({ ok: true, aviso: "fatura_nao_encontrada" });
-    return;
+    // A renovação troca o NSU/slug atual. Procura também nos checkouts
+    // anteriores para que um pagamento iniciado antes da renovação seja
+    // reconhecido normalmente.
+    const historicoOrderNsu = orderNsu ? JSON.stringify([{ orderNsu }]) : null;
+    const historicoSlug = invoiceSlug ? JSON.stringify([{ slug: invoiceSlug }]) : null;
+    const historicas = await db
+      .select()
+      .from(faturasTable)
+      .where(or(
+        historicoOrderNsu
+          ? sql`${faturasTable.infinitepayLinksHistorico}::jsonb @> ${historicoOrderNsu}::jsonb`
+          : undefined,
+        historicoSlug
+          ? sql`${faturasTable.infinitepayLinksHistorico}::jsonb @> ${historicoSlug}::jsonb`
+          : undefined,
+      ))
+      .limit(1);
+    fatura = historicas[0] ?? null;
+
+    if (!fatura) {
+      req.log.warn({ orderNsu, invoiceSlug }, "InfinitePay webhook: fatura não encontrada");
+      res.json({ ok: true, aviso: "fatura_nao_encontrada" });
+      return;
+    }
   }
 
   if (fatura.status === "pago") {
@@ -185,8 +316,20 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
       hashEnderecoGrupo !== null &&
       grupo.some((item) => item.infinitepayAddressHash !== hashEnderecoGrupo);
 
-    if (!grupoPodeSerReemitido || !enderecoGrupoFoiAtualizado || !clienteGrupo) {
-      res.redirect(302, fatura.infinitepayLink);
+    const checkoutGrupoPrecisaRenovacao = grupo.some((item) =>
+      checkoutPrecisaRenovacao(item.infinitepayCheckoutCreatedAt)
+    );
+
+    if (
+      !grupoPodeSerReemitido ||
+      (!enderecoGrupoFoiAtualizado && !checkoutGrupoPrecisaRenovacao) ||
+      !clienteGrupo
+    ) {
+      if (checkoutGrupoPrecisaRenovacao) {
+        res.status(503).send("O link de pagamento está temporariamente indisponível.");
+      } else {
+        res.redirect(302, fatura.infinitepayLink);
+      }
       return;
     }
 
@@ -194,44 +337,79 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
       const [configRow] = await db.select().from(configuracoesTable).limit(1);
       const handle = process.env["INFINITEPAY_HANDLE"] ?? configRow?.infinitepayHandle ?? null;
       if (!handle) {
-        res.redirect(302, fatura.infinitepayLink);
+        if (checkoutGrupoPrecisaRenovacao) {
+          res.status(503).send("O link de pagamento está temporariamente indisponível.");
+        } else {
+          res.redirect(302, fatura.infinitepayLink);
+        }
         return;
       }
 
       const domains = process.env["REPLIT_DOMAINS"]?.split(",")[0];
       const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
       const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
-      const result = await emitirLinkAgrupadoInfinitepay(
-        grupo.map((item) => ({
-          id: item.id,
-          descricao: item.descricao,
-          valor: item.valor,
-          vencimento: item.vencimento,
-          descontoR: item.descontoR,
-          abatimentoR: item.abatimentoR,
-          multaR: item.multaR,
-          multaPercent: item.multaPercent,
-          jurosR: item.jurosR,
-          jurosMensalPercent: item.jurosMensalPercent,
-          acrescimoR: item.acrescimoR,
-        })),
-        clienteGrupo,
-        handle,
-        webhookUrl,
-      );
+      const chaveRenovacao = `grupo:${fatura.infinitepayOrderNsu}`;
+      const result = await executarRenovacaoUnica(
+        chaveRenovacao,
+        () => db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${chaveRenovacao}))`);
 
-      for (const item of grupo) {
-        await db
-          .update(faturasTable)
-          .set({
-            infinitepayLink: result.link,
-            infinitepayOrderNsu: result.orderNsu,
-            infinitepaySlug: result.slug ?? null,
-            infinitepayStatus: "emitido",
-            infinitepayAddressHash: result.addressHash,
-          })
-          .where(eq(faturasTable.id, item.id));
-      }
+          const grupoAtual = await tx
+            .select()
+            .from(faturasTable)
+            .where(eq(faturasTable.infinitepayOrderNsu, fatura.infinitepayOrderNsu!));
+
+          // Outra instância pode ter renovado enquanto esta requisição
+          // aguardava o lock. Nesse caso, usa o checkout que venceu a corrida.
+          if (grupoAtual.length === 0) {
+            const [ancoraAtual] = await tx
+              .select()
+              .from(faturasTable)
+              .where(eq(faturasTable.id, id));
+            if (!ancoraAtual?.infinitepayLink || !ancoraAtual.infinitepayOrderNsu) {
+              throw new Error("Checkout agrupado atualizado não encontrado");
+            }
+            return {
+              link: ancoraAtual.infinitepayLink,
+              orderNsu: ancoraAtual.infinitepayOrderNsu,
+              slug: ancoraAtual.infinitepaySlug ?? undefined,
+              addressHash: ancoraAtual.infinitepayAddressHash,
+              total: 0,
+            };
+          }
+
+          if (grupoAtual.some((item) => item.status === "pago")) {
+            throw new Error("Checkout agrupado não pode ser renovado após pagamento");
+          }
+
+          const novoCheckout = await emitirLinkAgrupadoInfinitepay(
+            grupoAtual.map((item) => ({
+              id: item.id,
+              descricao: item.descricao,
+              valor: item.valor,
+              vencimento: item.vencimento,
+              descontoR: item.descontoR,
+              abatimentoR: item.abatimentoR,
+              multaR: item.multaR,
+              multaPercent: item.multaPercent,
+              jurosR: item.jurosR,
+              jurosMensalPercent: item.jurosMensalPercent,
+              acrescimoR: item.acrescimoR,
+            })),
+            clienteGrupo,
+            handle,
+            webhookUrl,
+          );
+
+          for (const item of grupoAtual) {
+              await tx
+                .update(faturasTable)
+                .set(dadosNovoCheckout(item, novoCheckout))
+                .where(eq(faturasTable.id, item.id));
+          }
+          return novoCheckout;
+        }),
+      );
 
       req.log.info(
         { faturaIds: grupo.map((item) => item.id), total: result.total },
@@ -239,8 +417,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
       );
       res.redirect(302, result.link);
     } catch (err) {
-      req.log.error({ err, faturaId: id }, "Erro ao atualizar checkout agrupado — usando link armazenado");
-      res.redirect(302, fatura.infinitepayLink);
+      req.log.error({ err, faturaId: id }, "Erro ao atualizar checkout agrupado");
+      if (checkoutGrupoPrecisaRenovacao) {
+        res.status(503).send(
+          "Não foi possível atualizar o link de pagamento agora. Tente novamente em alguns minutos.",
+        );
+      } else {
+        res.redirect(302, fatura.infinitepayLink);
+      }
     }
     return;
   }
@@ -266,6 +450,9 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
   }
   const enderecoFoiAtualizado =
     addressHashAtual !== null && addressHashAtual !== fatura.infinitepayAddressHash;
+  const checkoutPrecisaSerRenovado = checkoutPrecisaRenovacao(
+    fatura.infinitepayCheckoutCreatedAt
+  );
 
   // Verifica se está vencida e tem multa/juros configurados
   const hoje = new Date();
@@ -280,14 +467,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
 
   // Sem encargos ou dentro do prazo: redireciona ao link armazenado, salvo
   // se o endereço mudou desde que o checkout foi emitido.
-  if ((!estaVencida || !temEncargos) && !enderecoFoiAtualizado) {
+  if ((!estaVencida || !temEncargos) && !enderecoFoiAtualizado && !checkoutPrecisaSerRenovado) {
     res.redirect(302, fatura.infinitepayLink);
     return;
   }
 
   // Fatura vencida com encargos — verifica cache antes de chamar a API
   const cached = linkCache.get(id);
-  if (!enderecoFoiAtualizado && cached && cached.expiresAt > Date.now()) {
+  if (!enderecoFoiAtualizado && !checkoutPrecisaSerRenovado && cached && cached.expiresAt > Date.now()) {
     res.redirect(302, cached.link);
     return;
   }
@@ -297,7 +484,12 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
   const valorCentavosAtual = Math.round(det.efetivo * 100);
 
   // Se o valor calculado for o mesmo do cache anterior (mesmo que expirado), reutiliza
-  if (!enderecoFoiAtualizado && cached && cached.valorCentavos === valorCentavosAtual) {
+  if (
+    !enderecoFoiAtualizado &&
+    !checkoutPrecisaSerRenovado &&
+    cached &&
+    cached.valorCentavos === valorCentavosAtual
+  ) {
     linkCache.set(id, { ...cached, expiresAt: Date.now() + CACHE_TTL_MS });
     res.redirect(302, cached.link);
     return;
@@ -308,13 +500,20 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     const [configRow] = await db.select().from(configuracoesTable).limit(1);
     const handle = process.env["INFINITEPAY_HANDLE"] ?? configRow?.infinitepayHandle ?? null;
     if (!handle) {
-      // Sem handle configurado — usa link armazenado como fallback
-      res.redirect(302, fatura.infinitepayLink);
+      if (checkoutPrecisaSerRenovado) {
+        res.status(503).send("O link de pagamento está temporariamente indisponível.");
+      } else {
+        res.redirect(302, fatura.infinitepayLink);
+      }
       return;
     }
 
     if (!clienteAtual) {
-      res.redirect(302, fatura.infinitepayLink);
+      if (checkoutPrecisaSerRenovado) {
+        res.status(503).send("O link de pagamento está temporariamente indisponível.");
+      } else {
+        res.redirect(302, fatura.infinitepayLink);
+      }
       return;
     }
 
@@ -322,19 +521,44 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     const baseUrl = domains ? `https://${domains}` : "http://localhost:80";
     const webhookUrl = `${baseUrl}/api/infinitepay/webhook`;
 
-    const result = await emitirLinkInfinitepay(fatura, clienteAtual, handle, webhookUrl);
+    const chaveRenovacao = `fatura:${id}`;
+    const result = await executarRenovacaoUnica(
+      chaveRenovacao,
+      () => db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${chaveRenovacao}))`);
+        const [faturaAtual] = await tx
+          .select()
+          .from(faturasTable)
+          .where(eq(faturasTable.id, id));
+        if (!faturaAtual?.infinitepayLink || !faturaAtual.infinitepayOrderNsu) {
+          throw new Error("Fatura não encontrada durante a renovação");
+        }
 
-    // Persiste novo link e NSU no banco
-    await db
-      .update(faturasTable)
-      .set({
-        infinitepayLink: result.link,
-        infinitepayOrderNsu: result.orderNsu,
-        infinitepaySlug: result.slug ?? null,
-        infinitepayStatus: "emitido",
-        infinitepayAddressHash: result.addressHash,
-      })
-      .where(eq(faturasTable.id, id));
+        if (
+          faturaAtual.status === "pago" ||
+          faturaAtual.infinitepayOrderNsu !== fatura.infinitepayOrderNsu
+        ) {
+          return {
+            link: faturaAtual.infinitepayLink,
+            orderNsu: faturaAtual.infinitepayOrderNsu,
+            slug: faturaAtual.infinitepaySlug ?? undefined,
+            addressHash: faturaAtual.infinitepayAddressHash,
+          };
+        }
+
+        const novoCheckout = await emitirLinkInfinitepay(
+          faturaAtual,
+          clienteAtual,
+          handle,
+          webhookUrl,
+        );
+        await tx
+          .update(faturasTable)
+          .set(dadosNovoCheckout(faturaAtual, novoCheckout))
+          .where(eq(faturasTable.id, id));
+        return novoCheckout;
+      }),
+    );
 
     // Armazena no cache por 30 min
     linkCache.set(id, {
@@ -351,9 +575,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
     );
     res.redirect(302, result.link);
   } catch (err) {
-    // Em caso de falha, redireciona ao link original (não bloqueia o cliente)
-    req.log.error({ err, faturaId: id }, "Erro ao atualizar link InfinitePay — usando link armazenado");
-    res.redirect(302, fatura.infinitepayLink);
+    req.log.error({ err, faturaId: id }, "Erro ao atualizar link InfinitePay");
+    if (checkoutPrecisaSerRenovado) {
+      res.status(503).send(
+        "Não foi possível atualizar o link de pagamento agora. Tente novamente em alguns minutos.",
+      );
+    } else {
+      res.redirect(302, fatura.infinitepayLink);
+    }
   }
 });
 
@@ -399,11 +628,7 @@ router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Pr
     await db
       .update(faturasTable)
       .set({
-        infinitepayLink: result.link,
-        infinitepayOrderNsu: result.orderNsu,
-        infinitepaySlug: result.slug ?? null,
-        infinitepayStatus: "emitido",
-        infinitepayAddressHash: result.addressHash,
+        ...dadosNovoCheckout(fatura, result),
         linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, id));
@@ -486,21 +711,20 @@ router.post("/infinitepay/agrupado", requireAuth, async (req, res): Promise<void
       webhookUrl
     );
 
-    // Salva o link agrupado em todas as faturas
-    for (const f of faturasAll) {
-      const shortLink = `${baseUrl}/api/infinitepay/pay/${f.id}`;
-      await db
-        .update(faturasTable)
-        .set({
-          infinitepayLink: result.link,
-          infinitepayOrderNsu: result.orderNsu,
-          infinitepaySlug: result.slug ?? null,
-          infinitepayStatus: "emitido",
-          infinitepayAddressHash: result.addressHash,
-          linkPagamento: shortLink,
-        })
-        .where(eq(faturasTable.id, f.id));
-    }
+    // O grupo precisa ser persistido integralmente; uma falha parcial faria o
+    // webhook reconhecer apenas parte das faturas.
+    await db.transaction(async (tx) => {
+      for (const f of faturasAll) {
+        const shortLink = `${baseUrl}/api/infinitepay/pay/${f.id}`;
+        await tx
+          .update(faturasTable)
+          .set({
+            ...dadosNovoCheckout(f, result),
+            linkPagamento: shortLink,
+          })
+          .where(eq(faturasTable.id, f.id));
+      }
+    });
 
     // Retorna o link curto da primeira fatura (mesmo formato dos links individuais)
     const shortLink = `${baseUrl}/api/infinitepay/pay/${faturasAll[0].id}`;
@@ -548,11 +772,7 @@ export async function emitirLinkInfinitepayParaFatura(
     await db
       .update(faturasTable)
       .set({
-        infinitepayLink: result.link,
-        infinitepayOrderNsu: result.orderNsu,
-        infinitepaySlug: result.slug ?? null,
-        infinitepayStatus: "emitido",
-        infinitepayAddressHash: result.addressHash,
+        ...dadosNovoCheckout(fatura, result),
         linkPagamento: shortLink,
       })
       .where(eq(faturasTable.id, faturaId));

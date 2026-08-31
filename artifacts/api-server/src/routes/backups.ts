@@ -202,6 +202,17 @@ router.post("/backups/restaurar", async (req, res): Promise<void> => {
       caixaConta: f.caixaConta != null ? String(f.caixaConta) : null,
       detalhePagamento: f.detalhePagamento != null ? String(f.detalhePagamento) : null,
       carteiraCnab: f.carteiraCnab != null ? String(f.carteiraCnab) : null,
+      infinitepayLink: f.infinitepayLink != null ? String(f.infinitepayLink) : null,
+      infinitepayOrderNsu: f.infinitepayOrderNsu != null ? String(f.infinitepayOrderNsu) : null,
+      infinitepaySlug: f.infinitepaySlug != null ? String(f.infinitepaySlug) : null,
+      infinitepayStatus: f.infinitepayStatus != null ? String(f.infinitepayStatus) : null,
+      infinitepayAddressHash: f.infinitepayAddressHash != null ? String(f.infinitepayAddressHash) : null,
+      infinitepayCheckoutCreatedAt: f.infinitepayCheckoutCreatedAt != null
+        ? new Date(String(f.infinitepayCheckoutCreatedAt))
+        : null,
+      infinitepayLinksHistorico: f.infinitepayLinksHistorico != null
+        ? String(f.infinitepayLinksHistorico)
+        : null,
     }).returning({ id: faturasTable.id });
     if (!isNaN(oldFaturaId)) faturaIdMap.set(oldFaturaId, inserted.id);
     faturasRestauradas++;

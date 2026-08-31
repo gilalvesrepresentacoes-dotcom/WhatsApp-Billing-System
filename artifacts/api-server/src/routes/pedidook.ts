@@ -161,6 +161,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
     infinitepayOrderNsu: string | null;
     infinitepaySlug: string | null;
     infinitepayStatus: string | null;
+    infinitepayAddressHash: string | null;
+    infinitepayCheckoutCreatedAt: Date | null;
+    infinitepayLinksHistorico: string | null;
   };
   const dadosLocais = new Map<string, DadosLocaisSalvos>();
 
@@ -189,6 +192,9 @@ export async function executarSync(alteradoApos?: string): Promise<{
           infinitepayOrderNsu: faturasTable.infinitepayOrderNsu,
           infinitepaySlug: faturasTable.infinitepaySlug,
           infinitepayStatus: faturasTable.infinitepayStatus,
+          infinitepayAddressHash: faturasTable.infinitepayAddressHash,
+          infinitepayCheckoutCreatedAt: faturasTable.infinitepayCheckoutCreatedAt,
+          infinitepayLinksHistorico: faturasTable.infinitepayLinksHistorico,
         })
         .from(faturasTable)
         .where(isNotNull(faturasTable.pedidookPedidoId));
@@ -970,6 +976,13 @@ export async function executarSync(alteradoApos?: string): Promise<{
         if (salvo.infinitepayOrderNsu) patch.infinitepayOrderNsu = salvo.infinitepayOrderNsu;
         if (salvo.infinitepaySlug) patch.infinitepaySlug = salvo.infinitepaySlug;
         if (salvo.infinitepayStatus) patch.infinitepayStatus = salvo.infinitepayStatus;
+        if (salvo.infinitepayAddressHash) patch.infinitepayAddressHash = salvo.infinitepayAddressHash;
+        if (salvo.infinitepayCheckoutCreatedAt) {
+          patch.infinitepayCheckoutCreatedAt = salvo.infinitepayCheckoutCreatedAt;
+        }
+        if (salvo.infinitepayLinksHistorico) {
+          patch.infinitepayLinksHistorico = salvo.infinitepayLinksHistorico;
+        }
 
         if (Object.keys(patch).length > 0) patches.push({ id: atual.id, patch });
       }

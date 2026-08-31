@@ -304,7 +304,7 @@ function FaturaPreviewContent({ fatura }: { fatura: Fatura }) {
                 {faturasDoCliente.map((f) => {
                   const isAtual = f.id === fatura.id;
                   const isPago = f.status === "pago";
-                  const linkDisponivel = f.infinitepayLink ?? f.coraBoletoUrl ?? f.linkPagamento;
+                  const linkDisponivel = f.linkPagamento ?? f.infinitepayLink ?? f.coraBoletoUrl;
                   const ultimoEnvio = ultimoEnvioPorFatura(f.id);
                   const temHistorico = !!ultimoEnvio;
                   return (

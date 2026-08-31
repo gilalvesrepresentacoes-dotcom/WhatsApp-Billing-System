@@ -485,7 +485,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
 
   /** Gera mensagem no formato PIX (extrator) a partir dos dados da fatura */
   function calcPixMsg(): { texto: string; usouTemplate: boolean } {
-    const link = fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+    const link = fatura.pixExtracaoLink ?? fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
     const templateSalvo = config?.templatePixPersonalizado && config?.templatePix
       ? config.templatePix
       : null;
@@ -540,7 +540,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     }
 
     if (appendLink) {
-      const link = fatura.infinitepayLink ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+      const link = fatura.linkPagamento ?? fatura.infinitepayLink ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
       if (link && !result.texto.includes(link)) {
         result = { ...result, texto: result.texto + "\n\n" + link };
       }
@@ -872,7 +872,7 @@ _Basta copiar o código acima, abrir seu banco e selecionar "PIX Copia e Cola"._
     if (tipoSelecionado === "pix_copia_cola" && pixLinkPromiseRef.current) {
       const link = await pixLinkPromiseRef.current;
       if (link && !mensagemFinal.includes(link)) {
-        const fallback = pixLinkOriginalRef.current ?? getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? fatura.linkPagamento ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
+        const fallback = pixLinkOriginalRef.current ?? getPixLinkPersistido() ?? fatura.pixExtracaoLink ?? fatura.linkPagamento ?? fatura.infinitepayLink ?? fatura.coraBoletoUrl ?? `https://pagamento.cobrawhats.com/pay/${fatura.id}`;
         mensagemFinal = mensagemFinal.replace(fallback, link);
         // Atualiza o estado para ficar consistente
         setMensagem(mensagemFinal);
