@@ -559,10 +559,14 @@ router.get("/infinitepay/pay/:id", async (req, res): Promise<void> => {
           );
 
           for (const item of grupoAtual) {
-              await tx
-                .update(faturasTable)
-                .set(dadosNovoCheckout(item, novoCheckout))
-                .where(eq(faturasTable.id, item.id));
+            const [atualizado] = await tx
+              .update(faturasTable)
+              .set(dadosNovoCheckout(item, novoCheckout))
+              .where(eq(faturasTable.id, item.id))
+              .returning({ id: faturasTable.id });
+            if (!atualizado) {
+              throw new Error(`Fatura ${item.id} não encontrada durante a renovação agrupada`);
+            }
           }
           return novoCheckout;
         }),
