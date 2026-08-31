@@ -1028,11 +1028,34 @@ export default function CobrancaAtiva() {
                                     {fatura.descricao || "Título em aberto"}
                                   </p>
                                 </div>
-                                <div className="text-right shrink-0">
-                                  <p className="font-semibold text-emerald-900">{formatCurrency(calcularValorAtualizado(fatura).total)}</p>
-                                  <p className="text-emerald-800/70">
-                                    {dias === 0 ? "vence hoje" : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`} · {formatDate(fatura.vencimento)}
-                                  </p>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <div className="text-right">
+                                    <p className="font-semibold text-emerald-900">{formatCurrency(calcularValorAtualizado(fatura).total)}</p>
+                                    <p className="text-emerald-800/70">
+                                      {dias === 0 ? "vence hoje" : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`} · {formatDate(fatura.vencimento)}
+                                    </p>
+                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 gap-1 text-[10px] text-green-700 border-green-200 hover:bg-green-100 hover:text-green-800"
+                                    title="Compor mensagem para este título"
+                                    onClick={() => {
+                                      const tipo = sugerirTipo(fatura, crit) ?? "preventiva";
+                                      setComposerFatura({
+                                        fatura,
+                                        tipo,
+                                        diasInfo: calcDiasInfo(fatura, tipo) || (
+                                          dias === 0
+                                            ? "vence hoje"
+                                            : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`
+                                        ),
+                                      });
+                                    }}
+                                  >
+                                    <MessageCircle className="h-3 w-3" />
+                                    Mensagem
+                                  </Button>
                                 </div>
                               </div>
                             );
