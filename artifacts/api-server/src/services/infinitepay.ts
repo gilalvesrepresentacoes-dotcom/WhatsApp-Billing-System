@@ -27,6 +27,28 @@ function formatarTelefoneE164(telefone: string): string {
   return `+55${digits}`;
 }
 
+function normalizarEmail(email: string | null | undefined): string | null {
+  if (!email) return null;
+
+  const normalizado = email
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase();
+
+  if (
+    normalizado.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizado)
+  ) {
+    return null;
+  }
+
+  return normalizado;
+}
+
+function obterEmailInfinitepay(cliente: Cliente): string | null {
+  return normalizarEmail(cliente.email) ?? normalizarEmail(cliente.emailXmlNfe);
+}
+
 type InfinitepayAddress = {
   data: Record<string, string>;
   hash: string;
@@ -271,8 +293,9 @@ export async function emitirLinkInfinitepay(
   if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
     customerData.phone_number = formatarTelefoneE164(cliente.telefone);
   }
-  if (cliente.email) {
-    customerData.email = cliente.email;
+  const email = obterEmailInfinitepay(cliente);
+  if (email) {
+    customerData.email = email;
   }
   const documento = cliente.documento ?? cliente.cnpj ?? null;
   if (documento) {
@@ -367,7 +390,8 @@ export async function emitirLinkAgrupadoInfinitepay(
   if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
     customerData.phone_number = `+55${telDigits.startsWith("55") ? telDigits.slice(2) : telDigits}`;
   }
-  if (cliente.email) customerData.email = cliente.email;
+  const email = obterEmailInfinitepay(cliente);
+  if (email) customerData.email = email;
   const documento = cliente.documento ?? cliente.cnpj ?? null;
   if (documento) customerData.document = documento.replace(/\D/g, "");
   payload.customer = customerData;

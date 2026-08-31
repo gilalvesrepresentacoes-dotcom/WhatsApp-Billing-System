@@ -320,6 +320,69 @@ describe("emissão de checkout InfinitePay", () => {
     });
   });
 
+  it("normaliza espaços e letras maiúsculas do e-mail no checkout individual", async () => {
+    await emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      {
+        ...clienteComEndereco,
+        email: "  Cliente@GMAIL.com\u200B ",
+      } as Cliente,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.customer.email).toBe("cliente@gmail.com");
+  });
+
+  it("usa o e-mail de XML quando o e-mail principal é inválido", async () => {
+    await emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      {
+        ...clienteComEndereco,
+        email: "email-invalido",
+        emailXmlNfe: " financeiro@empresa.com.br ",
+      } as Cliente,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.customer.email).toBe("financeiro@empresa.com.br");
+  });
+
+  it("omite o e-mail inválido para não impedir a geração do checkout agrupado", async () => {
+    await emitirLinkAgrupadoInfinitepay(
+      [{ id: 1, descricao: "Fatura de teste", valor: "100.00", vencimento: NAO_VENCIDA }],
+      {
+        ...clienteComEndereco,
+        email: "email-invalido",
+        emailXmlNfe: "tambem-invalido",
+      } as Cliente,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    );
+
+    const request = vi.mocked(fetch).mock.calls[0]?.[1];
+    const payload = JSON.parse(String(request?.body));
+
+    expect(payload.customer).not.toHaveProperty("email");
+  });
+
   it("envia o CEP e os demais campos de endereço no checkout agrupado", async () => {
     await emitirLinkAgrupadoInfinitepay(
       [{ id: 1, descricao: "Fatura de teste", valor: "100.00", vencimento: NAO_VENCIDA }],
