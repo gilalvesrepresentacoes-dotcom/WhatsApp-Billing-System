@@ -119,6 +119,18 @@ const TIPO_LABELS: Record<TipoMensagem, string> = {
   formal: "Formal",
 };
 
+function obterErroInfinitepay(err: unknown, fallback: string): { mensagem: string; emailInvalido: boolean } {
+  const data =
+    err && typeof err === "object" && "data" in err
+      ? (err as { data?: unknown }).data
+      : undefined;
+  const dataRecord = data && typeof data === "object" ? data as Record<string, unknown> : null;
+  const emailInvalido = dataRecord?.code === "INVALID_CUSTOMER_EMAIL";
+  const mensagem = typeof dataRecord?.error === "string"
+    ? dataRecord.error
+    : err instanceof Error ? err.message : fallback;
+  return { mensagem, emailInvalido };
+}
 const TIPO_BADGE: Record<string, string> = {
   preventiva:    "bg-emerald-50 text-emerald-700 border-emerald-200",
   dia_vencimento:"bg-amber-50   text-amber-700   border-amber-200",
@@ -556,8 +568,12 @@ export default function CobrancaAtiva() {
       });
     } catch (err: unknown) {
       setLoteProgress(null);
-      const msg = err instanceof Error ? err.message : "Erro ao gerar link agrupado";
-      toast({ title: "Erro ao gerar link agrupado", description: msg, variant: "destructive" });
+      const erro = obterErroInfinitepay(err, "Erro ao gerar link agrupado");
+      toast({
+        title: erro.emailInvalido ? "Corrija o e-mail do cliente" : "Erro ao gerar link agrupado",
+        description: erro.mensagem,
+        variant: "destructive",
+      });
     }
   }, [selectedIds, filtradas, emitirLinkAgrupado, queryClient, config, nomeEmpresa, toast]);
 
@@ -632,13 +648,28 @@ export default function CobrancaAtiva() {
     const ids = Array.from(selectedIds);
     setLoteProgress({ label: "Gerando links InfinitePay", total: ids.length, done: 0 });
     let ok = 0;
+    const falhas: string[] = [];
     for (const id of ids) {
-      try { await emitirLinkInfinitepay.mutateAsync({ id }); ok++; } catch { /* ignora */ }
+      try {
+        await emitirLinkInfinitepay.mutateAsync({ id });
+        ok++;
+      } catch (err: unknown) {
+        const erro = obterErroInfinitepay(err, "Não foi possível gerar o link.");
+        if (!falhas.includes(erro.mensagem)) falhas.push(erro.mensagem);
+      }
       setLoteProgress((p) => p ? { ...p, done: p.done + 1 } : null);
     }
     await queryClient.invalidateQueries({ queryKey: getListFaturasQueryKey() });
     setLoteProgress(null);
-    toast({ title: "Links InfinitePay gerados", description: `${ok} de ${ids.length} gerados com sucesso.` });
+    if (falhas.length > 0) {
+      toast({
+        title: ok > 0 ? "Alguns links não foram gerados" : "Links InfinitePay não gerados",
+        description: `${ok} de ${ids.length} gerados com sucesso. ${falhas[0]}`,
+        variant: "destructive",
+      });
+    } else {
+      toast({ title: "Links InfinitePay gerados", description: `${ok} de ${ids.length} gerados com sucesso.` });
+    }
   }
 
   async function handleEmitirBoletoLote() {
@@ -769,8 +800,12 @@ export default function CobrancaAtiva() {
         toast({ title: "Link InfinitePay gerado!" });
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Erro ao gerar link";
-      toast({ title: "Erro ao gerar link InfinitePay", description: msg, variant: "destructive" });
+      const erro = obterErroInfinitepay(err, "Erro ao gerar link");
+      toast({
+        title: erro.emailInvalido ? "Corrija o e-mail do cliente" : "Erro ao gerar link InfinitePay",
+        description: erro.mensagem,
+        variant: "destructive",
+      });
     }
   }
 

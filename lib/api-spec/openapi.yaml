@@ -664,6 +664,19 @@ paths:
                 $ref: "#/components/schemas/InfinitepayEmitirResult"
         "400":
           description: InfinitePay não configurado
+         "422":
+           description: Cadastro do cliente sem e-mail válido para o checkout
+           content:
+             application/json:
+               schema:
+                 type: object
+                 required: [error, code]
+                 properties:
+                   error:
+                     type: string
+                   code:
+                     type: string
+                     enum: [INVALID_CUSTOMER_EMAIL]
         "502":
           description: Erro na API InfinitePay
 
@@ -687,6 +700,19 @@ paths:
                 $ref: "#/components/schemas/InfinitepayAgrupadoResult"
         "400":
           description: IDs inválidos ou faturas de clientes diferentes
+         "422":
+           description: Cadastro do cliente sem e-mail válido para o checkout
+           content:
+             application/json:
+               schema:
+                 type: object
+                 required: [error, code]
+                 properties:
+                   error:
+                     type: string
+                   code:
+                     type: string
+                     enum: [INVALID_CUSTOMER_EMAIL]
         "502":
           description: Erro na API InfinitePay
 

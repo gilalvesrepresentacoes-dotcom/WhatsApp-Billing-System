@@ -20,6 +20,20 @@ export interface InfinitepayLinkResult {
   addressHash: string | null;
 }
 
+export const INVALID_CUSTOMER_EMAIL_CODE = "INVALID_CUSTOMER_EMAIL";
+export const INVALID_CUSTOMER_EMAIL_MESSAGE =
+  "O cliente não possui um e-mail válido para o checkout InfinitePay. Corrija o e-mail no cadastro do cliente e tente novamente.";
+
+export class InfinitepayValidationError extends Error {
+  readonly code = INVALID_CUSTOMER_EMAIL_CODE;
+  readonly statusCode = 422;
+
+  constructor(message: string = INVALID_CUSTOMER_EMAIL_MESSAGE) {
+    super(message);
+    this.name = "InfinitepayValidationError";
+  }
+}
+
 // InfinitePay usa phone_number no formato E.164: +5511999887766
 function formatarTelefoneE164(telefone: string): string {
   const digits = telefone.replace(/\D/g, "");
@@ -47,6 +61,24 @@ function normalizarEmail(email: string | null | undefined): string | null {
 
 function obterEmailInfinitepay(cliente: Cliente): string | null {
   return normalizarEmail(cliente.email) ?? normalizarEmail(cliente.emailXmlNfe);
+}
+
+function exigirEmailInfinitepay(cliente: Cliente): string {
+  const email = obterEmailInfinitepay(cliente);
+  if (!email) {
+    throw new InfinitepayValidationError();
+  }
+  return email;
+}
+
+function mensagemErroInfinitepay(status: number): string {
+  if (status >= 400 && status < 500) {
+    return "A InfinitePay rejeitou os dados do checkout. Revise o cadastro do cliente e tente novamente.";
+  }
+  if (status >= 500) {
+    return "A InfinitePay está indisponível no momento. Tente novamente mais tarde.";
+  }
+  return "Não foi possível comunicar com a InfinitePay. Tente novamente.";
 }
 
 type InfinitepayAddress = {
@@ -262,6 +294,7 @@ export async function emitirLinkInfinitepay(
   webhookUrl: string,
   redirectUrl?: string
 ): Promise<InfinitepayLinkResult> {
+  const email = exigirEmailInfinitepay(cliente);
   const det = calcularDetalhesEfetivos(fatura);
   const valorCentavos = Math.round(det.efetivo * 100);
   const orderNsu = `fatura-${fatura.id}-${Date.now()}`;
@@ -293,10 +326,7 @@ export async function emitirLinkInfinitepay(
   if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
     customerData.phone_number = formatarTelefoneE164(cliente.telefone);
   }
-  const email = obterEmailInfinitepay(cliente);
-  if (email) {
-    customerData.email = email;
-  }
+  customerData.email = email;
   const documento = cliente.documento ?? cliente.cnpj ?? null;
   if (documento) {
     customerData.document = documento.replace(/\D/g, "");
@@ -319,7 +349,7 @@ export async function emitirLinkInfinitepay(
   if (!resp.ok) {
     const body = await resp.text().catch(() => "");
     logger.error({ status: resp.status, body }, "Erro InfinitePay ao emitir link");
-    throw new Error(`InfinitePay retornou ${resp.status}: ${body}`);
+    throw new Error(mensagemErroInfinitepay(resp.status));
   }
 
   const data = (await resp.json()) as {
@@ -364,6 +394,7 @@ export async function emitirLinkAgrupadoInfinitepay(
   handle: string,
   webhookUrl: string
 ): Promise<InfinitepayLinkResult & { total: number }> {
+  const email = exigirEmailInfinitepay(cliente);
   const total = faturas.reduce((s, f) => s + calcularValorEfetivo(f), 0);
   const ids = faturas.map((f) => f.id).join("_");
   const orderNsu = `grupo-${ids}-${Date.now()}`;
@@ -390,8 +421,7 @@ export async function emitirLinkAgrupadoInfinitepay(
   if (telDigits && telDigits !== "00000000000" && telDigits.length >= 10) {
     customerData.phone_number = `+55${telDigits.startsWith("55") ? telDigits.slice(2) : telDigits}`;
   }
-  const email = obterEmailInfinitepay(cliente);
-  if (email) customerData.email = email;
+  customerData.email = email;
   const documento = cliente.documento ?? cliente.cnpj ?? null;
   if (documento) customerData.document = documento.replace(/\D/g, "");
   payload.customer = customerData;
@@ -408,7 +438,7 @@ export async function emitirLinkAgrupadoInfinitepay(
   if (!resp.ok) {
     const body = await resp.text().catch(() => "");
     logger.error({ status: resp.status, body }, "Erro InfinitePay ao emitir link agrupado");
-    throw new Error(`InfinitePay retornou ${resp.status}: ${body}`);
+    throw new Error(mensagemErroInfinitepay(resp.status));
   }
 
   const data = (await resp.json()) as {

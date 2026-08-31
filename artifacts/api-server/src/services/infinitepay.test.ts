@@ -271,6 +271,7 @@ describe("emissão de checkout InfinitePay", () => {
   const clienteComEndereco = {
     id: 1,
     nome: "Cliente de teste",
+    email: "cliente@exemplo.com",
     telefone: "11999998888",
     cep: "01310-100",
     logradouro: "Avenida Paulista",
@@ -365,22 +366,66 @@ describe("emissão de checkout InfinitePay", () => {
     expect(payload.customer.email).toBe("financeiro@empresa.com.br");
   });
 
-  it("omite o e-mail inválido para não impedir a geração do checkout agrupado", async () => {
-    await emitirLinkAgrupadoInfinitepay(
+  it.each([
+    ["ausente", undefined, undefined],
+    ["inválido", "email-invalido", "tambem-invalido"],
+  ])("bloqueia checkout agrupado quando o e-mail está %s", async (_caso, email, emailXmlNfe) => {
+    await expect(emitirLinkAgrupadoInfinitepay(
       [{ id: 1, descricao: "Fatura de teste", valor: "100.00", vencimento: NAO_VENCIDA }],
-      {
-        ...clienteComEndereco,
-        email: "email-invalido",
-        emailXmlNfe: "tambem-invalido",
-      } as Cliente,
+      { ...clienteComEndereco, email, emailXmlNfe } as Cliente,
       "lojadeTeste",
       "https://exemplo.com/webhook",
-    );
+    )).rejects.toThrow("Corrija o e-mail no cadastro do cliente");
 
-    const request = vi.mocked(fetch).mock.calls[0]?.[1];
-    const payload = JSON.parse(String(request?.body));
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
-    expect(payload.customer).not.toHaveProperty("email");
+  it("bloqueia checkout individual quando o cliente não possui e-mail válido", async () => {
+    await expect(emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      { ...clienteComEndereco, email: "sem-email" , emailXmlNfe: null } as Cliente,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    )).rejects.toThrow("Corrija o e-mail no cadastro do cliente");
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("não expõe o corpo bruto de uma rejeição da InfinitePay", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      text: async () => '{"email":"cliente@exemplo.com","detail":"dados internos"}',
+    }));
+
+    await expect(emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      clienteComEndereco,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    )).rejects.toThrow("A InfinitePay rejeitou os dados do checkout");
+
+    await expect(emitirLinkInfinitepay(
+      {
+        id: 1,
+        descricao: "Fatura de teste",
+        valor: "100.00",
+        vencimento: NAO_VENCIDA,
+      } as Fatura,
+      clienteComEndereco,
+      "lojadeTeste",
+      "https://exemplo.com/webhook",
+    )).rejects.not.toThrow("dados internos");
   });
 
   it("envia o CEP e os demais campos de endereço no checkout agrupado", async () => {

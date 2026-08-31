@@ -9,6 +9,7 @@ import {
   emitirLinkAgrupadoInfinitepay,
   calcularDetalhesEfetivos,
   obterHashEnderecoInfinitepay,
+  InfinitepayValidationError,
 } from "../services/infinitepay";
 
 // Cache em memória para links dinâmicos (evita chamada à API InfinitePay a cada clique)
@@ -22,6 +23,22 @@ const MAX_CHECKOUT_HISTORY = 50;
 const renovacoesEmAndamento = new Map<string, Promise<unknown>>();
 
 const router = Router();
+
+function responderErroEmissaoInfinitepay(
+  req: { log: { error: (context: unknown, message: string) => void } },
+  res: { status: (code: number) => { json: (body: unknown) => void } },
+  err: unknown,
+  contexto: Record<string, unknown>,
+): void {
+  req.log.error({ err, ...contexto }, "Erro ao gerar link InfinitePay");
+  if (err instanceof InfinitepayValidationError) {
+    res.status(err.statusCode).json({ error: err.message, code: err.code });
+    return;
+  }
+
+  const msg = err instanceof Error ? err.message : "Erro ao gerar link InfinitePay";
+  res.status(502).json({ error: msg });
+}
 
 type CheckoutHistorico = {
   link: string;
@@ -636,9 +653,7 @@ router.post("/infinitepay/faturas/:id/emitir", requireAuth, async (req, res): Pr
     req.log.info({ faturaId: id, link: result.link, shortLink }, "Link InfinitePay gerado");
     res.json({ ok: true, link: shortLink, orderNsu: result.orderNsu, slug: result.slug ?? null });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    req.log.error({ err, faturaId: id }, "Erro ao gerar link InfinitePay");
-    res.status(502).json({ error: msg });
+    responderErroEmissaoInfinitepay(req, res, err, { faturaId: id });
   }
 });
 
@@ -738,9 +753,7 @@ router.post("/infinitepay/agrupado", requireAuth, async (req, res): Promise<void
       faturaIds: ids,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    req.log.error({ err, faturaIds: ids }, "Erro ao gerar link InfinitePay agrupado");
-    res.status(502).json({ error: msg });
+    responderErroEmissaoInfinitepay(req, res, err, { faturaIds: ids });
   }
 });
 
