@@ -155,6 +155,184 @@ const TIPO_CARD_STYLE: Record<string, { bg: string; icon: string; border: string
   formal:        { bg: "bg-red-50",     icon: "text-red-600",     border: "border-red-200"     },
 };
 
+interface FaturaAcoesMenuProps {
+  fatura: Fatura;
+  infinitepayConfigurado: boolean;
+  infinitepayPendente: boolean;
+  coraConfigurado: boolean;
+  boletoPendente: boolean;
+  consultaBoletoPendente: boolean;
+  syncing: boolean;
+  align?: "start" | "center" | "end";
+  onEditar: () => void;
+  onCopiarLink: () => void;
+  onGerarLinkInfinitepay: () => void;
+  onGerarPix: () => void;
+  onEmitirBoleto: () => void;
+  onConsultarBoleto: () => void;
+  onAbrirCliente: () => void;
+  onAbrirFaturas: () => void;
+  onSincronizar: () => void;
+  onExcluir: () => void;
+  onComporMensagem?: () => void;
+}
+
+function FaturaAcoesMenu({
+  fatura,
+  infinitepayConfigurado,
+  infinitepayPendente,
+  coraConfigurado,
+  boletoPendente,
+  consultaBoletoPendente,
+  syncing,
+  align = "start",
+  onEditar,
+  onCopiarLink,
+  onGerarLinkInfinitepay,
+  onGerarPix,
+  onEmitirBoleto,
+  onConsultarBoleto,
+  onAbrirCliente,
+  onAbrirFaturas,
+  onSincronizar,
+  onExcluir,
+  onComporMensagem,
+}: FaturaAcoesMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+          title="Mais ações"
+          aria-label={`Mais ações para a fatura ${fatura.id}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className="w-56">
+        {onComporMensagem && (
+          <DropdownMenuItem onClick={onComporMensagem}>
+            <MessageCircle className="h-3.5 w-3.5 mr-2" />
+            Compor mensagem
+          </DropdownMenuItem>
+        )}
+
+        <DropdownMenuItem onClick={onEditar}>
+          <Pencil className="h-3.5 w-3.5 mr-2" />
+          Editar
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem onClick={onCopiarLink}>
+          <Link2 className="h-3.5 w-3.5 mr-2" />
+          Copiar link de pagamento
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onClick={onGerarLinkInfinitepay}
+          disabled={!infinitepayConfigurado || infinitepayPendente}
+        >
+          <Receipt className="h-3.5 w-3.5 mr-2" />
+          {fatura.infinitepayLink
+            ? "Regenerar link InfinitePay"
+            : "Gerar link InfinitePay (PIX/Cartão)"}
+        </DropdownMenuItem>
+
+        {fatura.infinitepayLink && (
+          <DropdownMenuItem asChild>
+            <a href={fatura.infinitepayLink} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-3.5 w-3.5 mr-2" />
+              Abrir link InfinitePay
+            </a>
+          </DropdownMenuItem>
+        )}
+
+        <DropdownMenuItem onClick={onGerarPix} disabled={fatura.status === "pago"}>
+          <QrCode className="h-3.5 w-3.5 mr-2" />
+          Gerar PIX Copia e Cola
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          onClick={onEmitirBoleto}
+          disabled={!coraConfigurado || !!fatura.coraInvoiceId || boletoPendente}
+        >
+          <RotateCcw className="h-3.5 w-3.5 mr-2" />
+          Registrar boleto banco Cora
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onClick={onConsultarBoleto}
+          disabled={!coraConfigurado || !fatura.coraInvoiceId || consultaBoletoPendente}
+        >
+          <Search className="h-3.5 w-3.5 mr-2" />
+          Consultar status do boleto
+        </DropdownMenuItem>
+
+        {fatura.coraBoletoUrl && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <FileText className="h-3.5 w-3.5 mr-2" />
+              Boleto
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-44">
+              <DropdownMenuItem asChild>
+                <a href={fatura.coraBoletoUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                  Visualizar
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={fatura.coraBoletoUrl} download>
+                  <Download className="h-3.5 w-3.5 mr-2" />
+                  Download
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem onClick={onAbrirCliente}>
+          <User className="h-3.5 w-3.5 mr-2" />
+          Cadastro do cliente
+        </DropdownMenuItem>
+
+        <DropdownMenuItem onClick={onAbrirFaturas}>
+          <FileText className="h-3.5 w-3.5 mr-2" />
+          Faturas do cliente
+        </DropdownMenuItem>
+
+        {fatura.pedidookPedidoId && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onSincronizar} disabled={syncing}>
+              <RefreshCw className={cn("h-3.5 w-3.5 mr-2", syncing && "animate-spin")} />
+              {syncing ? "Sincronizando..." : "Sincronizar com PedidoOk"}
+            </DropdownMenuItem>
+          </>
+        )}
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          className="text-destructive focus:text-destructive"
+          onClick={onExcluir}
+        >
+          <Trash2 className="h-3.5 w-3.5 mr-2" />
+          Excluir
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const TIPOS_ATIVOS: TipoMensagem[] = [
   "preventiva",
   "dia_vencimento",
@@ -789,6 +967,20 @@ export default function CobrancaAtiva() {
     }
   }
 
+  function handleComporMensagem(fatura: Fatura) {
+    const tipo = sugerirTipo(fatura, crit) ?? "preventiva";
+    const dias = fatura.diasParaVencer ?? 0;
+    setComposerFatura({
+      fatura,
+      tipo,
+      diasInfo: calcDiasInfo(fatura, tipo) || (
+        dias === 0
+          ? "vence hoje"
+          : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`
+      ),
+    });
+  }
+
   async function handleEmitirLinkInfinitepay(fatura: Fatura) {
     try {
       const res = await emitirLinkInfinitepay.mutateAsync({ id: fatura.id });
@@ -1075,22 +1267,32 @@ export default function CobrancaAtiva() {
                                     variant="outline"
                                     className="h-7 px-2 gap-1 text-[10px] text-green-700 border-green-200 hover:bg-green-100 hover:text-green-800"
                                     title="Compor mensagem para este título"
-                                    onClick={() => {
-                                      const tipo = sugerirTipo(fatura, crit) ?? "preventiva";
-                                      setComposerFatura({
-                                        fatura,
-                                        tipo,
-                                        diasInfo: calcDiasInfo(fatura, tipo) || (
-                                          dias === 0
-                                            ? "vence hoje"
-                                            : `vence em ${dias} dia${dias !== 1 ? "s" : ""}`
-                                        ),
-                                      });
-                                    }}
+                                    onClick={() => handleComporMensagem(fatura)}
                                   >
                                     <MessageCircle className="h-3 w-3" />
                                     Mensagem
                                   </Button>
+                                  <FaturaAcoesMenu
+                                    fatura={fatura}
+                                    infinitepayConfigurado={!!infinitepayStatus?.configurado}
+                                    infinitepayPendente={emitirLinkInfinitepay.isPending}
+                                    coraConfigurado={!!coraStatus?.configurado}
+                                    boletoPendente={emitirBoleto.isPending}
+                                    consultaBoletoPendente={consultarBoleto.isPending}
+                                    syncing={syncingFaturaId === fatura.id}
+                                    align="end"
+                                    onComporMensagem={() => handleComporMensagem(fatura)}
+                                    onEditar={() => setEditFatura(fatura)}
+                                    onCopiarLink={() => handleCopiarLink(fatura)}
+                                    onGerarLinkInfinitepay={() => handleEmitirLinkInfinitepay(fatura)}
+                                    onGerarPix={() => setPixFatura(fatura)}
+                                    onEmitirBoleto={() => handleEmitirBoleto(fatura)}
+                                    onConsultarBoleto={() => handleConsultarBoleto(fatura)}
+                                    onAbrirCliente={() => navigate(`/clientes?id=${fatura.clienteId}`)}
+                                    onAbrirFaturas={() => navigate(`/faturas?busca=${encodeURIComponent(fatura.clienteNome ?? "")}`)}
+                                    onSincronizar={() => handleSincronizarFatura(fatura)}
+                                    onExcluir={() => setExcluirFatura(fatura)}
+                                  />
                                 </div>
                               </div>
                             );
