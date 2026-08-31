@@ -67,6 +67,7 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
   const salvarPix = useSalvarPixExtracao();
   const [chaveIdx, setChaveIdx] = useState(0);
   const chaveIdxRef = useRef(0);
+  const geracaoRef = useRef(0);
   const [brCode, setBrCode] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [linkPublico, setLinkPublico] = useState<string | null>(null);
@@ -86,8 +87,13 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
   const invoice = fatura;
 
   const detalhes = calcularValorPix(invoice);
+  const invalidarGeracao = () => {
+    geracaoRef.current += 1;
+    setSalvando(false);
+  };
   const fechar = (nextOpen: boolean) => {
     if (!nextOpen) {
+      invalidarGeracao();
       setBrCode(null);
       setCopiado(false);
       setLinkPublico(null);
@@ -113,7 +119,11 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
     });
     if (!cobranca) return;
     const codigo = cobranca.pixCode;
+    const geracao = geracaoRef.current + 1;
+    geracaoRef.current = geracao;
     setBrCode(codigo);
+    setLinkPublico(null);
+    setLinkCopiado(false);
     setSalvando(true);
     try {
       const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -128,11 +138,15 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
           parcelaTotal: invoice.parcelaTotal ?? undefined,
         },
       });
-      setLinkPublico(`${window.location.origin}${base}/pix/${saved.token}`);
+      if (geracao === geracaoRef.current) {
+        setLinkPublico(`${window.location.origin}${base}/pix/${saved.token}`);
+      }
     } catch {
       // O código PIX continua disponível mesmo se o link público falhar.
     } finally {
-      setSalvando(false);
+      if (geracao === geracaoRef.current) {
+        setSalvando(false);
+      }
     }
   }
 
@@ -246,6 +260,7 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
                 value={chaveIdx}
                 onChange={(event) => {
                   const nextIdx = Number(event.target.value);
+                  invalidarGeracao();
                   chaveIdxRef.current = nextIdx;
                   setChaveIdx(nextIdx);
                   setBrCode(null);
@@ -339,6 +354,7 @@ export function PixCopiaColaDialog({ fatura, config, open, onOpenChange }: Props
                 size="sm"
                 className="w-full text-xs gap-1"
                 onClick={() => {
+                  invalidarGeracao();
                   setBrCode(null);
                   setLinkPublico(null);
                   setLinkCopiado(false);

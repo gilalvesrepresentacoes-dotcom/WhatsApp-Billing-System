@@ -48,6 +48,14 @@ function renderDialog() {
   );
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+  return { promise, resolve };
+}
+
 afterEach(() => {
   cleanup();
   mocks.salvarPix.mockReset();
@@ -97,5 +105,38 @@ describe("PixCopiaColaDialog — PIX Copia e Cola avulso", () => {
     expect(seletor.value).toBe("1");
     expect(segundoPixCode).toContain(CHAVE_SECUNDARIA);
     expect(segundoPixCode).not.toContain(CHAVE_PRINCIPAL);
+  });
+
+  it("ignora o link de uma geração anterior quando as respostas chegam fora de ordem", async () => {
+    const user = userEvent.setup();
+    const primeiraResposta = deferred<{ token: string }>();
+    const segundaResposta = deferred<{ token: string }>();
+    mocks.salvarPix
+      .mockImplementationOnce(() => primeiraResposta.promise)
+      .mockImplementationOnce(() => segundaResposta.promise);
+    renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "Gerar Código PIX" }));
+    await waitFor(() => expect(mocks.salvarPix).toHaveBeenCalledTimes(1));
+
+    const seletor = screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Chave PIX para cobrança",
+    });
+    await user.selectOptions(seletor, "1");
+    expect(screen.queryByDisplayValue(`${window.location.origin}/pix/link-antigo`)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Gerar Código PIX" }));
+    await waitFor(() => expect(mocks.salvarPix).toHaveBeenCalledTimes(2));
+
+    segundaResposta.resolve({ token: "link-atual" });
+    await waitFor(() =>
+      expect(screen.getByDisplayValue(`${window.location.origin}/pix/link-atual`)).toBeTruthy(),
+    );
+
+    primeiraResposta.resolve({ token: "link-antigo" });
+    await waitFor(() =>
+      expect(screen.getByDisplayValue(`${window.location.origin}/pix/link-atual`)).toBeTruthy(),
+    );
+    expect(screen.queryByDisplayValue(`${window.location.origin}/pix/link-antigo`)).toBeNull();
   });
 });
