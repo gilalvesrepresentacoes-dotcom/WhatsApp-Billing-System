@@ -1289,7 +1289,7 @@ export default function CobrancaAtiva() {
                                     onEmitirBoleto={() => handleEmitirBoleto(fatura)}
                                     onConsultarBoleto={() => handleConsultarBoleto(fatura)}
                                     onAbrirCliente={() => navigate(`/clientes?id=${fatura.clienteId}`)}
-                                    onAbrirFaturas={() => navigate(`/faturas?busca=${encodeURIComponent(fatura.clienteNome ?? "")}`)}
+                                    onAbrirFaturas={() => navigate(`/faturas?clienteId=${fatura.clienteId}`)}
                                     onSincronizar={() => handleSincronizarFatura(fatura)}
                                     onExcluir={() => setExcluirFatura(fatura)}
                                   />
@@ -1568,7 +1568,7 @@ export default function CobrancaAtiva() {
                                 Cadastro do cliente
                               </DropdownMenuItem>
 
-                              <DropdownMenuItem onClick={() => navigate(`/faturas?busca=${encodeURIComponent(fatura.clienteNome ?? "")}`)}>
+                              <DropdownMenuItem onClick={() => navigate(`/faturas?clienteId=${fatura.clienteId}`)}>
                                 <FileText className="h-3.5 w-3.5 mr-2" />
                                 Faturas do cliente
                               </DropdownMenuItem>

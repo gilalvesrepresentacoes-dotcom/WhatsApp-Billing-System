@@ -545,6 +545,10 @@ function calcularValorEfetivoPix(fatura: Fatura) {
 
 export default function Faturas() {
   const searchString = useSearch();
+  const initialClienteId = (() => {
+    const value = Number(new URLSearchParams(searchString).get("clienteId"));
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+  })();
   const initialStatus = (() => {
     const p = new URLSearchParams(searchString).get("status");
     if (p === "atrasado") return ListFaturasStatus.atrasado;
@@ -556,26 +560,52 @@ export default function Faturas() {
   const pageState = usePageState();
 
   const [status, setStatus] = useState<TabStatus>(
-    pageState.get<TabStatus>("faturas.status") ?? initialStatus
+    initialClienteId !== undefined
+      ? ListFaturasStatus.todos
+      : pageState.get<TabStatus>("faturas.status") ?? initialStatus
   );
-  const [search, setSearch] = useState(pageState.get<string>("faturas.search") ?? "");
-  const [debouncedSearch, setDebouncedSearch] = useState(pageState.get<string>("faturas.search") ?? "");
+  const [search, setSearch] = useState(
+    initialClienteId !== undefined ? "" : pageState.get<string>("faturas.search") ?? ""
+  );
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    initialClienteId !== undefined ? "" : pageState.get<string>("faturas.search") ?? ""
+  );
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [novaFaturaOpen, setNovaFaturaOpen] = useState(false);
   const [editFatura, setEditFatura] = useState<Fatura | null>(null);
   const [previewFatura, setPreviewFatura] = useState<Fatura | null>(null);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submittingNovaRef = useRef(false);
-  const [dataInicio, setDataInicio] = useState(pageState.get<string>("faturas.dataInicio") ?? "");
-  const [dataFim, setDataFim] = useState(pageState.get<string>("faturas.dataFim") ?? "");
+  const [dataInicio, setDataInicio] = useState(
+    initialClienteId !== undefined ? "" : pageState.get<string>("faturas.dataInicio") ?? ""
+  );
+  const [dataFim, setDataFim] = useState(
+    initialClienteId !== undefined ? "" : pageState.get<string>("faturas.dataFim") ?? ""
+  );
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
     const stored = pageState.get<number[]>("faturas.selectedIds");
     return stored && stored.length > 0 ? new Set(stored) : new Set();
   });
   const [colFilters, setColFilters] = useState<ColFilters>(
-    pageState.get<ColFilters>("faturas.colFilters") ?? { cliente: "", pedido: "", referente: "" }
+    initialClienteId !== undefined
+      ? { cliente: "", pedido: "", referente: "" }
+      : pageState.get<ColFilters>("faturas.colFilters") ?? { cliente: "", pedido: "", referente: "" }
   );
-  const [page, setPage] = useState(pageState.get<number>("faturas.page") ?? 0);
+  const [page, setPage] = useState(initialClienteId !== undefined ? 0 : pageState.get<number>("faturas.page") ?? 0);
+
+  // Uma navegação com clienteId representa um filtro exato e não deve herdar
+  // período, aba ou filtros de uma consulta anterior da página de Faturas.
+  useEffect(() => {
+    if (initialClienteId === undefined) return;
+    setStatus(ListFaturasStatus.todos);
+    setSearch("");
+    setDebouncedSearch("");
+    setDataInicio("");
+    setDataFim("");
+    setColFilters({ cliente: "", pedido: "", referente: "" });
+    setSelectedIds(new Set());
+    setPage(0);
+  }, [initialClienteId]);
 
   // Persiste estado a cada mudança
   useEffect(() => { pageState.set("faturas.status", status); }, [status, pageState]);
@@ -748,6 +778,7 @@ export default function Faturas() {
 
   const { data: faturas, isLoading } = useListFaturas({
     status: apiStatus,
+    clienteId: initialClienteId,
     search: debouncedSearch || undefined,
     dataInicio: dataInicio || undefined,
     dataFim: dataFim || undefined,
