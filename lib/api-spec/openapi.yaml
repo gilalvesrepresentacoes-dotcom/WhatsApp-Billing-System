@@ -47,6 +47,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthStatus"
 
+  /auth/session:
+    get:
+      operationId: getAuthSession
+      tags: [auth]
+      summary: Valida a sessão autenticada atual
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dados do usuário da sessão ativa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Token ausente, inválido ou expirado
+
   /auth/login:
     post:
       operationId: login
@@ -664,19 +681,19 @@ paths:
                 $ref: "#/components/schemas/InfinitepayEmitirResult"
         "400":
           description: InfinitePay não configurado
-         "422":
-           description: Cadastro do cliente sem e-mail válido para o checkout
-           content:
-             application/json:
-               schema:
-                 type: object
-                 required: [error, code]
-                 properties:
-                   error:
-                     type: string
-                   code:
-                     type: string
-                     enum: [INVALID_CUSTOMER_EMAIL]
+        "422":
+          description: Cadastro do cliente sem e-mail válido para o checkout
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, code]
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [INVALID_CUSTOMER_EMAIL]
         "502":
           description: Erro na API InfinitePay
 
@@ -700,19 +717,19 @@ paths:
                 $ref: "#/components/schemas/InfinitepayAgrupadoResult"
         "400":
           description: IDs inválidos ou faturas de clientes diferentes
-         "422":
-           description: Cadastro do cliente sem e-mail válido para o checkout
-           content:
-             application/json:
-               schema:
-                 type: object
-                 required: [error, code]
-                 properties:
-                   error:
-                     type: string
-                   code:
-                     type: string
-                     enum: [INVALID_CUSTOMER_EMAIL]
+        "422":
+          description: Cadastro do cliente sem e-mail válido para o checkout
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, code]
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [INVALID_CUSTOMER_EMAIL]
         "502":
           description: Erro na API InfinitePay
 
@@ -1586,6 +1603,10 @@ paths:
           description: Visita não encontrada
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
   schemas:
     MarcarPagoLoteInput:
       type: object
@@ -2811,6 +2832,21 @@ components:
       properties:
         sistemaConfigurado:
           type: boolean
+
+    AuthSession:
+      type: object
+      required: [userId, email, role, podeExcluir, nome]
+      properties:
+        userId:
+          type: integer
+        email:
+          type: string
+        role:
+          type: string
+        podeExcluir:
+          type: boolean
+        nome:
+          type: string
 
     PrimeiroAcessoInput:
       type: object

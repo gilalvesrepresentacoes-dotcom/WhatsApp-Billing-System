@@ -1,10 +1,10 @@
 ---
 name: Orval codegen input path
-description: The current Orval setup may fail to resolve the OpenAPI input before regenerating outputs.
+description: Orval input errors may actually be malformed OpenAPI YAML and can remove generated files.
 ---
 
-The workspace's Orval v8 setup can fail while resolving the relative `./openapi.yaml` input from the package script, even when the file exists. It may clean generated directories before reporting the failure.
+Orval v8 can report a generic input-resolution error when the OpenAPI YAML is malformed, and may clean generated directories before reporting the failure. An absolute input path does not fix a YAML syntax error.
 
-**Why:** Regenerating after an API contract change can otherwise leave tracked client and Zod artifacts deleted.
+**Why:** A malformed OpenAPI response block produced a vague loader error and deleted generated client and Zod artifacts before the parser problem was found.
 
-**How to apply:** Check the generated directories and restore them if codegen fails; investigate the Orval config/path resolution separately rather than treating this as an application-code failure.
+**How to apply:** Parse/validate the YAML and inspect its reported location before changing path configuration; check and restore generated outputs if codegen fails.

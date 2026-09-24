@@ -15,6 +15,17 @@ export const GetAuthStatusResponse = zod.object({
 });
 
 /**
+ * @summary Valida a sessão autenticada atual
+ */
+export const GetAuthSessionResponse = zod.object({
+  userId: zod.number(),
+  email: zod.string(),
+  role: zod.string(),
+  podeExcluir: zod.boolean(),
+  nome: zod.string(),
+});
+
+/**
  * @summary Realiza login com email e senha
  */
 export const LoginBody = zod.object({

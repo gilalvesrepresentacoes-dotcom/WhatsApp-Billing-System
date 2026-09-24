@@ -923,6 +923,14 @@ export interface AuthStatus {
   sistemaConfigurado: boolean;
 }
 
+export interface AuthSession {
+  userId: number;
+  email: string;
+  role: string;
+  podeExcluir: boolean;
+  nome: string;
+}
+
 export interface PrimeiroAcessoInput {
   email: string;
   senha: string;
@@ -1398,6 +1406,30 @@ export const ListFaturasStatus = {
 
 export type MarcarPagoLote200 = {
   atualizados: number;
+};
+
+export type InfinitepayEmitirLink422Code =
+  (typeof InfinitepayEmitirLink422Code)[keyof typeof InfinitepayEmitirLink422Code];
+
+export const InfinitepayEmitirLink422Code = {
+  INVALID_CUSTOMER_EMAIL: "INVALID_CUSTOMER_EMAIL",
+} as const;
+
+export type InfinitepayEmitirLink422 = {
+  error: string;
+  code: InfinitepayEmitirLink422Code;
+};
+
+export type InfinitepayAgrupadoLink422Code =
+  (typeof InfinitepayAgrupadoLink422Code)[keyof typeof InfinitepayAgrupadoLink422Code];
+
+export const InfinitepayAgrupadoLink422Code = {
+  INVALID_CUSTOMER_EMAIL: "INVALID_CUSTOMER_EMAIL",
+} as const;
+
+export type InfinitepayAgrupadoLink422 = {
+  error: string;
+  code: InfinitepayAgrupadoLink422Code;
 };
 
 export type CoraConsultarBoleto200 = {

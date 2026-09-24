@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { db, usuariosTable, sessoesTable } from "@workspace/db";
+import { GetAuthSessionResponse } from "@workspace/api-zod";
 import { eq, lt } from "drizzle-orm";
 
 const router = Router();
@@ -70,6 +71,22 @@ setInterval(() => {
 router.get("/auth/status", async (_req, res): Promise<void> => {
   const [usuario] = await db.select().from(usuariosTable).limit(1);
   res.json({ sistemaConfigurado: !!usuario });
+});
+
+router.get("/auth/session", async (req, res): Promise<void> => {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Não autenticado" });
+    return;
+  }
+
+  const session = await validarToken(auth.slice(7));
+  if (!session) {
+    res.status(401).json({ error: "Sessão expirada" });
+    return;
+  }
+
+  res.json(GetAuthSessionResponse.parse(session));
 });
 
 router.post("/auth/login", async (req, res): Promise<void> => {

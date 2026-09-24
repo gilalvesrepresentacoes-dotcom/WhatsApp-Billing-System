@@ -23,6 +23,7 @@ import type {
   AuthCredenciais,
   AuthLoginResult,
   AuthOkResult,
+  AuthSession,
   AuthStatus,
   AutoBackupResult,
   BackupItem,
@@ -64,8 +65,10 @@ import type {
   ImportarLiquidadasResult,
   ImportarVisitasResult,
   InfinitepayAgrupadoInput,
+  InfinitepayAgrupadoLink422,
   InfinitepayAgrupadoResult,
   InfinitepayBaixasResponse,
+  InfinitepayEmitirLink422,
   InfinitepayEmitirResult,
   InfinitepayStatus,
   InfinitepayWebhookInput,
@@ -170,6 +173,81 @@ export function useGetAuthStatus<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAuthStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Valida a sessão autenticada atual
+ */
+export const getGetAuthSessionUrl = () => {
+  return `/api/auth/session`;
+};
+
+export const getAuthSession = async (
+  options?: RequestInit,
+): Promise<AuthSession> => {
+  return customFetch<AuthSession>(getGetAuthSessionUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuthSessionQueryKey = () => {
+  return [`/api/auth/session`] as const;
+};
+
+export const getGetAuthSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthSession>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthSession>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthSessionQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthSession>>> = ({
+    signal,
+  }) => getAuthSession({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthSession>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuthSessionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuthSession>>
+>;
+export type GetAuthSessionQueryError = ErrorType<void>;
+
+/**
+ * @summary Valida a sessão autenticada atual
+ */
+
+export function useGetAuthSession<
+  TData = Awaited<ReturnType<typeof getAuthSession>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthSession>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuthSessionQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -2693,7 +2771,7 @@ export const infinitepayEmitirLink = async (
 };
 
 export const getInfinitepayEmitirLinkMutationOptions = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | InfinitepayEmitirLink422>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2734,13 +2812,14 @@ export type InfinitepayEmitirLinkMutationResult = NonNullable<
   Awaited<ReturnType<typeof infinitepayEmitirLink>>
 >;
 
-export type InfinitepayEmitirLinkMutationError = ErrorType<void>;
+export type InfinitepayEmitirLinkMutationError =
+  ErrorType<void | InfinitepayEmitirLink422>;
 
 /**
  * @summary Gera link de pagamento InfinitePay para uma fatura
  */
 export const useInfinitepayEmitirLink = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | InfinitepayEmitirLink422>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2782,7 +2861,7 @@ export const infinitepayAgrupadoLink = async (
 };
 
 export const getInfinitepayAgrupadoLinkMutationOptions = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | InfinitepayAgrupadoLink422>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2824,13 +2903,14 @@ export type InfinitepayAgrupadoLinkMutationResult = NonNullable<
 >;
 export type InfinitepayAgrupadoLinkMutationBody =
   BodyType<InfinitepayAgrupadoInput>;
-export type InfinitepayAgrupadoLinkMutationError = ErrorType<void>;
+export type InfinitepayAgrupadoLinkMutationError =
+  ErrorType<void | InfinitepayAgrupadoLink422>;
 
 /**
  * @summary Gera link InfinitePay agrupado para múltiplas faturas do mesmo cliente
  */
 export const useInfinitepayAgrupadoLink = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | InfinitepayAgrupadoLink422>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
